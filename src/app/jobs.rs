@@ -1,0 +1,1859 @@
+//! 后台数据任务提交、轮询与结果合入。
+
+use super::*;
+
+fn kernel_symbol_table_for_table_key(
+    key: &str,
+) -> Option<crate::services::background::KernelSymbolTable> {
+    use crate::services::background::KernelSymbolTable as Sym;
+    use crate::windows::kernel::driver_control::KernelTable;
+    match key {
+        "notifyCallbacks" => Some(Sym::NotifyCallbacks),
+        "notifyTimers" => Some(Sym::NotifyTimers),
+        "notifyWorkers" => Some(Sym::NotifyWorkers),
+        "notifySysThreads" => Some(Sym::NotifySysThreads),
+        "wfpCallouts" => Some(Sym::WfpCallouts),
+        "afd" => Some(Sym::NetDispatch(KernelTable::Afd)),
+        "tdx" => Some(Sym::NetDispatch(KernelTable::Tdx)),
+        "nsiproxy" => Some(Sym::NetDispatch(KernelTable::NsiProxy)),
+        "tcpip" => Some(Sym::NetDispatch(KernelTable::Tcpip)),
+        "ndis" => Some(Sym::Ndis),
+        _ => None,
+    }
+}
+
+impl App {
+    pub(crate) fn submit_signature_verification(
+        &mut self,
+        pid: u32,
+        paths: Vec<String>,
+        single: bool,
+    ) {
+        let request = crate::application::files::VerifySignaturesRequest::new(pid, paths, single);
+        let _ = self.execute_user(Ok(request));
+    }
+
+    pub(crate) fn submit_net_dispatch_action(
+        &mut self,
+        host: &str,
+        cells: &[String],
+        enabled: bool,
+    ) {
+        let request = crate::application::network::NetDispatchRequest::new(host, cells, enabled);
+        let _ = self.execute_user(Ok(request));
+    }
+
+    pub(crate) fn submit_spi_action(&mut self, action: crate::windows::network::spi::SpiAction) {
+        let request = crate::application::network::SpiActionRequest::new(action);
+        let _ = self.execute_user(Ok(request));
+    }
+
+    pub(crate) fn submit_wfp_filter_delete(&mut self, filter_id: u64) {
+        let request = crate::application::network::WfpFilterDeleteRequest::new(filter_id);
+        let _ = self.execute_user(Ok(request));
+    }
+
+    pub(crate) fn submit_wfp_clear_blocks(&mut self) {
+        let request = crate::application::network::WfpClearBlocksRequest::new();
+        let _ = self.execute_user(Ok(request));
+    }
+
+    pub(crate) fn submit_notify_action(
+        &mut self,
+        cells: &[String],
+        action: crate::windows::kernel::driver_control::NotifyAction,
+    ) {
+        let request = crate::application::kernel::NotifyActionRequest::new(cells, action);
+        let _ = self.execute_user(Ok(request));
+    }
+
+    pub(crate) fn submit_remove_gui_hook(
+        &mut self,
+        cells: &[String],
+        kind: crate::windows::kernel::driver_control::GuiHookKind,
+    ) {
+        let request = crate::application::kernel::RemoveGuiHookRequest::new(cells, kind);
+        let _ = self.execute_user(Ok(request));
+    }
+
+    pub(crate) fn submit_kernel_table_symbols(
+        &mut self,
+        table: crate::services::background::KernelSymbolTable,
+        address: u64,
+        path_hint: &str,
+    ) {
+        let request =
+            crate::application::kernel::KernelTableSymbolsRequest::new(table, address, path_hint);
+        let _ = self.execute_user(Ok(request));
+    }
+
+    pub(crate) fn kernel_mode_action(
+        &mut self,
+        action: crate::windows::kernel::driver_control::KernelAction,
+        target: &str,
+    ) -> bool {
+        let request =
+            crate::application::kernel::KernelActionRequest::new(action, target.to_owned())
+                .with_origin(crate::application::operation::UiOrigin {
+                    page: "kernel",
+                    entry: "action",
+                });
+        let completed = self.execute_user(Ok(request)).completed().is_some();
+        if completed {
+            log::info!("DriverControl::kernel_action({action:?}) completed");
+            self.last_refreshed_kernel = None;
+        }
+        completed
+    }
+
+    /// 提交系统回调页的内核操作；实际 IOCTL 由 `DriverControl` 实现，当前 stub 返回权限错误。
+    pub(crate) fn submit_net_dispatch_action_job(
+        &mut self,
+        host: &str,
+        cells: &[String],
+        enabled: bool,
+    ) {
+        use crate::application::kernel::actions;
+        use crate::services::background::{DataJobKey, DataJobValue};
+        let Some(table) = actions::dispatch_table_for_host(host) else {
+            return;
+        };
+        let function_code = cells
+            .get(0)
+            .map(|value| value.trim())
+            .unwrap_or("")
+            .to_owned();
+        let driver = cells
+            .get(2)
+            .map(|value| value.trim())
+            .unwrap_or("")
+            .to_owned();
+        let label = if enabled {
+            "启用派遣函数"
+        } else {
+            "禁用派遣函数"
+        };
+        let fields = cells.to_vec();
+        self.submit_data_job(
+            DataJobKey::NetDispatch(table, enabled),
+            move || {
+                actions::apply_network_dispatch(table, &fields, enabled)
+                    .map(|()| {
+                        DataJobValue::NotifyActionDone(format!(
+                            "{label}: {driver} / {function_code}"
+                        ))
+                    })
+                    .map_err(crate::application::error::AppError::from)
+            },
+            true,
+        );
+    }
+
+    pub(crate) fn submit_spi_action_job(
+        &mut self,
+        action: crate::windows::network::spi::SpiAction,
+    ) {
+        use crate::services::background::{DataJobKey, DataJobValue};
+        let label = action.label();
+        self.submit_data_job(
+            DataJobKey::SpiAction(action),
+            move || {
+                let result = match action {
+                    crate::windows::network::spi::SpiAction::Remove { is_64, id } => {
+                        crate::windows::network::spi::remove_entry(is_64, id)
+                            .map(|()| format!("{label}"))
+                    }
+                    crate::windows::network::spi::SpiAction::BackupAll => {
+                        crate::windows::network::spi::backup_all()
+                            .map(|count| format!("{label}: {count}"))
+                    }
+                    crate::windows::network::spi::SpiAction::RestoreAll => {
+                        crate::windows::network::spi::restore_all()
+                            .map(|count| format!("{label}: {count}"))
+                    }
+                };
+                result.map(DataJobValue::SpiActionDone)
+            },
+            true,
+        );
+    }
+
+    pub(crate) fn submit_wfp_filter_delete_job(&mut self, filter_id: u64) {
+        use crate::services::background::{DataJobKey, DataJobValue};
+        self.submit_data_job(
+            DataJobKey::WfpFilterDelete(filter_id),
+            move || {
+                crate::windows::network::wfp::delete_filter(filter_id)
+                    .map(|()| DataJobValue::WfpFilterDeleted)
+            },
+            true,
+        );
+    }
+
+    pub(crate) fn submit_wfp_clear_blocks_job(&mut self) {
+        use crate::services::background::{DataJobKey, DataJobValue};
+        self.submit_data_job(
+            DataJobKey::WfpClearBlocks,
+            || {
+                crate::windows::network::wfp::restore_all_network_access()
+                    .map(DataJobValue::WfpBlocksCleared)
+            },
+            true,
+        );
+    }
+
+    pub(crate) fn submit_notify_action_job(
+        &mut self,
+        cells: &[String],
+        action: crate::windows::kernel::driver_control::NotifyAction,
+    ) {
+        use crate::application::kernel::actions;
+        use crate::services::background::{DataJobKey, DataJobValue};
+        use crate::windows::kernel::driver_control::NotifyAction;
+        let params = crate::domain::validation::ActionParams::new(cells);
+        let cell = |index: usize| params.cell(index).to_owned();
+        let action_label = action.label();
+        let join_detail = |values: &[&str]| {
+            values
+                .iter()
+                .map(|value| value.trim())
+                .filter(|value| !value.is_empty() && *value != "-")
+                .collect::<Vec<_>>()
+                .join(" / ")
+        };
+        let detail = match action {
+            NotifyAction::RemoveCallback
+            | NotifyAction::RemoveDebugCallback
+            | NotifyAction::RemoveExceptionCallback
+            | NotifyAction::DisableCallback
+            | NotifyAction::EnableCallback => {
+                let entry = cell(0);
+                let kind = cell(1);
+                join_detail(&[&entry, &kind])
+            }
+            NotifyAction::DeleteFilter => cell(0),
+            NotifyAction::DisableMinifilter | NotifyAction::EnableMinifilter => cell(0),
+            NotifyAction::RemoveTimer => {
+                let entry = cell(0);
+                let timer = cell(6);
+                join_detail(&[&entry, &timer])
+            }
+            NotifyAction::RemoveHotkey => cell(2),
+            NotifyAction::DisableWfpCallout
+            | NotifyAction::EnableWfpCallout
+            | NotifyAction::DeleteWfpCallout => join_detail(&[&cell(0), &cell(1)]),
+        };
+        let detail = if detail.is_empty() {
+            "未提供目标".to_owned()
+        } else {
+            detail
+        };
+        let fields = cells.to_vec();
+        self.submit_data_job(
+            DataJobKey::NotifyAction(action),
+            move || {
+                actions::apply_notify_action(action, &fields)
+                    .map(|()| DataJobValue::NotifyActionDone(format!("{action_label}: {detail}")))
+                    .map_err(crate::application::error::AppError::from)
+            },
+            true,
+        );
+    }
+
+    /// 提交 GUI 钩子表的内核操作（移除钩子）；实际 IOCTL 由 DriverControl 实现。
+    pub(crate) fn submit_remove_gui_hook_job(
+        &mut self,
+        cells: &[String],
+        kind: crate::windows::kernel::driver_control::GuiHookKind,
+    ) {
+        use crate::application::kernel::actions;
+        use crate::services::background::{DataJobKey, DataJobValue};
+        let fields = cells.to_vec();
+        let handle = cells.first().map(|value| value.trim()).unwrap_or("");
+        let module_col = match kind {
+            crate::windows::kernel::driver_control::GuiHookKind::Message
+            | crate::windows::kernel::driver_control::GuiHookKind::WindowTimer => 4,
+            crate::windows::kernel::driver_control::GuiHookKind::Event => 5,
+        };
+        let module = cells
+            .get(module_col)
+            .map(|value| value.trim())
+            .unwrap_or("");
+        let detail = [handle, module]
+            .into_iter()
+            .filter(|value| !value.is_empty() && *value != "-")
+            .collect::<Vec<_>>()
+            .join(" / ");
+        let detail = if detail.is_empty() {
+            "未提供目标".to_owned()
+        } else {
+            detail
+        };
+        self.submit_data_job(
+            DataJobKey::GuiHookAction(kind),
+            move || {
+                actions::apply_remove_gui_hook(kind, &fields)
+                    .map(|()| DataJobValue::GuiHookActionDone(format!("移除钩子: {detail}")))
+                    .map_err(crate::application::error::AppError::from)
+            },
+            true,
+        );
+    }
+
+    /// 异步解析系统回调表中的内核地址符号（回调入口 / 定时器入口）。
+    pub(crate) fn submit_kernel_table_symbols_job(
+        &mut self,
+        table: crate::services::background::KernelSymbolTable,
+        address: u64,
+        path_hint: &str,
+    ) {
+        use crate::services::background::{DataJobKey, DataJobValue};
+        let key = DataJobKey::KernelTableSymbols(table, address);
+        if self.data_jobs.is_pending(&key) {
+            self.toast = Some(ToastMessage::info(t!("memrw_symbols_loading").to_string()));
+            return;
+        }
+        let path_hint = path_hint.trim().to_owned();
+        let cache_dir = self.settings.symbol_cache_dir.clone();
+        let symbol_repo = self.k_sym_repo;
+        self.submit_data_job(
+            key,
+            move || -> Result<DataJobValue, crate::application::error::AppError> {
+                Ok(DataJobValue::KernelTableSymbols(
+                    Self::resolve_kernel_address_symbols(
+                        address,
+                        &path_hint,
+                        &cache_dir,
+                        symbol_repo,
+                    ),
+                ))
+            },
+            false,
+        );
+        self.toast = Some(ToastMessage::info(t!("memrw_symbols_loading").to_string()));
+    }
+
+    /// 进入包含内核地址的列表时，仅从本地 PDB 缓存弱加载符号，不触发下载。
+    pub(crate) fn schedule_kernel_table_weak_symbols(
+        &mut self,
+        table: crate::services::background::KernelSymbolTable,
+    ) {
+        use crate::services::background::{DataJobKey, DataJobValue};
+        let Some(def) = self.data.tables.get(table.table_key()) else {
+            return;
+        };
+        let address_col = table.address_column();
+        let path_col = table.path_column();
+        let entries: Vec<(u64, String)> = def
+            .rows
+            .iter()
+            .filter_map(|row| {
+                let address = row
+                    .get(address_col)
+                    .and_then(|value| crate::domain::common::parse_hex_u64(value.trim()))?;
+                if address < 0x10000 {
+                    return None;
+                }
+                let hint = row.get(path_col).cloned().unwrap_or_default();
+                Some((address, hint))
+            })
+            .collect();
+        if entries.is_empty() {
+            return;
+        }
+        let key = DataJobKey::KernelTableWeakSymbols(table);
+        if self.data_jobs.is_pending(&key) {
+            return;
+        }
+        let cache_dir = self.settings.symbol_cache_dir.clone();
+        self.submit_data_job(
+            key,
+            move || -> Result<DataJobValue, crate::application::error::AppError> {
+                let symbols =
+                    crate::services::background::resolve_cached_kernel_entries(entries, &cache_dir);
+                Ok(DataJobValue::KernelTableSymbols(
+                    crate::services::background::SymbolLoadResult {
+                        symbols,
+                        errors: Vec::new(),
+                    },
+                ))
+            },
+            false,
+        );
+    }
+
+    pub(crate) fn apply_kernel_table_weak_symbols(
+        &mut self,
+        table: crate::services::background::KernelSymbolTable,
+        symbols: &[(u64, String)],
+    ) -> usize {
+        if symbols.is_empty() {
+            return 0;
+        }
+        let Some(def) = self.data.table_mut(table.table_key()) else {
+            return 0;
+        };
+        let symbol_col = table.symbol_column();
+        let address_col = table.address_column();
+        let mut resolved = 0usize;
+        for row in &mut def.rows {
+            let Some(address) = row
+                .get(address_col)
+                .and_then(|value| crate::domain::common::parse_hex_u64(value.trim()))
+            else {
+                continue;
+            };
+            let Some((_, name)) = symbols.iter().find(|(addr, _)| *addr == address) else {
+                continue;
+            };
+            if row.len() <= symbol_col {
+                row.resize(symbol_col + 1, String::new());
+            }
+            row[symbol_col] = name.clone();
+            resolved += 1;
+        }
+        resolved
+    }
+
+    pub(crate) fn finish_driver_dispatch_weak_symbols(
+        &mut self,
+        window_id: u64,
+        symbols: &[(u64, String)],
+    ) {
+        if symbols.is_empty() {
+            return;
+        }
+        let mut resolved = 0usize;
+        if let Some(window) = self.windows.get_mut(&window_id)
+            && let crate::ui::windows::WindowKind::DrvInfo(info) = &mut window.kind
+        {
+            for row in &mut info.dispatch {
+                let Some(address) = row
+                    .get(1)
+                    .and_then(|value| crate::domain::common::parse_hex_u64(value.trim()))
+                else {
+                    continue;
+                };
+                let Some((_, name)) = symbols.iter().find(|(addr, _)| *addr == address) else {
+                    continue;
+                };
+                if row.len() < 4 {
+                    row.resize(4, "-".to_owned());
+                }
+                row[3] = name.clone();
+                resolved += 1;
+            }
+        }
+        if resolved > 0 {
+            log::debug!("Weak-loaded driver dispatch symbols: {resolved}");
+        }
+    }
+
+    pub(crate) fn finish_kernel_table_symbols(
+        &mut self,
+        table: crate::services::background::KernelSymbolTable,
+        address: u64,
+        result: crate::services::background::SymbolLoadResult,
+    ) {
+        let symbol = result
+            .symbols
+            .iter()
+            .find(|(addr, _)| *addr == address)
+            .map(|(_, name)| name.clone());
+        let mut resolved = 0usize;
+        if let Some(symbol) = symbol.as_ref()
+            && let Some(def) = self.data.table_mut(table.table_key())
+        {
+            let symbol_col = table.symbol_column();
+            let address_col = table.address_column();
+            for row in &mut def.rows {
+                if row
+                    .get(address_col)
+                    .and_then(|value| crate::domain::common::parse_hex_u64(value.trim()))
+                    == Some(address)
+                {
+                    if row.len() <= symbol_col {
+                        row.resize(symbol_col + 1, String::new());
+                    }
+                    row[symbol_col] = symbol.clone();
+                    resolved += 1;
+                }
+            }
+        }
+        if resolved > 0 {
+            log::info!("符号加载完成");
+            self.toast = Some(ToastMessage::info(
+                t!("memrw_symbols_loaded", count = resolved).to_string(),
+            ));
+        } else {
+            let error = result
+                .errors
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "未找到符号".to_owned());
+            log::error!("加载符号失败：{error}");
+            self.toast = Some(ToastMessage::error(
+                t!("memrw_symbols_failed", error = error.as_str()).to_string(),
+            ));
+        }
+    }
+
+    pub(crate) fn background_wake(&self) -> Option<Wake> {
+        self.wake_callback.clone().or_else(|| {
+            self.waker
+                .clone()
+                .map(|waker| std::sync::Arc::new(move || waker.wake()) as Wake)
+        })
+    }
+
+    pub(crate) fn submit_cancellable_data_job<
+        E: Into<crate::application::error::AppError> + Send + 'static,
+    >(
+        &mut self,
+        key: crate::services::background::DataJobKey,
+        task: impl FnOnce(
+            crate::services::background::CancelToken,
+        ) -> Result<crate::services::background::DataJobValue, E>
+        + Send
+        + 'static,
+        replace: bool,
+    ) {
+        let wake = self.background_wake();
+        let invocation = self.current_invocation();
+        self.data_job_sources.insert(key, invocation);
+        self.data_jobs.submit_cancellable(
+            key,
+            move |cancel| task(cancel).map_err(Into::into),
+            wake,
+            replace,
+        );
+    }
+
+    pub(crate) fn submit_cancellable_data_job_with_correlation<
+        E: Into<crate::application::error::AppError> + Send + 'static,
+    >(
+        &mut self,
+        key: crate::services::background::DataJobKey,
+        correlation_id: u64,
+        task: impl FnOnce(
+            crate::services::background::CancelToken,
+        ) -> Result<crate::services::background::DataJobValue, E>
+        + Send
+        + 'static,
+        replace: bool,
+    ) {
+        let wake = self.background_wake();
+        let invocation = self.current_invocation();
+        self.data_job_sources.insert(key, invocation);
+        self.data_jobs.submit_cancellable_correlated(
+            key,
+            correlation_id,
+            move |cancel| task(cancel).map_err(Into::into),
+            wake,
+            replace,
+        );
+    }
+
+    pub(crate) fn submit_data_job<E: Into<crate::application::error::AppError> + Send + 'static>(
+        &mut self,
+        key: crate::services::background::DataJobKey,
+        task: impl FnOnce() -> Result<crate::services::background::DataJobValue, E> + Send + 'static,
+        replace: bool,
+    ) {
+        let wake = self.background_wake();
+        let invocation = self.current_invocation();
+        self.data_job_sources.insert(key, invocation);
+        self.data_jobs
+            .submit(key, move || task().map_err(Into::into), wake, replace);
+    }
+
+    pub(crate) fn refresh_log_table(&mut self, index: usize) {
+        use crate::services::background::{DataJobKey, DataJobValue};
+        self.submit_data_job(
+            DataJobKey::LogRows(index),
+            move || crate::services::log_data::collect_log(index).map(DataJobValue::LogRows),
+            true,
+        );
+    }
+
+    pub fn ensure_process_scope(&mut self, pid: u32, scope: ProcessDetailsScope) {
+        let loaded = self
+            .proc_details
+            .get(&pid)
+            .is_some_and(|details| details.has_loaded_scope(scope));
+        if !loaded {
+            self.submit_process_scope(pid, scope, false);
+        }
+    }
+
+    pub fn refresh_process_details(&mut self, pid: u32) {
+        self.run_process_details_request(pid, ProcessDetailsScope::ALL);
+    }
+
+    /// 最小刷新：只刷新 `scope` 对应的数据组。
+    pub fn refresh_process_scope(&mut self, pid: u32, scope: ProcessDetailsScope) {
+        self.run_process_details_request(pid, scope);
+    }
+
+    fn run_process_details_request(&mut self, pid: u32, scope: ProcessDetailsScope) {
+        let request = crate::application::process::ProcessDetailsRequest::new(pid, scope)
+            .with_origin(crate::application::operation::UiOrigin {
+                page: "process_properties",
+                entry: "refresh",
+            });
+        let _ = self.execute_user(Ok(request));
+    }
+
+    pub(crate) fn submit_process_details_operation(
+        &mut self,
+        pid: u32,
+        scope: ProcessDetailsScope,
+        correlation_id: u64,
+    ) {
+        self.submit_process_scope_with_correlation(pid, scope, correlation_id, true);
+    }
+
+    fn submit_process_scope(&mut self, pid: u32, scope: ProcessDetailsScope, replace: bool) {
+        let key = crate::services::background::DataJobKey::ProcessDetails(pid, scope);
+        if !replace && self.data_jobs.is_pending(&key) {
+            return;
+        }
+        let correlation_id = crate::application::operation::next_correlation_id();
+        self.submit_process_scope_with_correlation(pid, scope, correlation_id, replace);
+    }
+
+    fn submit_process_scope_with_correlation(
+        &mut self,
+        pid: u32,
+        scope: ProcessDetailsScope,
+        correlation_id: u64,
+        replace: bool,
+    ) {
+        let key = crate::services::background::DataJobKey::ProcessDetails(pid, scope);
+        if !replace && self.data_jobs.is_pending(&key) {
+            return;
+        }
+        self.process_details_correlation
+            .insert((pid, scope), correlation_id);
+        log::debug!("Starting background process query");
+        self.submit_cancellable_data_job_with_correlation(
+            key,
+            correlation_id,
+            move |cancel| {
+                query_process_details_scoped_cancellable(pid, scope, &cancel)
+                    .map(crate::services::background::DataJobValue::ProcessDetails)
+            },
+            replace,
+        );
+    }
+
+    pub(crate) fn refresh_process_list_operation(
+        &mut self,
+        correlation_id: u64,
+    ) -> Result<(), crate::application::error::AppError> {
+        self.pending_process_refresh_correlation = Some(correlation_id);
+        if let Some(service) = &self.proc_service {
+            service.refresh_with_correlation(correlation_id);
+        } else {
+            // 首帧 ui 可能早于首次 update 启动采集服务；先登记期望 id，由 update 启动后补发。
+            self.deferred_process_refresh = true;
+            log::debug!("process service not started; refresh queued: id={correlation_id}");
+        }
+        Ok(())
+    }
+
+    pub(crate) fn spawn_background_file_job<E>(
+        &mut self,
+        kind: BackgroundFileKind,
+        task: impl FnOnce() -> Result<String, E> + Send + 'static,
+    ) where
+        E: Into<crate::application::error::AppError> + Send + 'static,
+    {
+        let wake = self.background_wake();
+        self.background_file_job = Some(BackgroundFileJob {
+            job: crate::services::background::OneShot::spawn_wake_optional(
+                move || task().map_err(Into::into),
+                wake,
+            ),
+            kind,
+        });
+    }
+
+    /// 在独立线程执行文件类任务；DLL 注入可能被目标 DllMain 长时间阻塞，不能占用共享线程池。
+    pub(crate) fn spawn_dedicated_background_file_job<E>(
+        &mut self,
+        kind: BackgroundFileKind,
+        task: impl FnOnce() -> Result<String, E> + Send + 'static,
+    ) where
+        E: Into<crate::application::error::AppError> + Send + 'static,
+    {
+        let wake = self.background_wake();
+        self.background_file_job = Some(BackgroundFileJob {
+            job: crate::services::background::OneShot::spawn_dedicated_with_wake(
+                "opensysview-dll-inject",
+                move || task().map_err(Into::into),
+                wake,
+            ),
+            kind,
+        });
+    }
+
+    pub(super) fn poll_background_file_job(&mut self) {
+        use crate::services::background::OneShotPoll;
+        let Some(mut pending) = self.background_file_job.take() else {
+            return;
+        };
+        match pending.job.poll() {
+            OneShotPoll::Pending => self.background_file_job = Some(pending),
+            OneShotPoll::Ready(Ok(result)) => match pending.kind {
+                BackgroundFileKind::Export => {
+                    log::info!("File exported");
+                    if self.page == 4 {
+                        self.collect_saved_path = Some(result.clone());
+                        self.collect_history =
+                            std::sync::Arc::new(crate::services::system::scan_report_history());
+                    }
+                    self.toast = Some(ToastMessage::info(format!("{}: {result}", t!("exported"))));
+                }
+                BackgroundFileKind::Dump => {
+                    log::info!("Created dump");
+                    self.toast = Some(ToastMessage::info(format!(
+                        "{}: {result}",
+                        t!("dump_created")
+                    )));
+                }
+                BackgroundFileKind::Inject => {
+                    let message = format!("{}: {result}", t!("inject_dll_success"));
+                    log::info!("{message}");
+                    self.toast = Some(ToastMessage::info(message));
+                }
+                BackgroundFileKind::ModifyIcon => {
+                    log::info!("Replaced icon group");
+                    self.toast = Some(ToastMessage::info(t!("done").to_string()));
+                    self.request_scan();
+                }
+            },
+            OneShotPoll::Ready(Err(error)) => {
+                let (log_message, title) = match pending.kind {
+                    BackgroundFileKind::Export => {
+                        ("File operation failed", t!("export_failed").to_string())
+                    }
+                    BackgroundFileKind::Dump => (
+                        "Failed to create dump",
+                        t!("failed_to_create_dump").to_string(),
+                    ),
+                    BackgroundFileKind::Inject => {
+                        ("DLL injection failed", t!("inject_dll_failed").to_string())
+                    }
+                    BackgroundFileKind::ModifyIcon => {
+                        ("Failed to replace PE icon", t!("export_failed").to_string())
+                    }
+                };
+                if matches!(
+                    error,
+                    crate::application::error::AppError::Background(
+                        crate::application::error::BackgroundError::Cancelled
+                    )
+                ) {
+                    log::debug!("{log_message}: cancelled");
+                } else {
+                    let detail = crate::application::presenter::format_message(
+                        &crate::application::presenter::present_error(&error),
+                    );
+                    let message = format!("{title}: {detail}");
+                    log::error!("{message}");
+                    self.toast = Some(ToastMessage::error(message));
+                }
+            }
+            OneShotPoll::Failed => {
+                log::error!("Background file task failed");
+                self.toast = Some(ToastMessage::error(t!("export_failed").to_string()));
+            }
+        }
+    }
+
+    pub(super) fn poll_signature_verify_job(&mut self) {
+        use crate::services::background::OneShotPoll;
+        let Some(mut job) = self.signature_verify_job.take() else {
+            return;
+        };
+        match job.poll() {
+            OneShotPoll::Pending => self.signature_verify_job = Some(job),
+            OneShotPoll::Ready(results) => {
+                let single_path = self.signature_verify_single.take();
+                if let Some(pid) = self.pending_signature_pid.take() {
+                    self.store_module_signature_results(pid, &results);
+                }
+                if let Some(path) = single_path {
+                    if let Some((_, result)) = results.into_iter().find(|(p, _)| *p == path) {
+                        self.toast = Some(match result {
+                            Ok(owner) => {
+                                ToastMessage::info(format!("{}: {owner}", t!("verify_signature")))
+                            }
+                            Err(error) => {
+                                ToastMessage::error(format!("{}: {error}", t!("verify_signature")))
+                            }
+                        });
+                    }
+                } else {
+                    let count = results.len();
+                    self.toast = Some(ToastMessage::info(format!(
+                        "{}: {count}",
+                        t!("signature_verification_complete")
+                    )));
+                }
+            }
+            OneShotPoll::Failed => {
+                self.signature_verify_single = None;
+                self.pending_signature_pid = None;
+                self.toast = Some(ToastMessage::error(
+                    "signature verification failed".to_owned(),
+                ));
+            }
+        }
+    }
+
+    pub(crate) fn submit_signature_verification_job(
+        &mut self,
+        pid: u32,
+        paths: Vec<String>,
+        single: bool,
+    ) {
+        let wake = self.background_wake();
+        self.signature_verify_single = if single { paths.first().cloned() } else { None };
+        self.signature_verify_job = Some(
+            crate::services::background::OneShot::spawn_cancellable_with_wake(
+                move |cancel| {
+                    let mut results = Vec::with_capacity(paths.len());
+                    for path in paths {
+                        if cancel.is_cancelled() {
+                            break;
+                        }
+                        let result =
+                            crate::windows::process::process_ops::verify_file_signature(&path)
+                                .map_err(crate::application::error::AppError::from);
+                        results.push((path, result));
+                    }
+                    results
+                },
+                wake,
+            ),
+        );
+        self.pending_signature_pid = Some(pid);
+    }
+
+    pub(super) fn poll_data_jobs(&mut self) {
+        use crate::services::background::{
+            DataJobKey, DataJobValue, MemSymbolOutcome, SymbolLoadResult,
+        };
+        for (key, correlation_id, result) in self.data_jobs.poll() {
+            let invocation = self.data_job_sources.remove(&key).unwrap_or_else(|| {
+                crate::application::operation::Invocation::Passive(
+                    crate::application::operation::PassiveOrigin::DataJob {
+                        key: format!("{key:?}"),
+                    },
+                )
+            });
+            let stale_process_details = matches!(
+                (&key, &result),
+                (DataJobKey::ProcessDetails(pid, scope), Err(_))
+                    if {
+                        let expected = self
+                            .process_details_correlation
+                            .get(&(*pid, *scope))
+                            .copied();
+                        !crate::application::process::accepts_process_details_result(
+                            expected,
+                            correlation_id,
+                        )
+                    }
+            );
+            if !stale_process_details && let Err(error) = &result {
+                self.handle_app_error_ref(error, &invocation);
+            }
+            match (key, result) {
+                (
+                    DataJobKey::ProcessDetails(pid, scope),
+                    Ok(DataJobValue::ProcessDetails(mut details)),
+                ) => {
+                    let expected = self.process_details_correlation.get(&(pid, scope)).copied();
+                    if !crate::application::process::accepts_process_details_result(
+                        expected,
+                        correlation_id,
+                    ) {
+                        log::debug!(
+                            "drop stale process details result: id={correlation_id} expected={expected:?}"
+                        );
+                        continue;
+                    }
+                    self.process_details_correlation.remove(&(pid, scope));
+                    if details.cancelled {
+                        log::debug!("discard cancelled process details result: scope={scope:?}");
+                        continue;
+                    }
+                    if let Some(mut old) = self.proc_details.remove(&pid) {
+                        crate::ui::windows::process_properties::carry_over_process_symbols(
+                            &old,
+                            &mut details,
+                        );
+                        if scope.contains(ProcessDetailsScope::KCB) {
+                            details.kcb_symbols_auto_attempted = old.kcb_symbols_auto_attempted;
+                        }
+                        old.merge_scoped(details, scope);
+                        self.proc_details.insert(pid, old);
+                    } else {
+                        details.loaded_scopes |= scope;
+                        if scope.contains(ProcessDetailsScope::NETWORK) {
+                            details.observe_network(Instant::now());
+                        }
+                        self.proc_details.insert(pid, details);
+                    }
+                    if scope.contains(ProcessDetailsScope::NETWORK) {
+                        let path = self
+                            .proc_details
+                            .get(&pid)
+                            .map(|details| details.path.clone())
+                            .unwrap_or_default();
+                        self.ensure_network_icon(pid, &path);
+                    }
+                    self.filtered_prop_tables
+                        .retain(|(cache_pid, _), _| *cache_pid != pid);
+                }
+                (DataJobKey::ProcessDetails(pid, scope), Err(error)) => {
+                    let expected = self.process_details_correlation.get(&(pid, scope)).copied();
+                    if !crate::application::process::accepts_process_details_result(
+                        expected,
+                        correlation_id,
+                    ) {
+                        log::debug!(
+                            "drop stale process details error: id={correlation_id} expected={expected:?}"
+                        );
+                        continue;
+                    }
+                    self.process_details_correlation.remove(&(pid, scope));
+                    log::warn!("无法读取进程属性：{error}；保留已有数据");
+                    if !self.proc_details.contains_key(&pid) {
+                        let mut details = ProcessDetails::empty(pid);
+                        if scope == ProcessDetailsScope::ALL {
+                            details.handles = std::sync::Arc::new(
+                                crate::domain::process_details::handles_table(),
+                            );
+                            details.handles_loaded = true;
+                            details.memory =
+                                std::sync::Arc::new(crate::domain::process_details::memory_table());
+                            details.memory_loaded = true;
+                            details.memscan = std::sync::Arc::new(
+                                crate::domain::process_details::memscan_table(),
+                            );
+                            details.memscan_loaded = true;
+                        }
+                        self.proc_details.insert(pid, details);
+                    }
+                }
+                (
+                    DataJobKey::ProcessMemory(pid),
+                    Ok(DataJobValue::ProcessMemory(table, records)),
+                ) => {
+                    if let Some(details) = self.proc_details.get_mut(&pid) {
+                        details.memory = std::sync::Arc::new(table);
+                        details.memory_records = records;
+                        details.memory_loaded = true;
+                    }
+                }
+                (DataJobKey::ProcessMemory(pid), Err(error)) => {
+                    log::warn!("无法读取进程内存：{error}；内存列表将显示为空");
+                    if let Some(details) = self.proc_details.get_mut(&pid) {
+                        details.memory_loaded = true;
+                    }
+                }
+                (
+                    DataJobKey::ProcessHandles(pid),
+                    Ok(DataJobValue::ProcessHandles(table, records)),
+                ) => {
+                    if let Some(details) = self.proc_details.get_mut(&pid) {
+                        details.handles = std::sync::Arc::new(table);
+                        details.handle_records = records;
+                        details.handles_loaded = true;
+                    }
+                }
+                (DataJobKey::ProcessHandles(pid), Err(error)) => {
+                    log::warn!("无法枚举进程句柄：{error}；句柄列表将显示为空");
+                    if let Some(details) = self.proc_details.get_mut(&pid) {
+                        details.handles_loaded = true;
+                    }
+                }
+                (DataJobKey::MemScan(pid), Ok(DataJobValue::MemScan(table, records))) => {
+                    if let Some(details) = self.proc_details.get_mut(&pid) {
+                        details.memscan = std::sync::Arc::new(table);
+                        details.memscan_records = records;
+                        details.memscan_loaded = true;
+                    }
+                }
+                (DataJobKey::MemScan(pid), Err(error)) => {
+                    log::warn!("无法扫描进程模块内存：{error}；保留已有数据");
+                    if let Some(details) = self.proc_details.get_mut(&pid) {
+                        details.memscan_loaded = true;
+                    }
+                }
+                (
+                    DataJobKey::ProcessNetwork(pid),
+                    Ok(DataJobValue::ProcessNetwork(table, records)),
+                ) => {
+                    let mut icon_path = String::new();
+                    if let Some(details) = self.proc_details.get_mut(&pid) {
+                        icon_path = if !details.path.is_empty() && details.path != "-" {
+                            details.path.clone()
+                        } else {
+                            records
+                                .first()
+                                .map(|record| record.path.clone())
+                                .unwrap_or_default()
+                        };
+                        details.apply_network(table, records, Instant::now());
+                    }
+                    self.ensure_network_icon(pid, &icon_path);
+                }
+                (DataJobKey::ProcessNetwork(_), Err(error)) => {
+                    log::warn!("Network query failed: {error}");
+                }
+                (
+                    DataJobKey::ProcessKcbSymbols(pid),
+                    Ok(DataJobValue::ProcessKcbSymbols(result)),
+                ) => {
+                    self.finish_process_kcb_symbols(pid, result);
+                }
+                (DataJobKey::ProcessKcbSymbols(pid), Err(error)) => {
+                    log::error!("Failed to load callback symbols: {error}");
+                    self.finish_process_kcb_symbols(
+                        pid,
+                        SymbolLoadResult {
+                            errors: vec![error.to_string()],
+                            ..Default::default()
+                        },
+                    );
+                }
+                (
+                    DataJobKey::ThreadStackSymbols(pid, tid),
+                    Ok(DataJobValue::ThreadStackSymbols(result)),
+                ) => {
+                    self.finish_thread_stack_symbols(pid, tid, result);
+                }
+                (DataJobKey::ThreadStackSymbols(pid, tid), Err(error)) => {
+                    log::error!("Failed to load stack frame symbols: {error}");
+                    self.finish_thread_stack_symbols(
+                        pid,
+                        tid,
+                        SymbolLoadResult {
+                            errors: vec![error.to_string()],
+                            ..Default::default()
+                        },
+                    );
+                }
+                (
+                    DataJobKey::MemRwSymbols { pid, addr },
+                    Ok(DataJobValue::MemRwSymbols(outcome)),
+                ) => {
+                    self.finish_memrw_symbols(pid, addr, outcome);
+                }
+                (DataJobKey::MemRwSymbols { pid, addr }, Err(error)) => {
+                    log::error!("Failed to load symbols: {error}");
+                    self.finish_memrw_symbols(
+                        pid,
+                        addr,
+                        MemSymbolOutcome::Failed(error.to_string()),
+                    );
+                }
+                (DataJobKey::LogRows(index), Ok(DataJobValue::LogRows(rows))) => {
+                    let key = crate::services::log_data::LOG_KEYS
+                        .get(index)
+                        .copied()
+                        .unwrap_or("logBsod");
+                    if let Some(def) = self.data.table_mut(key) {
+                        def.rows = rows;
+                    }
+                }
+                (DataJobKey::LogRows(index), Err(error)) => {
+                    let key = crate::services::log_data::LOG_KEYS
+                        .get(index)
+                        .copied()
+                        .unwrap_or("logBsod");
+                    log::warn!("日志加载失败（{key}）：{error}；列表将显示为空");
+                }
+                (DataJobKey::KernelSystemInfo, Ok(DataJobValue::KernelSystemInfo(rows))) => {
+                    if let Some(def) = self.data.table_mut("kernelInfo") {
+                        def.rows = rows
+                            .into_iter()
+                            .map(|(key, value)| vec![key, value])
+                            .collect();
+                    }
+                }
+                (DataJobKey::KernelSystemInfo, Err(error)) => {
+                    log::warn!(
+                        "Kernel system info refresh failed: {error}；系统信息列表将显示为空"
+                    );
+                }
+                (DataJobKey::KernelHardwareInfo, Ok(DataJobValue::KernelHardwareInfo(text))) => {
+                    self.k_hardware_text = text;
+                    self.k_hardware_loading = false;
+                    self.k_hardware_loaded = true;
+                }
+                (DataJobKey::KernelHardwareInfo, Err(error)) => {
+                    log::warn!("Hardware info collection failed: {error}；保留已有数据");
+                    self.k_hardware_loading = false;
+                }
+                (DataJobKey::KernelDrivers, Ok(DataJobValue::KernelDrivers(list))) => {
+                    if let Some(def) = self.data.table_mut("drivers") {
+                        def.rows = list.rows;
+                        let mut classes = serde_json::Map::new();
+                        for (index, class) in list.row_classes.into_iter().enumerate() {
+                            if let Some(class) = class {
+                                classes.insert(
+                                    index.to_string(),
+                                    serde_json::Value::String(class.to_owned()),
+                                );
+                            }
+                        }
+                        def.row_class =
+                            (!classes.is_empty()).then_some(serde_json::Value::Object(classes));
+                    }
+                }
+                (DataJobKey::KernelDrivers, Err(error)) => {
+                    log::warn!("无法读取驱动列表：{error}");
+                }
+                (
+                    DataJobKey::KernelUnloadedDrivers,
+                    Ok(DataJobValue::KernelUnloadedDrivers(list)),
+                ) => {
+                    if let Some(def) = self.data.table_mut("unloadedDrivers") {
+                        def.rows = list.rows;
+                        let mut classes = serde_json::Map::new();
+                        for (index, class) in list.row_classes.into_iter().enumerate() {
+                            if let Some(class) = class {
+                                classes.insert(
+                                    index.to_string(),
+                                    serde_json::Value::String(class.to_owned()),
+                                );
+                            }
+                        }
+                        def.row_class =
+                            (!classes.is_empty()).then_some(serde_json::Value::Object(classes));
+                    }
+                }
+                (DataJobKey::KernelUnloadedDrivers, Err(error)) => {
+                    log::warn!(
+                        "DriverControl::get_unloaded_drivers 失败：{error}；已卸载驱动列表将显示为空"
+                    );
+                }
+                (DataJobKey::KernelTable(table), Ok(DataJobValue::KernelTableRows(rows))) => {
+                    if let Some(def) = self.data.table_mut(table.table_key()) {
+                        def.tree_nodes = None;
+                        def.rows = rows;
+                    }
+                    if let Some(symbol_table) = kernel_symbol_table_for_table_key(table.table_key())
+                    {
+                        self.schedule_kernel_table_weak_symbols(symbol_table);
+                    }
+                }
+                (DataJobKey::KernelTable(table), Err(error)) => {
+                    log::warn!(
+                        "DriverControl::get_kernel_table({}) 失败：{error}；列表将显示为空",
+                        table.label()
+                    );
+                }
+                (
+                    DataJobKey::MonitorTable(table, start),
+                    Ok(DataJobValue::KernelTableRows(mut rows)),
+                ) => {
+                    let table_key = table.table_key();
+                    let column_count = self
+                        .data
+                        .tables
+                        .get(table_key)
+                        .map(|def| def.cols.len())
+                        .unwrap_or(0);
+                    let timestamp = crate::windows::kernel::etw_monitor::current_time_text();
+                    crate::windows::kernel::etw_monitor::ensure_monitor_timestamps(
+                        table_key,
+                        column_count,
+                        &mut rows,
+                        &timestamp,
+                    );
+                    if let Some(def) = self.data.table_mut(table_key) {
+                        def.tree_nodes = None;
+                        def.rows = rows;
+                    }
+                    if start
+                        && let Some(index) =
+                            crate::ui::pages::kernel_monitor::monitor_index_for_table_key(
+                                table.table_key(),
+                            )
+                    {
+                        self.k_mon_running[index] = true;
+                    }
+                }
+                (DataJobKey::MonitorTable(table, start), Err(error)) => {
+                    log::warn!(
+                        "DriverControl::get_kernel_table({}) 失败：{error}；监控列表将显示为空",
+                        table.label()
+                    );
+                    if let Some(index) =
+                        crate::ui::pages::kernel_monitor::monitor_index_for_table_key(
+                            table.table_key(),
+                        )
+                    {
+                        if start {
+                            self.k_mon_running[index] = false;
+                        }
+                        let prefix = match index {
+                            0 => t!("etw_monitor").to_string(),
+                            1 => t!("callback_monitor").to_string(),
+                            _ => t!("system_intercept").to_string(),
+                        };
+                        self.toast = Some(ToastMessage::error(format!("{prefix}: {error}")));
+                    }
+                }
+                (DataJobKey::DriverDevices(window_id), Ok(DataJobValue::DriverInfoRows(rows))) => {
+                    self.finish_driver_info_job(window_id, 0, Ok(rows));
+                }
+                (DataJobKey::DriverDevices(window_id), Err(error)) => {
+                    self.finish_driver_info_job(window_id, 0, Err(error));
+                }
+                (
+                    DataJobKey::DriverIoDispatch(window_id),
+                    Ok(DataJobValue::DriverInfoRows(rows)),
+                ) => {
+                    self.finish_driver_info_job(window_id, 1, Ok(rows));
+                }
+                (DataJobKey::DriverIoDispatch(window_id), Err(error)) => {
+                    self.finish_driver_info_job(window_id, 1, Err(error));
+                }
+                (
+                    DataJobKey::DriverDispatch(window_id, enabled),
+                    Ok(DataJobValue::DriverActionDone(message)),
+                ) => {
+                    log::info!(
+                        "{}完成",
+                        if enabled {
+                            "启用派遣函数"
+                        } else {
+                            "禁用派遣函数"
+                        }
+                    );
+                    self.toast = Some(ToastMessage::info(message));
+                    self.pending_driver_info_refresh = Some((window_id, true));
+                }
+                (DataJobKey::DriverDispatch(_, _), Err(error)) => {
+                    log::error!("{error}");
+                    self.toast = Some(ToastMessage::error(error.to_string()));
+                }
+                (
+                    DataJobKey::DriverDispatchSymbols(window_id, address),
+                    Ok(DataJobValue::DriverDispatchSymbols(result)),
+                ) => {
+                    self.finish_driver_dispatch_symbols(window_id, address, result);
+                }
+                (DataJobKey::DriverDispatchSymbols(window_id, address), Err(error)) => {
+                    self.finish_driver_dispatch_symbols(
+                        window_id,
+                        address,
+                        SymbolLoadResult {
+                            errors: vec![error.to_string()],
+                            ..Default::default()
+                        },
+                    );
+                }
+                (
+                    DataJobKey::NetDispatch(_, enabled),
+                    Ok(DataJobValue::NotifyActionDone(message)),
+                ) => {
+                    log::info!(
+                        "{}完成",
+                        if enabled {
+                            "启用派遣函数"
+                        } else {
+                            "禁用派遣函数"
+                        }
+                    );
+                    self.last_refreshed_kernel = None;
+                    self.toast = Some(ToastMessage::info(message));
+                }
+                (DataJobKey::NetDispatch(_, _), Err(error)) => {
+                    log::error!("{error}");
+                    self.toast = Some(ToastMessage::error(error.to_string()));
+                }
+                (DataJobKey::SpiList, Ok(DataJobValue::SpiRows(list))) => {
+                    if let Some(def) = self.data.table_mut("spi") {
+                        def.rows = list.rows;
+                        def.row_class = row_classes_json(&list.row_classes);
+                        def.tree_nodes = None;
+                    }
+                }
+                (DataJobKey::SpiList, Err(error)) => {
+                    log::warn!("SPI enumeration failed: {error}；SPI 列表将显示为空");
+                }
+                (DataJobKey::SpiAction(action), Ok(DataJobValue::SpiActionDone(message))) => {
+                    log::info!("{}完成", action.label());
+                    self.last_refreshed_kernel = None;
+                    self.toast = Some(ToastMessage::info(message));
+                }
+                (DataJobKey::SpiAction(action), Err(error)) => {
+                    let message = format!("{}: {error}", action.label());
+                    log::error!("{message}");
+                    self.toast = Some(ToastMessage::error(message));
+                }
+                (
+                    DataJobKey::NdisProperties(window_id),
+                    Ok(DataJobValue::NdisProperties(fields)),
+                ) => {
+                    if let Some(crate::ui::windows::WindowState {
+                        kind: crate::ui::windows::WindowKind::NdisProperties(state),
+                        ..
+                    }) = self.windows.get_mut(&window_id)
+                    {
+                        let mut merged = state.base_fields();
+                        for (key, value) in fields {
+                            if let Some(slot) =
+                                merged.iter_mut().find(|(existing, _)| existing == &key)
+                            {
+                                slot.1 = value;
+                            } else {
+                                merged.push((key, value));
+                            }
+                        }
+                        state.fields = merged;
+                        state.error.clear();
+                        state.loaded = true;
+                    }
+                }
+                (DataJobKey::NdisProperties(window_id), Err(error)) => {
+                    log::warn!(
+                        "DriverControl::get_ndis_properties 失败：{error}；NDIS 属性将显示为空"
+                    );
+                    if let Some(crate::ui::windows::WindowState {
+                        kind: crate::ui::windows::WindowKind::NdisProperties(state),
+                        ..
+                    }) = self.windows.get_mut(&window_id)
+                    {
+                        state.fields = state.base_fields();
+                        state.error = error.to_string();
+                        state.loaded = true;
+                    }
+                }
+                (DataJobKey::WfpFilterDelete(_), Ok(DataJobValue::WfpFilterDeleted)) => {
+                    log::info!("Deleted WFP filter");
+                    self.last_refreshed_kernel = None;
+                    self.toast = Some(ToastMessage::info(t!("wfp_filter_deleted").to_string()));
+                }
+                (DataJobKey::WfpFilterDelete(_), Err(error)) => {
+                    log::error!("Delete WFP filter failed: {error}");
+                    self.toast = Some(ToastMessage::error(error.to_string()));
+                }
+                (DataJobKey::WfpClearBlocks, Ok(DataJobValue::WfpBlocksCleared(count))) => {
+                    log::info!("Cleared WFP network blocks ({count} filters)");
+                    self.last_refreshed_kernel = None;
+                    self.toast = Some(ToastMessage::info(format!(
+                        "{}: {count}",
+                        t!("clear_all_wfp_network_blocks")
+                    )));
+                }
+                (DataJobKey::WfpClearBlocks, Err(error)) => {
+                    log::error!("Clear WFP network blocks failed: {error}");
+                    self.toast = Some(ToastMessage::error(error.to_string()));
+                }
+                (DataJobKey::NotifyAction(action), Ok(DataJobValue::NotifyActionDone(message))) => {
+                    log::info!("{}完成", action.label());
+                    self.last_refreshed_kernel = None;
+                    self.toast = Some(ToastMessage::info(message));
+                }
+                (DataJobKey::NotifyAction(action), Err(error)) => {
+                    let message = format!("{}: {error}", action.label());
+                    log::error!("{message}");
+                    self.toast = Some(ToastMessage::error(message));
+                }
+                (DataJobKey::GuiHookAction(_), Ok(DataJobValue::GuiHookActionDone(message))) => {
+                    log::info!("移除钩子完成");
+                    self.last_refreshed_kernel = None;
+                    self.toast = Some(ToastMessage::info(message));
+                }
+                (DataJobKey::GuiHookAction(_), Err(error)) => {
+                    let message = format!("移除钩子: {error}");
+                    log::error!("{message}");
+                    self.toast = Some(ToastMessage::error(message));
+                }
+                (
+                    DataJobKey::KernelTableSymbols(table, address),
+                    Ok(DataJobValue::KernelTableSymbols(result)),
+                ) => {
+                    self.finish_kernel_table_symbols(table, address, result);
+                }
+                (DataJobKey::KernelTableSymbols(table, address), Err(error)) => {
+                    self.finish_kernel_table_symbols(
+                        table,
+                        address,
+                        SymbolLoadResult {
+                            errors: vec![error.to_string()],
+                            ..Default::default()
+                        },
+                    );
+                }
+                (
+                    DataJobKey::KernelTableWeakSymbols(table),
+                    Ok(DataJobValue::KernelTableSymbols(result)),
+                ) => {
+                    let resolved = self.apply_kernel_table_weak_symbols(table, &result.symbols);
+                    if resolved > 0 {
+                        log::debug!(
+                            "Weak-loaded kernel table symbols for {}: {resolved}",
+                            table.table_key()
+                        );
+                    }
+                }
+                (DataJobKey::KernelTableWeakSymbols(_), Err(error)) => {
+                    log::debug!("Weak kernel table symbol load failed: {error}");
+                }
+                (
+                    DataJobKey::DriverDispatchWeakSymbols(window_id),
+                    Ok(DataJobValue::KernelTableSymbols(result)),
+                ) => {
+                    self.finish_driver_dispatch_weak_symbols(window_id, &result.symbols);
+                }
+                (DataJobKey::DriverDispatchWeakSymbols(_), Err(error)) => {
+                    log::debug!("Weak driver dispatch symbol load failed: {error}");
+                }
+                (
+                    DataJobKey::EtwStackSymbols(window_id, _),
+                    Ok(DataJobValue::KernelTableSymbols(result)),
+                ) => {
+                    self.finish_etw_stack_symbols(window_id, result);
+                }
+                (DataJobKey::EtwStackSymbols(window_id, _), Err(error)) => {
+                    self.finish_etw_stack_symbols(
+                        window_id,
+                        SymbolLoadResult {
+                            errors: vec![error.to_string()],
+                            ..Default::default()
+                        },
+                    );
+                }
+                (DataJobKey::MemoryLayout, Ok(DataJobValue::MemoryLayout(nodes))) => {
+                    let collapsed = self
+                        .table_collapsed
+                        .entry("table-memLayout".to_owned())
+                        .or_default();
+                    let legacy_ids = [
+                        "memlayout-loaded-images",
+                        "memlayout-exact-pool",
+                        "memlayout-standard-pool",
+                        "memlayout-pool-tags",
+                    ];
+                    if collapsed.is_empty()
+                        || collapsed.iter().any(|id| legacy_ids.contains(&id.as_str()))
+                    {
+                        collapsed.clear();
+                        collapsed.extend(
+                            crate::windows::memory::memory::MEMORY_LAYOUT_DEFAULT_COLLAPSED
+                                .iter()
+                                .map(|id| (*id).to_owned()),
+                        );
+                    }
+                    if let Some(def) = self.data.table_mut("memLayout") {
+                        def.tree_nodes = Some(nodes);
+                        def.rows.clear();
+                    }
+                }
+                (DataJobKey::MemoryLayout, Err(error)) => {
+                    log::warn!("Memory layout query failed: {error}；内存布局将显示为空");
+                }
+                (DataJobKey::KernelSysThreads, Ok(DataJobValue::KernelSysThreads(rows))) => {
+                    if let Some(def) = self.data.table_mut("notifySysThreads") {
+                        def.rows = rows;
+                    }
+                }
+                (DataJobKey::KernelSysThreads, Err(error)) => {
+                    log::warn!("System threads query failed: {error}；系统线程列表将显示为空");
+                }
+                (DataJobKey::ObjectTypes, Ok(DataJobValue::ObjectTypes(rows))) => {
+                    if let Some(def) = self.data.table_mut("objTypes") {
+                        def.rows = rows;
+                    }
+                }
+                (DataJobKey::ObjectTypes, Err(error)) => {
+                    log::warn!("Object types query failed: {error}；对象类型列表将显示为空");
+                }
+                (DataJobKey::ObjectSections, Ok(DataJobValue::ObjectSections(rows))) => {
+                    if let Some(def) = self.data.table_mut("objSections") {
+                        def.rows = rows;
+                    }
+                }
+                (DataJobKey::ObjectSections, Err(error)) => {
+                    log::warn!("Object sections query failed: {error}；对象区列表将显示为空");
+                }
+                (DataJobKey::GuiWindows, Ok(DataJobValue::GuiWindows(rows))) => {
+                    if let Some(def) = self.data.table_mut("guiWindows") {
+                        def.rows = rows;
+                    }
+                }
+                (DataJobKey::GuiWindows, Err(error)) => {
+                    log::warn!("GUI window enumeration failed: {error}；窗口列表将显示为空");
+                }
+                (DataJobKey::GuiAtoms, Ok(DataJobValue::GuiAtoms(rows))) => {
+                    if let Some(def) = self.data.table_mut("guiAtoms") {
+                        def.rows = rows;
+                    }
+                }
+                (DataJobKey::GuiAtoms, Err(error)) => {
+                    log::warn!("GUI atom enumeration failed: {error}；原子列表将显示为空");
+                }
+                (DataJobKey::MemoryStats, Ok(DataJobValue::MemoryStats(rows))) => {
+                    if let Some(def) = self.data.table_mut("memStats") {
+                        def.rows = rows;
+                    }
+                }
+                (DataJobKey::MemoryStats, Err(error)) => {
+                    log::warn!("Memory stats query failed: {error}；内存统计将显示为空");
+                }
+                (DataJobKey::DefenderAction(action), Ok(DataJobValue::DefenderActionDone)) => {
+                    log::info!("{} completed", action.label());
+                    match action {
+                        crate::windows::security::security::DefenderAction::Realtime(enabled) => {
+                            self.toast = Some(ToastMessage::info(
+                                t!(if enabled {
+                                    "defender_realtime_enabled"
+                                } else {
+                                    "defender_realtime_disabled"
+                                })
+                                .to_string(),
+                            ));
+                            self.last_refreshed_kernel = None;
+                        }
+                        crate::windows::security::security::DefenderAction::TempDisable => {
+                            self.k_defender_temp_disabled = true;
+                            self.toast = Some(ToastMessage::info(
+                                t!("defender_temporarily_disabled").to_string(),
+                            ));
+                            self.last_refreshed_kernel = None;
+                        }
+                        crate::windows::security::security::DefenderAction::TempEnable => {
+                            self.k_defender_temp_disabled = false;
+                            self.toast =
+                                Some(ToastMessage::info(t!("defender_re_enabled").to_string()));
+                            self.last_refreshed_kernel = None;
+                        }
+                        crate::windows::security::security::DefenderAction::PermanentDisable => {
+                            self.k_defender_temp_disabled = true;
+                            self.k_defender_policy_backup =
+                                crate::windows::security::security::defender_policy_backup_exists();
+                            self.toast = Some(ToastMessage::info(
+                                t!("defender_permanently_disabled").to_string(),
+                            ));
+                            self.last_refreshed_kernel = None;
+                        }
+                        crate::windows::security::security::DefenderAction::Restore => {
+                            self.k_defender_temp_disabled = false;
+                            self.k_defender_policy_backup = false;
+                            self.toast = Some(ToastMessage::info(
+                                t!("defender_settings_restored").to_string(),
+                            ));
+                            self.last_refreshed_kernel = None;
+                        }
+                    }
+                }
+                (DataJobKey::DefenderAction(action), Err(error)) => {
+                    log::error!("{} failed: {error}", action.label());
+                    let prefix = match action {
+                        crate::windows::security::security::DefenderAction::Realtime(_) => {
+                            t!("defender_realtime_change_failed").to_string()
+                        }
+                        crate::windows::security::security::DefenderAction::TempDisable => {
+                            t!("defender_temp_disable_failed").to_string()
+                        }
+                        crate::windows::security::security::DefenderAction::TempEnable => {
+                            t!("defender_temp_enable_failed").to_string()
+                        }
+                        crate::windows::security::security::DefenderAction::PermanentDisable => {
+                            t!("defender_permanent_disable_failed").to_string()
+                        }
+                        crate::windows::security::security::DefenderAction::Restore => {
+                            t!("defender_restore_failed").to_string()
+                        }
+                    };
+                    self.toast = Some(ToastMessage::error(format!("{prefix}: {error}")));
+                    self.k_defender_policy_backup =
+                        crate::windows::security::security::defender_policy_backup_exists();
+                }
+                (DataJobKey::SecurityAv, Ok(DataJobValue::SecurityAv(rows))) => {
+                    if let Some(def) = self.data.table_mut("av") {
+                        def.rows = rows;
+                    }
+                }
+                (DataJobKey::SecurityAv, Err(error)) => {
+                    log::warn!("Antivirus enumeration failed: {error}；杀毒软件列表将显示为空");
+                }
+                (DataJobKey::SecurityUpdate, Ok(DataJobValue::SecurityUpdate(rows))) => {
+                    let start = rows
+                        .first()
+                        .and_then(|row| row.get(2))
+                        .map(String::as_str)
+                        .filter(|value| !value.is_empty() && *value != "-")
+                        .map(str::to_owned);
+                    let end = rows
+                        .first()
+                        .and_then(|row| row.get(3))
+                        .map(String::as_str)
+                        .filter(|value| !value.is_empty() && *value != "-")
+                        .map(str::to_owned);
+                    self.k_update_start = start.unwrap_or_else(|| "-".to_owned());
+                    self.k_update_end = end.unwrap_or_else(
+                        crate::windows::security::security::default_update_pause_end_local,
+                    );
+                    if let Some(def) = self.data.table_mut("kupdate") {
+                        def.rows = rows;
+                    }
+                }
+                (DataJobKey::SecurityUpdate, Err(error)) => {
+                    log::warn!(
+                        "Windows Update pause state query failed: {error}；系统更新列表将显示为空"
+                    );
+                }
+                (DataJobKey::SecurityDefender, Ok(DataJobValue::SecurityDefender(rows))) => {
+                    if let Some(def) = self.data.table_mut("defender") {
+                        def.rows = rows;
+                    }
+                }
+                (DataJobKey::SecurityDefender, Err(error)) => {
+                    log::warn!("Defender service query failed: {error}；Defender 列表将显示为空");
+                }
+                (
+                    DataJobKey::SecurityDefenderExcl,
+                    Ok(DataJobValue::SecurityDefenderExcl(rows)),
+                ) => {
+                    if let Some(def) = self.data.table_mut("defenderExcl") {
+                        def.rows = rows;
+                    }
+                }
+                (DataJobKey::SecurityDefenderExcl, Err(error)) => {
+                    log::warn!(
+                        "Defender exclusions query failed: {error}；Defender 排除项列表将显示为空"
+                    );
+                }
+                (DataJobKey::SecurityHyperV, Ok(DataJobValue::SecurityHyperV(data))) => {
+                    let crate::windows::security::security::HyperVData {
+                        info,
+                        hyper,
+                        security,
+                        processes,
+                        summary,
+                    } = data;
+                    self.k_hv_summary = summary;
+                    if let Some(def) = self.data.table_mut("hvInfo") {
+                        def.rows.clear();
+                        def.tree_nodes = Some(info);
+                    }
+                    if let Some(def) = self.data.table_mut("hvProc") {
+                        def.rows = processes;
+                    }
+                    if let Some(def) = self.data.table_mut("hvHyper") {
+                        def.rows.clear();
+                        def.tree_nodes = Some(hyper);
+                    }
+                    if let Some(def) = self.data.table_mut("hvSec") {
+                        def.rows.clear();
+                        def.tree_nodes = Some(security);
+                    }
+                }
+                (DataJobKey::SecurityHyperV, Err(error)) => {
+                    log::warn!("Hyper-V query failed: {error}；Hyper-V 列表将显示为空");
+                }
+                (DataJobKey::StartupItems, Ok(DataJobValue::StartupItems(mut nodes))) => {
+                    crate::windows::security::startup::merge_disabled_startup(
+                        &mut nodes,
+                        &self.startup_disabled,
+                    );
+                    crate::windows::security::startup::apply_group_order(
+                        &mut nodes,
+                        &mut self.startup_group_order,
+                    );
+                    if let Some(def) = self.data.table_mut("startupItems") {
+                        def.tree_nodes = Some(nodes);
+                        def.rows.clear();
+                    }
+                    self.decorate_tree_icons("startupItems", "startup", 2);
+                }
+                (DataJobKey::StartupItems, Err(error)) => {
+                    log::warn!("Startup items query failed: {error}；启动项列表将显示为空");
+                }
+                (DataJobKey::ScheduledTasks, Ok(DataJobValue::ScheduledTasks(list))) => {
+                    let crate::windows::security::tasks::TaskList {
+                        rows,
+                        row_classes,
+                        icon_paths,
+                        use_error_icon,
+                    } = list;
+                    if let Some(def) = self.data.table_mut("tasks") {
+                        def.rows = rows;
+                        def.row_class = row_classes_json(&row_classes);
+                    }
+                    self.assign_row_file_icons(
+                        "tasks",
+                        "task",
+                        &icon_paths,
+                        &use_error_icon,
+                        "icons/kernel/task.png",
+                    );
+                }
+                (DataJobKey::ScheduledTasks, Err(error)) => {
+                    log::warn!(
+                        "Task Scheduler enumeration failed: {error}；计划任务列表将显示为空"
+                    );
+                }
+                (DataJobKey::Services, Ok(DataJobValue::Services(list))) => {
+                    let crate::windows::security::services::ServiceList {
+                        rows,
+                        row_classes,
+                        icon_paths,
+                        use_error_icon,
+                    } = list;
+                    if let Some(def) = self.data.table_mut("services") {
+                        def.rows = rows;
+                        def.row_class = row_classes_json(&row_classes);
+                    }
+                    self.assign_row_file_icons(
+                        "services",
+                        "service",
+                        &icon_paths,
+                        &use_error_icon,
+                        "icons/procs/services.png",
+                    );
+                }
+                (DataJobKey::Services, Err(error)) => {
+                    log::warn!("Service enumeration failed: {error}；服务列表将显示为空");
+                }
+                (DataJobKey::Hijack, Ok(DataJobValue::Hijack(mut nodes))) => {
+                    crate::windows::security::startup::merge_disabled_hijack(
+                        &mut nodes,
+                        &self.hijack_disabled,
+                    );
+                    if let Some(def) = self.data.table_mut("hijack") {
+                        def.tree_nodes = Some(nodes);
+                        def.rows.clear();
+                    }
+                    self.decorate_tree_icons("hijack", "hijack", 2);
+                }
+                (DataJobKey::Hijack, Err(error)) => {
+                    log::warn!("IFEO hijack enumeration failed: {error}；镜像劫持列表将显示为空");
+                }
+                (DataJobKey::MemSearch, Ok(DataJobValue::MemSearch(rows))) => {
+                    let count = rows.len();
+                    let mut unique_pids: Vec<u32> = Vec::new();
+                    for row in &rows {
+                        if let Some(pid) = row
+                            .get(1)
+                            .and_then(|value| value.trim().parse::<u32>().ok())
+                            && pid != 0
+                            && !unique_pids.contains(&pid)
+                        {
+                            unique_pids.push(pid);
+                        }
+                    }
+                    let mut icon_keys: HashMap<u32, Option<String>> = HashMap::new();
+                    for pid in unique_pids {
+                        let icon = process_icon_for_pid(&self.processes, pid).or_else(|| {
+                            let path = crate::windows::system::gui::process_path(pid);
+                            if path.is_empty() || path == "-" {
+                                None
+                            } else {
+                                icon_for_path(&path)
+                            }
+                        });
+                        let key = format!("memsearch-pid-{pid}");
+                        let icon_key = if self.icons.set_external(&key, icon) {
+                            Some(key)
+                        } else {
+                            None
+                        };
+                        icon_keys.insert(pid, icon_key);
+                    }
+                    let mut row_icons = serde_json::Map::new();
+                    for (index, row) in rows.iter().enumerate() {
+                        if let Some(pid) = row
+                            .get(1)
+                            .and_then(|value| value.trim().parse::<u32>().ok())
+                            && pid != 0
+                            && let Some(Some(key)) = icon_keys.get(&pid)
+                        {
+                            row_icons
+                                .insert(index.to_string(), serde_json::Value::String(key.clone()));
+                        }
+                    }
+                    if let Some(def) = self.data.table_mut("memSearch") {
+                        def.rows = rows;
+                        def.icon_col = Some(0);
+                        def.row_icons = serde_json::Value::Object(row_icons);
+                    }
+                    self.k_search_running = false;
+                    self.k_search_status = t!("memory_search_complete", count = count).to_string();
+                    log::info!("Memory search completed");
+                }
+                (DataJobKey::MemSearch, Err(error)) => {
+                    log::error!("Memory search failed: {error}");
+                    let presented = crate::application::presenter::present_error(&error);
+                    let detail = crate::application::presenter::format_message(&presented);
+                    self.toast = Some(crate::application::presenter::toast_message(&error));
+                    self.k_search_running = false;
+                    self.k_search_status =
+                        t!("memory_search_failed", error = detail.as_str()).to_string();
+                }
+                (DataJobKey::NetworkPorts, Ok(DataJobValue::NetworkPorts(rows))) => {
+                    self.apply_network_ports_snapshot(rows);
+                }
+                (DataJobKey::NetworkPorts, Err(error)) => {
+                    log::warn!("Port enumeration failed: {error}；端口列表将显示为空");
+                    self.clear_port_highlights();
+                    if let Some(def) = self.data.table_mut("ports") {
+                        def.icon_col = Some(9);
+                    }
+                }
+                (DataJobKey::NetworkRoutes, Ok(DataJobValue::NetworkRoutes(rows))) => {
+                    self.route_apply_rows(rows);
+                }
+                (DataJobKey::NetworkRoutes, Err(error)) => {
+                    log::warn!("Route enumeration failed: {error}；路由表将显示为空");
+                }
+                (DataJobKey::FirewallRules, Ok(DataJobValue::FirewallRules(list))) => {
+                    let crate::windows::network::network::FirewallRuleList {
+                        rows,
+                        row_classes,
+                        enabled,
+                    } = list;
+                    self.firewall_enabled = enabled;
+                    if let Some(def) = self.data.table_mut("firewall") {
+                        def.rows = rows;
+                        def.row_class = row_classes_json(&row_classes);
+                    }
+                }
+                (DataJobKey::FirewallRules, Err(error)) => {
+                    log::warn!(
+                        "Firewall rule enumeration failed: {error}；防火墙规则列表将显示为空"
+                    );
+                }
+                (DataJobKey::SectionDump, Ok(DataJobValue::SectionDump(path))) => {
+                    log::info!("Dumped section");
+                    self.toast = Some(ToastMessage::info(format!("{}: {path}", t!("exported"))));
+                }
+                (DataJobKey::SectionDump, Err(error)) => {
+                    log::error!("Dump section failed: {error}");
+                    self.toast = Some(crate::ui::pages::storage::storage_error_toast(error));
+                }
+                (DataJobKey::StorageUnlock, Ok(DataJobValue::StorageUnlock(rows))) => {
+                    if let Some(def) = self.data.table_mut("unlock") {
+                        def.rows = rows;
+                    }
+                }
+                (DataJobKey::StorageUnlock, Err(error)) => {
+                    log::warn!("File handle scan failed: {error}；文件解锁列表将显示为空");
+                }
+                _ => {}
+            }
+        }
+    }
+}

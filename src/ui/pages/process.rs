@@ -1,0 +1,1103 @@
+use crate::ui::toast::ToastMessage;
+use std::collections::{BTreeSet, HashSet};
+
+use crate::messages::tr;
+use cpui::t;
+use cpui::{FileDialog, IconName, Sort, Style, TableColumn, Ui};
+use std::mem;
+use std::path::PathBuf;
+use std::time::Instant;
+
+use crate::app::App;
+use crate::data::Col;
+use crate::domain::process::{self as proc_domain, ProcRow, RowHighlight};
+use crate::domain::validation::ActionParams;
+
+use crate::services::config::AppConfig;
+use crate::ui::controls::menu;
+use crate::ui::controls::table::{
+    TABLE_HORIZONTAL_PADDING, TableMenuContext, clamped_tree_indent, sort_dir,
+    system_palette_color, table_content_width,
+};
+use crate::windows::process::process_ops::{
+    process_path, restart_process, resume_process, sanitize_file_stem, suspend_process,
+};
+
+/// Logical height of a process row at text scale 1.
+const PROC_ROW_HEIGHT: f32 = 24.0;
+
+/// Actual row height after cpui applies the system text scale, matching the table's own
+/// `row_height` conversion so cell content spans the whole row.
+fn proc_row_height(ui: &Ui<'_>) -> f32 {
+    let theme = ui.theme();
+    let mut probe = theme.with_text_scale(1.0);
+    probe.row_height = PROC_ROW_HEIGHT;
+    probe.with_text_scale(theme.text_scale).row_height
+}
+
+fn build_process_view(
+    processes: &[proc_domain::ProcessNode],
+    expanded: &HashSet<String>,
+    icons: &mut crate::ui::icons::Icons,
+    key: &proc_domain::ProcessViewKey,
+) -> proc_domain::ProcessView {
+    let filtered_tree;
+    let tree_nodes: &[proc_domain::ProcessNode] = if key.hide_system {
+        filtered_tree = proc_domain::without_system_processes(processes);
+        &filtered_tree
+    } else {
+        processes
+    };
+    let mut rows = if let Some((column, dir)) = key.sort {
+        proc_domain::sorted_rows(
+            tree_nodes,
+            &key.query,
+            key.filter_type,
+            key.regex,
+            key.tree,
+            (column, dir),
+        )
+    } else {
+        proc_domain::visible_rows(
+            tree_nodes,
+            expanded,
+            &key.query,
+            key.filter_type,
+            key.regex,
+            key.tree,
+        )
+    };
+    let own_pid = std::process::id();
+    let mut base_highlights = Vec::with_capacity(rows.len());
+    for row in &mut rows {
+        let base = if row.pid == own_pid {
+            RowHighlight::Current
+        } else if row.suspended {
+            RowHighlight::Suspended
+        } else {
+            let path = row.cells.get(12).map(String::as_str).unwrap_or("").trim();
+            let path_known = !path.is_empty() && path != "-";
+            let company = row.cells.get(16).map(String::as_str).unwrap_or("").trim();
+            if path_known && !company.to_ascii_lowercase().contains("microsoft") {
+                RowHighlight::NonMicrosoft
+            } else {
+                RowHighlight::None
+            }
+        };
+        row.highlight = base;
+        base_highlights.push(base);
+        if row.icon.is_none() {
+            let fallback = if row.pid == 0
+                || row.pid == 4
+                || !row
+                    .cells
+                    .get(12)
+                    .is_some_and(|path| path.trim().is_empty() || path == "-")
+            {
+                "procs/app.png"
+            } else {
+                "procs/folder.png"
+            };
+            row.icon = icons.get(fallback);
+        }
+    }
+    proc_domain::ProcessView {
+        rows,
+        base_highlights,
+    }
+}
+
+impl App {
+    fn open_proc_ctx(
+        &mut self,
+        ui: &mut Ui<'_>,
+        label: &str,
+        row: Option<&ProcRow>,
+        hovered_col: usize,
+        all_rows: &[ProcRow],
+    ) {
+        let canonical = crate::ui::controls::menu::canonical_action_label(label);
+        let label = canonical.as_str();
+        let pid = row.map(|r| r.pid).unwrap_or(0);
+        let name = row.map(|r| r.name.clone()).unwrap_or_default();
+        let cells = row.map(|r| r.cells.clone()).unwrap_or_default();
+        let row_path = cells
+            .get(12)
+            .cloned()
+            .filter(|path| !path.trim().is_empty() && path != "-")
+            .or_else(|| process_path(pid).ok())
+            .unwrap_or_default();
+        let row_check = if crate::domain::validation::action_independent_of_row(label) {
+            Ok(())
+        } else {
+            ActionParams::new(&cells).require_any()
+        };
+        if !self.ui_guard(label, row_check) {
+            return;
+        }
+        match label {
+            "属性" => self.open_properties(ui, pid, &name, self.last_property_tab.min(12)),
+            "查看线程" => self.open_properties(ui, pid, &name, 1),
+            "查看模块" => self.open_properties(ui, pid, &name, 2),
+            "查看句柄" => self.open_properties(ui, pid, &name, 3),
+            "查看内存" => self.open_properties(ui, pid, &name, 4),
+            "搜索内存" => {
+                self.k_search_pid_list = pid.to_string();
+                self.k_search_all = false;
+                self.k_search_mode = 0;
+                self.open_kernel_pane("memory", "search");
+            }
+            "内存扫描" => self.open_properties(ui, pid, &name, 11),
+            "查看PEB" => self.open_properties(ui, pid, &name, 10),
+            "查看环境变量" => self.open_properties(ui, pid, &name, 8),
+            "查看安全" => self.open_properties(ui, pid, &name, 7),
+            "查看网络连接" => self.open_properties(ui, pid, &name, 5),
+            "查看窗口列表" => self.open_properties(ui, pid, &name, 6),
+            "查看内核回调表" => self.open_properties(ui, pid, &name, 9),
+            "查看服务" => {
+                self.navigate_to_page(1);
+                self.kernel_tab = 12;
+                if self.kernel_north.len() > 12 {
+                    self.kernel_north[12] = 2;
+                }
+                self.toast = Some(ToastMessage::info(t!("switched_to_services").to_string()));
+            }
+            "定位到资源管理器" => {
+                let check = if row_path.trim().is_empty() {
+                    Err(crate::application::error::ValidationError::message(
+                        "缺少进程路径",
+                    ))
+                } else {
+                    Ok(())
+                };
+                if !self.ui_guard(label, check) {
+                    return;
+                }
+                let request = crate::application::shell::OpenShellRequest::new(
+                    crate::application::shell::ShellOpenTarget::Explorer(row_path.clone()),
+                )
+                .with_origin(crate::application::operation::UiOrigin {
+                    page: "process",
+                    entry: "context_menu",
+                });
+                if self.execute_user(Ok(request)).completed().is_some() {
+                    self.toast = Some(ToastMessage::info(format!(
+                        "{}: {name}",
+                        t!("located_in_explorer")
+                    )));
+                }
+            }
+            "搜索模块/句柄" => self.open_mod_search(ui),
+            "复制单格" => {
+                ui.copy_text(
+                    cells
+                        .get(hovered_col)
+                        .or_else(|| cells.first())
+                        .cloned()
+                        .unwrap_or_default(),
+                );
+                self.toast = Some(ToastMessage::info(t!("cell_copied").to_string()));
+            }
+            "复制选中行" => {
+                ui.copy_text(cells.join("\t"));
+                self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
+            }
+            "复制全部数据" => {
+                let text = all_rows
+                    .iter()
+                    .map(|row| row.cells.join("\t"))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                ui.copy_text(text);
+                self.toast = Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
+            }
+            "结束进程" => {
+                let request = crate::application::process::ProcessTerminateRequest::new(pid)
+                    .with_origin(crate::application::operation::UiOrigin {
+                        page: "process",
+                        entry: "context_menu",
+                    });
+                if self.execute_user(Ok(request)).completed().is_some() {
+                    log::info!("Terminated process");
+                    self.toast = Some(ToastMessage::info(format!(
+                        "{}: {name} ({pid})",
+                        t!("process_terminated")
+                    )));
+                    if let Some(service) = &self.proc_service {
+                        service.refresh();
+                    }
+                }
+            }
+            "结束进程树" => {
+                let mut targets = proc_domain::descendant_pids(&self.processes, pid);
+                targets.push(pid);
+                let mut succeeded = 0usize;
+                for target in targets {
+                    let request = crate::application::process::ProcessTerminateRequest::new(target)
+                        .with_origin(crate::application::operation::UiOrigin {
+                            page: "process",
+                            entry: "terminate_tree",
+                        });
+                    if self.execute_user(Ok(request)).completed().is_some() {
+                        succeeded += 1;
+                    }
+                }
+                if succeeded > 0 {
+                    log::info!("Terminated process tree");
+                    self.toast = Some(ToastMessage::info(format!(
+                        "{}: {name} ({pid}) x{succeeded}",
+                        t!("process_tree_terminated")
+                    )));
+                    if let Some(service) = &self.proc_service {
+                        service.refresh();
+                    }
+                }
+            }
+            "挂起进程" => match suspend_process(pid) {
+                Ok(count) => {
+                    log::info!("Suspended");
+                    self.toast = Some(ToastMessage::info(format!(
+                        "{}: {name} ({count} {})",
+                        t!("process_suspended"),
+                        t!("threads")
+                    )));
+                }
+                Err(error) => {
+                    log::error!("Failed to suspend: {error}");
+                    self.toast = Some(ToastMessage::error(format!(
+                        "{}: {error}",
+                        t!("failed_to_suspend_process")
+                    )));
+                }
+            },
+            "恢复进程" => match resume_process(pid) {
+                Ok(count) => {
+                    log::info!("Resumed");
+                    self.toast = Some(ToastMessage::info(format!(
+                        "{}: {name} ({count} {})",
+                        t!("process_resumed"),
+                        t!("threads")
+                    )));
+                }
+                Err(error) => {
+                    log::error!("Failed to resume: {error}");
+                    self.toast = Some(ToastMessage::error(format!(
+                        "{}: {error}",
+                        t!("failed_to_resume_process")
+                    )));
+                }
+            },
+            "重启进程" => match restart_process(pid) {
+                Ok(()) => {
+                    log::info!("Restarted process");
+                    self.toast = Some(ToastMessage::info(format!(
+                        "{}: {name}",
+                        t!("process_restarted")
+                    )));
+                }
+                Err(error) => {
+                    log::error!("Failed to restart: {error}");
+                    self.toast = Some(ToastMessage::error(format!(
+                        "{}: {error}",
+                        t!("failed_to_restart_process")
+                    )));
+                }
+            },
+            "刷新" => {
+                if let Some(service) = &self.proc_service {
+                    service.refresh();
+                }
+            }
+            "不显示系统进程" => {
+                self.proc_hide_system = !self.proc_hide_system;
+                self.proc_selected = None;
+                self.proc_selected_id = None;
+                self.proc_selection_ids.clear();
+                self.proc_selected_info = None;
+                self.save_config();
+                self.toast = Some(ToastMessage::info(
+                    t!(if self.proc_hide_system {
+                        "system_processes_hidden"
+                    } else {
+                        "system_processes_shown"
+                    })
+                    .to_string(),
+                ));
+            }
+            "选择进程(PID)" => {
+                let title = t!("select_process_pid").to_string();
+                self.open_page_dialog(
+                    ui,
+                    title,
+                    crate::ui::windows::PageDialog::SelectPid {
+                        pid_input: String::new(),
+                        hex: false,
+                    },
+                );
+            }
+            "远程线程注入" => {
+                self.pending_inject_pid = Some(pid);
+                let title = t!("remote_thread_injection").to_string();
+                ui.show_file_dialog(
+                    "proc-inject-dll",
+                    FileDialog::open_file().title(title).filter("DLL", &["dll"]),
+                );
+            }
+            "暴力搜索进程ID" => {
+                self.proc_brute_pid = !self.proc_brute_pid;
+                self.proc_selection_ids.clear();
+                self.proc_selected = None;
+                self.proc_selected_id = None;
+                self.proc_selected_info = None;
+                if let Some(service) = &self.proc_service {
+                    service.set_brute_pid(self.proc_brute_pid);
+                }
+                self.save_config();
+                self.toast = Some(ToastMessage::info(
+                    t!(if self.proc_brute_pid {
+                        "brute_force_pid_enabled"
+                    } else {
+                        "brute_force_pid_disabled"
+                    })
+                    .to_string(),
+                ));
+            }
+            "导出json" | "导出txt" | "导出html" => {
+                let format = match label {
+                    "导出json" => "json",
+                    "导出txt" => "txt",
+                    _ => "html",
+                };
+                let headers: Vec<String> = self
+                    .data
+                    .tables
+                    .get("process")
+                    .map(|def| def.cols.iter().map(|col| tr(&col.t).into_owned()).collect())
+                    .unwrap_or_default();
+                let rows: Vec<Vec<String>> = all_rows.iter().map(|row| row.cells.clone()).collect();
+                self.pending_proc_export = Some((format.to_owned(), headers, rows));
+                let title = t!("export_data").to_string();
+                let filter_name = match format {
+                    "json" => "JSON",
+                    "txt" => "TXT",
+                    _ => "HTML",
+                };
+                ui.show_file_dialog(
+                    "proc-export",
+                    FileDialog::save_file()
+                        .title(title)
+                        .filter(filter_name, &[format])
+                        .file_name(format!("processes.{format}")),
+                );
+            }
+            "保护进程" => {
+                let target = format!("PID {pid}");
+                self.kernel_mode_action(
+                    crate::windows::kernel::driver_control::KernelAction::ProtectProcess,
+                    &target,
+                );
+            }
+            "禁用网络访问（WFP）" => {
+                let check = if row_path.trim().is_empty() {
+                    Err(crate::application::error::ValidationError::message(
+                        "缺少进程可执行文件路径",
+                    ))
+                } else if !std::path::Path::new(row_path.trim()).is_file() {
+                    Err(crate::application::error::ValidationError::message(
+                        "进程可执行文件不存在",
+                    ))
+                } else {
+                    Ok(())
+                };
+                if !self.ui_guard(label, check) {
+                    return;
+                }
+                let request = crate::application::network::WfpNetworkAccessRequest::new(
+                    row_path.trim(),
+                    crate::application::network::WfpNetworkAccessAction::Block,
+                )
+                .with_origin(crate::application::operation::UiOrigin {
+                    page: "process",
+                    entry: "context_menu",
+                });
+                if let Some(count) = self.execute_user(Ok(request)).completed() {
+                    log::info!("WFP network block applied ({count} filters)");
+                    self.toast = Some(ToastMessage::info(format!(
+                        "{}: {name}",
+                        t!("disable_network_wfp")
+                    )));
+                }
+            }
+            "恢复网络访问（WFP）" => {
+                let check = if row_path.trim().is_empty() {
+                    Err(crate::application::error::ValidationError::message(
+                        "缺少进程可执行文件路径",
+                    ))
+                } else {
+                    Ok(())
+                };
+                if !self.ui_guard(label, check) {
+                    return;
+                }
+                let request = crate::application::network::WfpNetworkAccessRequest::new(
+                    row_path.trim(),
+                    crate::application::network::WfpNetworkAccessAction::Restore,
+                )
+                .with_origin(crate::application::operation::UiOrigin {
+                    page: "process",
+                    entry: "context_menu",
+                });
+                if let Some(count) = self.execute_user(Ok(request)).completed() {
+                    log::info!("WFP network block removed ({count} filters)");
+                    self.toast = Some(ToastMessage::info(format!(
+                        "{}: {name}",
+                        t!("restore_network_wfp")
+                    )));
+                }
+            }
+            "禁用网络访问（防火墙）" | "恢复网络访问（防火墙）" => {
+                let _ = label;
+                let restore = label.starts_with("恢复");
+                let check = if row_path.trim().is_empty() {
+                    Err(crate::application::error::ValidationError::message(
+                        "缺少进程可执行文件路径",
+                    ))
+                } else if !restore && !std::path::Path::new(row_path.trim()).is_file() {
+                    Err(crate::application::error::ValidationError::message(
+                        "进程可执行文件不存在",
+                    ))
+                } else {
+                    Ok(())
+                };
+                if !self.ui_guard(label, check) {
+                    return;
+                }
+                let request = crate::application::network::FirewallProgramBlockRequest::new(
+                    row_path.trim(),
+                    restore,
+                )
+                .with_origin(crate::application::operation::UiOrigin {
+                    page: "process",
+                    entry: if restore {
+                        "restore_firewall"
+                    } else {
+                        "block_firewall"
+                    },
+                });
+                if let Some(count) = self.execute_user(Ok(request)).completed() {
+                    if restore {
+                        log::info!("Removed firewall block rules for process ({count})");
+                        self.toast = Some(ToastMessage::info(format!(
+                            "{}: {name} ({count})",
+                            t!("restore_network_firewall")
+                        )));
+                    } else if count >= 2 {
+                        log::info!("Added firewall block rules for process");
+                        self.toast = Some(ToastMessage::info(format!(
+                            "{}: {name}",
+                            t!("disable_network_firewall")
+                        )));
+                    }
+                }
+            }
+            "定位到文件管理" => {
+                let check = if row_path.trim().is_empty() {
+                    Err(crate::application::error::ValidationError::message(
+                        "缺少进程路径",
+                    ))
+                } else {
+                    Ok(())
+                };
+                if self.ui_guard(label, check) {
+                    self.locate_in_file_manager(&row_path);
+                }
+            }
+            "创建MiniDump" | "创建FullDump" => {
+                let full = label.starts_with("创建FullDump");
+                self.pending_proc_dump = Some((pid, full));
+                let title = if full {
+                    t!("create_fulldump").to_string()
+                } else {
+                    t!("create_minidump").to_string()
+                };
+                let file_name = format!(
+                    "{}_{pid}.dmp",
+                    sanitize_file_stem(name.trim_end_matches(".exe"))
+                );
+                ui.show_file_dialog(
+                    "proc-dump",
+                    FileDialog::save_file()
+                        .title(title)
+                        .filter("DMP", &["dmp"])
+                        .file_name(file_name),
+                );
+            }
+            "扫描文件" => {
+                let check = if row_path.trim().is_empty() {
+                    Err(crate::application::error::ValidationError::message(
+                        "缺少进程路径",
+                    ))
+                } else {
+                    Ok(())
+                };
+                if self.ui_guard(label, check) {
+                    self.navigate_to_page(3);
+                    self.open_scan_path(PathBuf::from(row_path));
+                }
+            }
+            other => {
+                log::warn!("Unsupported process context action: {other}");
+                self.toast = Some(ToastMessage::warn(format!(
+                    "{}: {}",
+                    tr(other),
+                    t!("this_feature_is_not_implemented_yet")
+                )));
+            }
+        }
+    }
+
+    fn inspector_pane(&mut self, ui: &mut Ui<'_>) {
+        let border = ui.theme().border;
+        let surface = ui.theme().surface;
+        let previous_panel = self
+            .filter_panel_context
+            .replace("process-inspector".to_owned());
+        let (_, pane_response) = ui
+            .column()
+            .w_fill()
+            .h_fill()
+            .gap(0)
+            .border(1.0, border)
+            .bg(surface)
+            .children_with_response(|ui| {
+                let Some((pid, _name)) = self.proc_selected_info.clone() else {
+                    ui.column()
+                        .w_fill()
+                        .h_fill()
+                        .items_center()
+                        .justify_center()
+                        .children(|ui| {
+                            ui.text(t!("select_a_process")).muted();
+                        });
+                    return;
+                };
+                let inspector_tabs: Vec<(usize, String)> =
+                    crate::ui::windows::process_properties::PROPERTY_TABS
+                        .iter()
+                        .map(|(index, label)| (*index, tr(label).into_owned()))
+                        .collect();
+                crate::ui::classic_tabs(ui, &mut self.inspector_tab, &inspector_tabs);
+                ui.separator();
+                let tab = self.inspector_tab;
+                self.render_inspector_details(ui, pid, tab);
+            });
+        self.filter_panel_context = previous_panel;
+        self.mark_filter_panel_present("process-inspector");
+        if pane_response.pressed() {
+            self.note_filter_panel_interaction("process-inspector");
+        }
+    }
+
+    pub fn process_page(&mut self, ui: &mut Ui<'_>) {
+        let cols = self
+            .data
+            .tables
+            .get("process")
+            .map(|d| d.cols.clone())
+            .unwrap_or_default();
+        let widths = mem::take(&mut self.proc_widths);
+        let sort = self.proc_sort;
+        let key = proc_domain::ProcessViewKey {
+            processes_revision: self.processes_revision,
+            expanded_revision: self.proc_expanded_revision,
+            query: self.proc_filter.clone(),
+            filter_type: self.proc_filter_type,
+            regex: self.proc_regex,
+            tree: self.proc_tree,
+            hide_system: self.proc_hide_system,
+            sort: sort.map(|s| (s.column, sort_dir(s))),
+            exited: self.proc_exited,
+        };
+        let processes = &self.processes;
+        let expanded = &self.proc_expanded;
+        let icons = &mut self.icons;
+        let mut view = self.proc_view_cache.take_or_build(key, |key| {
+            build_process_view(processes, expanded, icons, key)
+        });
+        let now = Instant::now();
+        for (row, base) in view.rows.iter_mut().zip(view.base_highlights.iter()) {
+            row.highlight = self.proc_lifecycle.highlight(&row.id, now).unwrap_or(*base);
+        }
+        let rows = &view.rows;
+        let selected = self
+            .proc_selected_id
+            .as_ref()
+            .and_then(|id| rows.iter().position(|row| &row.id == id));
+        if selected.is_none() && self.proc_selected_id.is_some() {
+            self.proc_selected_id = None;
+            self.proc_selected = None;
+            self.proc_selected_info = None;
+        }
+        let count = rows.len();
+
+        let surface = ui.theme().surface;
+        ui.column()
+            .w_fill()
+            .h_fill()
+            .gap(0)
+            .bg(surface)
+            .children(|ui| {
+                let mut ih = self.inspector_height;
+                if self.inspector_open {
+                    ui.resizable(&mut ih)
+                        .vertical()
+                        .size_second()
+                        .min(140.0)
+                        .min_rest(160.0)
+                        .first(|ui| {
+                            let previous_panel =
+                                self.filter_panel_context.replace("process-list".to_owned());
+                            let (_, pane_response) = ui
+                                .column()
+                                .w_fill()
+                                .h_fill()
+                                .gap(0)
+                                .children_with_response(|ui| {
+                                    self.process_list_pane(
+                                        ui, &cols, rows, count, selected, widths, sort,
+                                    );
+                                });
+                            self.filter_panel_context = previous_panel;
+                            self.mark_filter_panel_present("process-list");
+                            if pane_response.pressed() {
+                                self.note_filter_panel_interaction("process-list");
+                            }
+                        })
+                        .second(|ui| {
+                            self.inspector_pane(ui);
+                        });
+                } else {
+                    let previous_panel =
+                        self.filter_panel_context.replace("process-list".to_owned());
+                    let (_, pane_response) = ui
+                        .column()
+                        .w_fill()
+                        .h_fill()
+                        .gap(0)
+                        .children_with_response(|ui| {
+                            self.process_list_pane(ui, &cols, rows, count, selected, widths, sort);
+                        });
+                    self.filter_panel_context = previous_panel;
+                    self.mark_filter_panel_present("process-list");
+                    if pane_response.pressed() {
+                        self.note_filter_panel_interaction("process-list");
+                    }
+                }
+                self.inspector_height = ih;
+            });
+        self.proc_view_cache.restore(view);
+    }
+
+    fn process_list_pane(
+        &mut self,
+        ui: &mut Ui<'_>,
+        cols: &[Col],
+        rows: &[ProcRow],
+        count: usize,
+        mut selected: Option<usize>,
+        mut widths: Vec<f32>,
+        sort: Option<Sort>,
+    ) {
+        {
+            {
+                let columns: Vec<TableColumn> = cols
+                    .iter()
+                    .map(|c| {
+                        TableColumn::new(&c.t)
+                            .w(c.w.max(30.0))
+                            .sortable()
+                            .resizable()
+                    })
+                    .collect();
+                let mut toggles: Vec<String> = Vec::new();
+                let mut sort_state = sort;
+                let pending_filter_return = self.pending_filter_selection_return("process");
+                if let Some(action) = pending_filter_return {
+                    self.proc_selection_ids.clear();
+                    match action {
+                        crate::app::FilterSelectionReturn::Clear => {
+                            self.filter_selection_before.remove("process");
+                            selected = None;
+                        }
+                        crate::app::FilterSelectionReturn::Restore => {
+                            let key = self.take_pre_filter_selection("process");
+                            selected =
+                                key.and_then(|key| rows.iter().position(|row| row.id == key));
+                        }
+                    }
+                }
+                let selected_before = selected;
+                let dark = ui.theme().is_dark();
+                let exited_color = system_palette_color(&self.settings, dark, 0);
+                let new_color = system_palette_color(&self.settings, dark, 1);
+                let current_color = system_palette_color(&self.settings, dark, 3);
+                let non_ms_color = system_palette_color(&self.settings, dark, 4);
+                let suspended_color = system_palette_color(&self.settings, dark, 6);
+                let hover_overlay = ui.theme().accent.alpha(0.12);
+                let selection_overlay = ui.theme().accent.alpha(0.14);
+                let row_h = proc_row_height(ui);
+                let table_width = ui.available_width();
+                let strip_width =
+                    table_content_width(cols.iter().map(|col| col.w.max(30.0)), &widths)
+                        .max(table_width)
+                        + TABLE_HORIZONTAL_PADDING * 2.0;
+                let gutter = self.table_gutter_enabled("process");
+                let name_col_width = widths
+                    .first()
+                    .copied()
+                    .filter(|width| *width >= 0.0)
+                    .unwrap_or_else(|| cols.first().map(|col| col.w.max(30.0)).unwrap_or(250.0));
+                // [OpenSysView cpui extension] 进程列表接入 cpui 原生行多选并同步本应用选择状态。
+                let row_index_by_id: std::collections::HashMap<&str, usize> = rows
+                    .iter()
+                    .enumerate()
+                    .map(|(index, row)| (row.id.as_str(), index))
+                    .collect();
+                let mut proc_selection: BTreeSet<usize> = self
+                    .proc_selection_ids
+                    .iter()
+                    .filter_map(|id| row_index_by_id.get(id.as_str()).copied())
+                    .collect();
+                if pending_filter_return.is_some() {
+                    proc_selection.clear();
+                    if let Some(row) = selected {
+                        proc_selection.insert(row);
+                    }
+                }
+                let proc_selection_draw = proc_selection.clone();
+                let mut table_builder = ui
+                    .table(&columns, rows.len())
+                    .h_fill()
+                    .row_height(PROC_ROW_HEIGHT)
+                    .column_widths(&mut widths)
+                    .sort(&mut sort_state)
+                    .selected(&mut selected)
+                    .selection(&mut proc_selection);
+                if gutter {
+                    table_builder = table_builder.scrollbar_gutter();
+                }
+                let table = table_builder.show(|row, index| {
+                    let item = &rows[index];
+                    let col_count = columns.len();
+                    let row_hovered = row.response().hovered();
+                    let row_selected =
+                        selected_before == Some(index) || proc_selection_draw.contains(&index);
+                    let row_bg = match item.highlight {
+                        RowHighlight::New => Some(new_color),
+                        RowHighlight::Exited => Some(exited_color),
+                        RowHighlight::Current => Some(current_color),
+                        RowHighlight::Suspended => Some(suspended_color),
+                        RowHighlight::NonMicrosoft => Some(non_ms_color),
+                        RowHighlight::None => None,
+                    };
+                    for col in 0..col_count {
+                        let text = item.cells.get(col).map(String::as_str).unwrap_or("");
+                        if col == 0 {
+                            row.cell(|ui| {
+                                if let Some(bg) = row_bg {
+                                    ui.container(
+                                        Style::row()
+                                            .absolute()
+                                            .left(-TABLE_HORIZONTAL_PADDING)
+                                            .top(0.0)
+                                            .w(strip_width)
+                                            .h(row_h)
+                                            .bg(bg),
+                                    );
+                                    if row_selected {
+                                        ui.container(
+                                            Style::row()
+                                                .absolute()
+                                                .left(-TABLE_HORIZONTAL_PADDING)
+                                                .top(0.0)
+                                                .w(strip_width)
+                                                .h(row_h)
+                                                .bg(selection_overlay),
+                                        );
+                                    } else if row_hovered {
+                                        ui.container(
+                                            Style::row()
+                                                .absolute()
+                                                .left(-TABLE_HORIZONTAL_PADDING)
+                                                .top(0.0)
+                                                .w(strip_width)
+                                                .h(row_h)
+                                                .bg(hover_overlay),
+                                        );
+                                    }
+                                }
+                                let indent = clamped_tree_indent(
+                                    item.depth,
+                                    25.0,
+                                    name_col_width,
+                                    16.0 + 6.0 + 16.0 + 20.0,
+                                );
+                                ui.container(
+                                    Style::row().w(name_col_width).h(row_h).overflow_hidden(),
+                                )
+                                .children(|ui| {
+                                    ui.row()
+                                        .h_fill()
+                                        .w_fill()
+                                        .pl(indent)
+                                        .gap(3)
+                                        .items_center()
+                                        .children(|ui| {
+                                            if item.has_children {
+                                                let arrow =
+                                                    if item.expanded { "▾" } else { "▸" };
+                                                let arrow_hover = ui.theme().muted;
+                                                let clicked = ui
+                                                    .container(
+                                                        Style::row()
+                                                            .w(16.0)
+                                                            .h(16.0)
+                                                            .items_center()
+                                                            .justify_center()
+                                                            .rounded(3.0),
+                                                    )
+                                                    .hover(|s| s.bg(arrow_hover))
+                                                    .children_with_response(|ui| {
+                                                        ui.text(arrow).text_sm();
+                                                    })
+                                                    .1
+                                                    .clicked();
+                                                if clicked {
+                                                    toggles.push(item.id.clone());
+                                                }
+                                            } else {
+                                                ui.container(Style::row().w(16.0).h(16.0));
+                                            }
+                                            if let Some(bitmap) = item.icon.as_ref() {
+                                                ui.image(bitmap).size(16, 16);
+                                            }
+                                            ui.text(text).truncate().w_fill();
+                                        });
+                                });
+                            });
+                        } else {
+                            row.text(text).truncate();
+                        }
+                    }
+                });
+                self.register_table_response(ui, "process", &table.response());
+                self.sync_scroll_position_if(
+                    ui,
+                    "table:process",
+                    &table.response(),
+                    self.proc_scroll_pid.is_none(),
+                );
+                if let Some(pid) = self.proc_scroll_pid {
+                    let target = rows.iter().position(|row| row.pid == pid);
+                    let metrics = ui.scroll_metrics(&table.response());
+                    match (target, metrics) {
+                        (Some(index), Some(metrics)) if metrics.viewport > 0.0 => {
+                            let visible = (metrics.viewport / row_h).floor().max(1.0) as usize;
+                            let lead = ((visible as f32) * 0.4).floor() as usize;
+                            let top = index.saturating_sub(lead);
+                            ui.set_top_row(&table.response(), top, 0.0);
+                            self.proc_scroll_pid = None;
+                        }
+                        (Some(_), _) => {
+                            ui.request_repaint();
+                        }
+                        (None, _) => {
+                            self.proc_scroll_pid = None;
+                        }
+                    }
+                }
+                self.update_table_gutter(ui, "process", &table.response());
+                let pointer_in_table = ui.input().pointer.is_some_and(|(px, py)| {
+                    let rect = table.response().rect();
+                    px >= rect.x && px <= rect.x + rect.w && py >= rect.y && py <= rect.y + rect.h
+                });
+                if pointer_in_table
+                    && !ui.context_menu_open()
+                    && (ui.input().pressed || ui.input().secondary)
+                {
+                    ui.focus(&table.response());
+                }
+                if table.response().focused() && table.response().changed() {
+                    self.filter_selection_before.remove("process");
+                }
+                let sort_changed = table.sort_changed();
+                if sort_changed {
+                    proc_selection.clear();
+                }
+                self.proc_selection_ids = proc_selection
+                    .iter()
+                    .filter_map(|index| rows.get(*index).map(|row| row.id.clone()))
+                    .collect();
+                if table.response().secondary_clicked()
+                    && let Some((_, col)) = ui
+                        .input()
+                        .pointer
+                        .and_then(|at| ui.table_cell_at(&table, at))
+                {
+                    ui.local_mut(("process_ctx_col",), || 0usize, |slot| *slot = col);
+                }
+                let ctx_col = ui.local_mut(("process_ctx_col",), || 0usize, |slot| *slot);
+                self.proc_widths = widths;
+                self.proc_sort = sort_state;
+                if sort_changed {
+                    self.proc_selected = None;
+                    self.proc_selected_id = None;
+                    self.proc_selected_info = None;
+                } else {
+                    self.proc_selected = selected;
+                    self.proc_selected_id =
+                        selected.and_then(|index| rows.get(index).map(|row| row.id.clone()));
+                }
+                self.note_selected_row_key("process", self.proc_selected_id.clone());
+                if !toggles.is_empty() {
+                    for id in toggles {
+                        if !self.proc_expanded.remove(&id) {
+                            self.proc_expanded.insert(id);
+                        }
+                    }
+                    self.proc_expanded_revision = self.proc_expanded_revision.wrapping_add(1);
+                }
+                let ctx_row_index = table.hovered().or(self.proc_selected);
+                let activated_index = table.activated();
+                if table.response().focused()
+                    && !ui.context_menu_open()
+                    && !ui.input().shortcuts.is_empty()
+                {
+                    let selected = self.proc_selected.and_then(|index| rows.get(index));
+                    let selected_cells = selected.map(|row| row.cells.clone());
+                    let ctx = TableMenuContext {
+                        menu_key: "proc",
+                        cells: selected_cells.as_deref(),
+                        rows_empty: rows.is_empty(),
+                        empty_table: false,
+                    };
+                    let spec = self.table_menu_spec(&ctx);
+                    if let Some(label) = menu::dispatch_menu_shortcuts(ui, &spec) {
+                        self.open_proc_ctx(ui, &label, selected, ctx_col, rows);
+                        ui.request_repaint();
+                    }
+                }
+                let ctx_row = ctx_row_index.and_then(|index| rows.get(index));
+                let ctx_cells = ctx_row.map(|row| row.cells.clone());
+                let label = menu::context_menu_spec_lazy(ui, &table.response(), || {
+                    let ctx = TableMenuContext {
+                        menu_key: "proc",
+                        cells: ctx_cells.as_deref(),
+                        rows_empty: rows.is_empty(),
+                        empty_table: false,
+                    };
+                    self.table_menu_spec(&ctx)
+                });
+                if let Some(label) = label {
+                    self.open_proc_ctx(ui, &label, ctx_row, ctx_col, rows);
+                }
+                if let Some(index) = activated_index
+                    && let Some(row) = rows.get(index)
+                {
+                    self.proc_selected = Some(index);
+                    self.proc_selected_id = Some(row.id.clone());
+                    self.proc_selected_info = Some((row.pid, row.name.clone()));
+                    self.open_properties(ui, row.pid, &row.name, self.last_property_tab.min(12));
+                } else if let Some(idx) = self.proc_selected {
+                    self.proc_selected_info = rows.get(idx).map(|row| (row.pid, row.name.clone()));
+                } else {
+                    self.proc_selected_info = None;
+                }
+
+                ui.separator();
+                let mut submitted = false;
+                self.begin_filter_input(ui, "process");
+                let filter_bg = ui.theme().muted;
+                ui.row()
+                    .w_fill()
+                    .h(37)
+                    .gap(8)
+                    .px(8)
+                    .items_center()
+                    .bg(filter_bg)
+                    .children(|ui| {
+                        let filter_types: Vec<(usize, String)> =
+                            std::iter::once((0usize, tr("所有").into_owned()))
+                                .chain(
+                                    cols.iter()
+                                        .enumerate()
+                                        .map(|(index, col)| (index + 1, tr(&col.t).into_owned())),
+                                )
+                                .collect();
+                        ui.select(&mut self.proc_filter_type, &filter_types).small();
+                        let placeholder =
+                            t!("enter_filter_text_press_enter_to_save_se_5c39372c").to_string();
+                        let regex_label = t!("regex").to_string();
+                        let tree_label = t!("include_process_tree").to_string();
+                        let exited_label = t!("show_exited_processes").to_string();
+                        let history = self.proc_history.clone();
+                        let mut history_open = self.proc_history_open;
+                        let field = crate::ui::controls::completion::completion_field(
+                            ui,
+                            "proc-filter",
+                            &mut self.proc_filter,
+                            &history,
+                            &mut history_open,
+                            &placeholder,
+                            &t!("search_history").to_string(),
+                            false,
+                            24.0,
+                            true,
+                        );
+                        self.proc_history_open = history_open;
+                        let filter_value = self.proc_filter.clone();
+                        self.register_filter_input(ui, "process", &field.response, &filter_value);
+                        submitted |= field.submitted;
+                        if field.accepted {
+                            submitted = false;
+                        }
+                        ui.checkbox(&mut self.proc_regex, &regex_label);
+                        ui.text(format!("{}: {count}", t!("count"))).text_sm();
+                        ui.vertical_separator();
+                        ui.checkbox(&mut self.proc_tree, &tree_label);
+                        ui.checkbox(&mut self.proc_exited, &exited_label);
+                        if ui
+                            .button("")
+                            .icon(IconName::Refresh)
+                            .small()
+                            .ghost()
+                            .tooltip(t!("refresh"))
+                            .clicked()
+                        {
+                            if let Some(service) = &self.proc_service {
+                                service.refresh();
+                            }
+                        }
+                        ui.text(format!("{}:", t!("refresh_interval"))).text_sm();
+                        let cycles: Vec<(usize, String)> = ["1秒", "2秒", "5秒", "暂停"]
+                            .iter()
+                            .enumerate()
+                            .map(|(index, label)| (index, tr(label).into_owned()))
+                            .collect();
+                        let cycle_before = self.proc_cycle;
+                        ui.select(&mut self.proc_cycle, &cycles).small().w(70);
+                        if self.proc_cycle != cycle_before {
+                            if let Some(service) = &self.proc_service {
+                                service.set_interval(App::cycle_interval(self.proc_cycle));
+                            }
+                            self.save_config();
+                        }
+                    });
+                if submitted {
+                    let q = self.proc_filter.clone();
+                    AppConfig::remember(&mut self.proc_history, &q);
+                }
+            }
+        }
+    }
+}

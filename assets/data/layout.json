@@ -1,0 +1,1851 @@
+{
+  "process": {
+    "west_tabs": [],
+    "west_panes": []
+  },
+  "kernel": {
+    "west_tabs": [
+      {
+        "tab": "entry",
+        "label": "内核入口"
+      },
+      {
+        "tab": "driver",
+        "label": "驱动管理"
+      },
+      {
+        "tab": "notify",
+        "label": "系统回调"
+      },
+      {
+        "tab": "hotkey",
+        "label": "系统热键"
+      },
+      {
+        "tab": "io",
+        "label": "I/O管理"
+      },
+      {
+        "tab": "object",
+        "label": "对象管理"
+      },
+      {
+        "tab": "gui",
+        "label": "GUI管理"
+      },
+      {
+        "tab": "memory",
+        "label": "内存管理"
+      },
+      {
+        "tab": "storage",
+        "label": "存储管理"
+      },
+      {
+        "tab": "network",
+        "label": "网络管理"
+      },
+      {
+        "tab": "security",
+        "label": "安全管理"
+      },
+      {
+        "tab": "debug",
+        "label": "调试组件"
+      },
+      {
+        "tab": "startup",
+        "label": "启动管理"
+      },
+      {
+        "tab": "monitor",
+        "label": "动态监控"
+      }
+    ],
+    "west_panes": [
+      {
+        "tab": "entry",
+        "north_tabs": [
+          {
+            "tab": "sysinfo",
+            "label": "系统信息"
+          },
+          {
+            "tab": "hardware",
+            "label": "硬件信息"
+          }
+        ],
+        "north": [
+          {
+            "tab": "sysinfo",
+            "tables": [
+              {
+                "id": "table-sysInfo",
+                "menu": "k_sysinfo"
+              }
+            ]
+          },
+          {
+            "tab": "hardware",
+            "tables": []
+          }
+        ],
+        "tables": [
+          {
+            "id": "table-sysInfo",
+            "menu": "k_sysinfo"
+          }
+        ]
+      },
+      {
+        "tab": "driver",
+        "north_tabs": [
+          {
+            "tab": "drivers",
+            "label": "驱动列表"
+          },
+          {
+            "tab": "unloaded",
+            "label": "已卸载驱动"
+          },
+          {
+            "tab": "driverkit",
+            "label": "驱动工具箱"
+          }
+        ],
+        "north": [
+          {
+            "tab": "drivers",
+            "tables": [
+              {
+                "id": "table-drivers",
+                "menu": "k_driver"
+              }
+            ]
+          },
+          {
+            "tab": "unloaded",
+            "tables": [
+              {
+                "id": "table-unloadedDrivers",
+                "menu": "k_unloaded"
+              }
+            ]
+          },
+          {
+            "tab": "driverkit",
+            "tables": []
+          }
+        ],
+        "tables": [
+          {
+            "id": "table-drivers",
+            "menu": "k_driver"
+          },
+          {
+            "id": "table-unloadedDrivers",
+            "menu": "k_unloaded"
+          }
+        ]
+      },
+      {
+        "tab": "notify",
+        "north_tabs": [
+          {
+            "tab": "callbacks",
+            "label": "Callbacks"
+          },
+          {
+            "tab": "filters",
+            "label": "Filters"
+          },
+          {
+            "tab": "minifilters",
+            "label": "Minifilters"
+          },
+          {
+            "tab": "timers",
+            "label": "Timers"
+          },
+          {
+            "tab": "workers",
+            "label": "工作线程"
+          },
+          {
+            "tab": "sysThreads",
+            "label": "系统线程"
+          }
+        ],
+        "north": [
+          {
+            "tab": "callbacks",
+            "tables": [
+              {
+                "id": "table-notifyCallbacks",
+                "menu": "k_callback"
+              }
+            ]
+          },
+          {
+            "tab": "filters",
+            "tables": [
+              {
+                "id": "table-notifyFilters",
+                "menu": "k_filter"
+              }
+            ]
+          },
+          {
+            "tab": "minifilters",
+            "tables": [
+              {
+                "id": "table-notifyMinifilters",
+                "menu": "k_minifilter"
+              }
+            ]
+          },
+          {
+            "tab": "timers",
+            "tables": [
+              {
+                "id": "table-notifyTimers",
+                "menu": "k_timer"
+              }
+            ]
+          },
+          {
+            "tab": "workers",
+            "tables": [
+              {
+                "id": "table-notifyWorkers",
+                "menu": "k_thread"
+              }
+            ]
+          },
+          {
+            "tab": "sysThreads",
+            "tables": [
+              {
+                "id": "table-notifySysThreads",
+                "menu": "k_thread"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "table-notifyCallbacks",
+            "menu": "k_callback"
+          },
+          {
+            "id": "table-notifyFilters",
+            "menu": "k_filter"
+          },
+          {
+            "id": "table-notifyMinifilters",
+            "menu": "k_minifilter"
+          },
+          {
+            "id": "table-notifyTimers",
+            "menu": "k_timer"
+          },
+          {
+            "id": "table-notifyWorkers",
+            "menu": "k_thread"
+          },
+          {
+            "id": "table-notifySysThreads",
+            "menu": "k_thread"
+          }
+        ]
+      },
+      {
+        "tab": "hotkey",
+        "north_tabs": [],
+        "north": [],
+        "tables": [
+          {
+            "id": "table-hotkeys",
+            "menu": "k_hotkey"
+          }
+        ]
+      },
+      {
+        "tab": "io",
+        "north_tabs": [
+          {
+            "tab": "ssdt",
+            "label": "SSDT"
+          },
+          {
+            "tab": "shadow",
+            "label": "ShadowSSDT"
+          },
+          {
+            "tab": "idt",
+            "label": "IDT"
+          },
+          {
+            "tab": "gdt",
+            "label": "GDT"
+          },
+          {
+            "tab": "ioctls",
+            "label": "IOCTLS"
+          }
+        ],
+        "north": [
+          {
+            "tab": "ssdt",
+            "tables": [
+              {
+                "id": "table-ssdt",
+                "menu": "k_ssdt"
+              }
+            ]
+          },
+          {
+            "tab": "shadow",
+            "tables": [
+              {
+                "id": "table-shadowSsdt",
+                "menu": "k_ssdt"
+              }
+            ]
+          },
+          {
+            "tab": "idt",
+            "tables": [
+              {
+                "id": "table-idt",
+                "menu": "k_idt"
+              }
+            ]
+          },
+          {
+            "tab": "gdt",
+            "tables": [
+              {
+                "id": "table-gdt",
+                "menu": "k_gdt"
+              }
+            ]
+          },
+          {
+            "tab": "ioctls",
+            "tables": []
+          }
+        ],
+        "tables": [
+          {
+            "id": "table-ssdt",
+            "menu": "k_ssdt"
+          },
+          {
+            "id": "table-shadowSsdt",
+            "menu": "k_ssdt"
+          },
+          {
+            "id": "table-idt",
+            "menu": "k_idt"
+          },
+          {
+            "id": "table-gdt",
+            "menu": "k_gdt"
+          }
+        ]
+      },
+      {
+        "tab": "object",
+        "north_tabs": [
+          {
+            "tab": "types",
+            "label": "对象类型表"
+          },
+          {
+            "tab": "sections",
+            "label": "内存区对象"
+          }
+        ],
+        "north": [
+          {
+            "tab": "types",
+            "tables": [
+              {
+                "id": "table-objTypes",
+                "menu": "k_objtypes"
+              }
+            ]
+          },
+          {
+            "tab": "sections",
+            "tables": [
+              {
+                "id": "table-objSections",
+                "menu": "k_objsections"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "table-objTypes",
+            "menu": "k_objtypes"
+          },
+          {
+            "id": "table-objSections",
+            "menu": "k_objsections"
+          }
+        ]
+      },
+      {
+        "tab": "gui",
+        "north_tabs": [
+          {
+            "tab": "msgHook",
+            "label": "消息钩子"
+          },
+          {
+            "tab": "evtHook",
+            "label": "事件钩子"
+          },
+          {
+            "tab": "wndTimer",
+            "label": "窗口定时器"
+          },
+          {
+            "tab": "windows",
+            "label": "窗口列表"
+          },
+          {
+            "tab": "handles",
+            "label": "GUI句柄"
+          },
+          {
+            "tab": "atoms",
+            "label": "Atom原子表"
+          }
+        ],
+        "north": [
+          {
+            "tab": "msgHook",
+            "tables": [
+              {
+                "id": "table-guiMsgHook",
+                "menu": "k_guihook"
+              }
+            ]
+          },
+          {
+            "tab": "evtHook",
+            "tables": [
+              {
+                "id": "table-guiEvtHook",
+                "menu": "k_guihook"
+              }
+            ]
+          },
+          {
+            "tab": "wndTimer",
+            "tables": [
+              {
+                "id": "table-guiWndTimer",
+                "menu": "k_guihook"
+              }
+            ]
+          },
+          {
+            "tab": "windows",
+            "tables": [
+              {
+                "id": "table-guiWindows",
+                "menu": "k_guiwindow"
+              }
+            ]
+          },
+          {
+            "tab": "handles",
+            "tables": [
+              {
+                "id": "table-guiHandles",
+                "menu": "k_guihandle"
+              }
+            ]
+          },
+          {
+            "tab": "atoms",
+            "tables": [
+              {
+                "id": "table-guiAtoms",
+                "menu": "k_atom"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "table-guiMsgHook",
+            "menu": "k_guihook"
+          },
+          {
+            "id": "table-guiEvtHook",
+            "menu": "k_guihook"
+          },
+          {
+            "id": "table-guiWndTimer",
+            "menu": "k_guihook"
+          },
+          {
+            "id": "table-guiWindows",
+            "menu": "k_guiwindow"
+          },
+          {
+            "id": "table-guiHandles",
+            "menu": "k_guihandle"
+          },
+          {
+            "id": "table-guiAtoms",
+            "menu": "k_atom"
+          }
+        ]
+      },
+      {
+        "tab": "memory",
+        "north_tabs": [
+          {
+            "tab": "stats",
+            "label": "内存统计"
+          },
+          {
+            "tab": "layout",
+            "label": "内存布局"
+          },
+          {
+            "tab": "addr",
+            "label": "地址转换"
+          },
+          {
+            "tab": "search",
+            "label": "内存搜索"
+          },
+          {
+            "tab": "memrw",
+            "label": "内存读写"
+          }
+        ],
+        "north": [
+          {
+            "tab": "stats",
+            "tables": [
+              {
+                "id": "table-memStats",
+                "menu": "k_memstats"
+              }
+            ]
+          },
+          {
+            "tab": "layout",
+            "tables": [
+              {
+                "id": "table-memLayout",
+                "menu": "k_memlayout"
+              }
+            ]
+          },
+          {
+            "tab": "addr",
+            "tables": [
+              {
+                "id": "table-addrTrans",
+                "menu": "k_addrtrans"
+              }
+            ]
+          },
+          {
+            "tab": "search",
+            "tables": [
+              {
+                "id": "table-memSearch",
+                "menu": "k_memsearch"
+              }
+            ]
+          },
+          {
+            "tab": "memrw",
+            "tables": []
+          }
+        ],
+        "tables": [
+          {
+            "id": "table-memStats",
+            "menu": "k_memstats"
+          },
+          {
+            "id": "table-memLayout",
+            "menu": "k_memlayout"
+          },
+          {
+            "id": "table-addrTrans",
+            "menu": "k_addrtrans"
+          },
+          {
+            "id": "table-memSearch",
+            "menu": "k_memsearch"
+          }
+        ]
+      },
+      {
+        "tab": "storage",
+        "north_tabs": [
+          {
+            "tab": "files",
+            "label": "文件管理"
+          },
+          {
+            "tab": "registry",
+            "label": "注册表管理"
+          },
+          {
+            "tab": "unlock",
+            "label": "文件解锁"
+          },
+          {
+            "tab": "pending",
+            "label": "文件挂起"
+          }
+        ],
+        "north": [
+          {
+            "tab": "files",
+            "tables": [
+              {
+                "id": "table-fsTree",
+                "menu": "k_fstree"
+              },
+              {
+                "id": "table-fsFiles",
+                "menu": "k_fsfiles"
+              }
+            ]
+          },
+          {
+            "tab": "registry",
+            "tables": [
+              {
+                "id": "table-regTree",
+                "menu": "k_regtree"
+              },
+              {
+                "id": "table-regValues",
+                "menu": "k_regvalues"
+              }
+            ]
+          },
+          {
+            "tab": "unlock",
+            "tables": [
+              {
+                "id": "table-unlock",
+                "menu": "k_unlock"
+              }
+            ]
+          },
+          {
+            "tab": "pending",
+            "tables": [
+              {
+                "id": "table-filePending",
+                "menu": "k_pending"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "table-fsTree",
+            "menu": "k_fstree"
+          },
+          {
+            "id": "table-fsFiles",
+            "menu": "k_fsfiles"
+          },
+          {
+            "id": "table-regTree",
+            "menu": "k_regtree"
+          },
+          {
+            "id": "table-regValues",
+            "menu": "k_regvalues"
+          },
+          {
+            "id": "table-unlock",
+            "menu": "k_unlock"
+          },
+          {
+            "id": "table-filePending",
+            "menu": "k_pending"
+          }
+        ]
+      },
+      {
+        "tab": "network",
+        "north_tabs": [
+          {
+            "tab": "port",
+            "label": "端口"
+          },
+          {
+            "tab": "route",
+            "label": "路由表"
+          },
+          {
+            "tab": "wfpfilters",
+            "label": "WfpFilters"
+          },
+          {
+            "tab": "wfpcallouts",
+            "label": "WfpCallouts"
+          },
+          {
+            "tab": "afd",
+            "label": "Afd"
+          },
+          {
+            "tab": "tdx",
+            "label": "Tdx"
+          },
+          {
+            "tab": "nsiproxy",
+            "label": "NsiProxy"
+          },
+          {
+            "tab": "tcpip",
+            "label": "Tcpip"
+          },
+          {
+            "tab": "ndis",
+            "label": "NDIS"
+          },
+          {
+            "tab": "spi",
+            "label": "SPI"
+          },
+          {
+            "tab": "hosts",
+            "label": "Hosts文件"
+          },
+          {
+            "tab": "firewall",
+            "label": "防火墙"
+          }
+        ],
+        "north": [
+          {
+            "tab": "port",
+            "tables": [
+              {
+                "id": "table-ports",
+                "menu": "k_port"
+              }
+            ]
+          },
+          {
+            "tab": "route",
+            "tables": [
+              {
+                "id": "table-routes",
+                "menu": "k_route"
+              }
+            ]
+          },
+          {
+            "tab": "wfpfilters",
+            "tables": [
+              {
+                "id": "table-wfpFilters",
+                "menu": "k_wfpfilters"
+              }
+            ]
+          },
+          {
+            "tab": "wfpcallouts",
+            "tables": [
+              {
+                "id": "table-wfpCallouts",
+                "menu": "k_wfpCallouts"
+              }
+            ]
+          },
+          {
+            "tab": "afd",
+            "tables": [
+              {
+                "id": "table-afd",
+                "menu": "k_netdispatch"
+              }
+            ]
+          },
+          {
+            "tab": "tdx",
+            "tables": [
+              {
+                "id": "table-tdx",
+                "menu": "k_netdispatch"
+              }
+            ]
+          },
+          {
+            "tab": "nsiproxy",
+            "tables": [
+              {
+                "id": "table-nsiproxy",
+                "menu": "k_netdispatch"
+              }
+            ]
+          },
+          {
+            "tab": "tcpip",
+            "tables": [
+              {
+                "id": "table-tcpip",
+                "menu": "k_netdispatch"
+              }
+            ]
+          },
+          {
+            "tab": "ndis",
+            "tables": [
+              {
+                "id": "table-ndis",
+                "menu": "k_ndis"
+              }
+            ]
+          },
+          {
+            "tab": "spi",
+            "tables": [
+              {
+                "id": "table-spi",
+                "menu": "k_spi"
+              }
+            ]
+          },
+          {
+            "tab": "hosts",
+            "tables": []
+          },
+          {
+            "tab": "firewall",
+            "tables": [
+              {
+                "id": "table-firewall",
+                "menu": "k_firewall"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "table-ports",
+            "menu": "k_port"
+          },
+          {
+            "id": "table-routes",
+            "menu": "k_route"
+          },
+          {
+            "id": "table-wfpFilters",
+            "menu": "k_wfpfilters"
+          },
+          {
+            "id": "table-wfpCallouts",
+            "menu": "k_wfpCallouts"
+          },
+          {
+            "id": "table-afd",
+            "menu": "k_netdispatch"
+          },
+          {
+            "id": "table-tdx",
+            "menu": "k_netdispatch"
+          },
+          {
+            "id": "table-nsiproxy",
+            "menu": "k_netdispatch"
+          },
+          {
+            "id": "table-tcpip",
+            "menu": "k_netdispatch"
+          },
+          {
+            "id": "table-ndis",
+            "menu": "k_ndis"
+          },
+          {
+            "id": "table-spi",
+            "menu": "k_spi"
+          },
+          {
+            "id": "table-firewall",
+            "menu": "k_firewall"
+          }
+        ]
+      },
+      {
+        "tab": "security",
+        "north_tabs": [
+          {
+            "tab": "av",
+            "label": "杀软管理"
+          },
+          {
+            "tab": "update",
+            "label": "系统更新"
+          },
+          {
+            "tab": "defender",
+            "label": "Defender控制"
+          },
+          {
+            "tab": "hyperv",
+            "label": "Hyper-V"
+          }
+        ],
+        "north": [
+          {
+            "tab": "av",
+            "tables": [
+              {
+                "id": "table-av",
+                "menu": "k_av"
+              }
+            ]
+          },
+          {
+            "tab": "update",
+            "tables": [
+              {
+                "id": "table-kupdate",
+                "menu": "k_update"
+              }
+            ]
+          },
+          {
+            "tab": "defender",
+            "tables": [
+              {
+                "id": "table-defender",
+                "menu": "k_defender"
+              },
+              {
+                "id": "table-defenderExcl",
+                "menu": "k_defender_excl"
+              }
+            ]
+          },
+          {
+            "tab": "hyperv",
+            "tables": [
+              {
+                "id": "table-hvInfo",
+                "menu": "k_hv"
+              },
+              {
+                "id": "table-hvProc",
+                "menu": "k_hv"
+              },
+              {
+                "id": "table-hvHyper",
+                "menu": "k_hv"
+              },
+              {
+                "id": "table-hvSec",
+                "menu": "k_hv"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "table-av",
+            "menu": "k_av"
+          },
+          {
+            "id": "table-kupdate",
+            "menu": "k_update"
+          },
+          {
+            "id": "table-defender",
+            "menu": "k_defender"
+          },
+          {
+            "id": "table-defenderExcl",
+            "menu": "k_defender_excl"
+          },
+          {
+            "id": "table-hvInfo",
+            "menu": "k_hv"
+          },
+          {
+            "id": "table-hvProc",
+            "menu": "k_hv"
+          },
+          {
+            "id": "table-hvHyper",
+            "menu": "k_hv"
+          },
+          {
+            "id": "table-hvSec",
+            "menu": "k_hv"
+          }
+        ]
+      },
+      {
+        "tab": "debug",
+        "north_tabs": [
+          {
+            "tab": "symbols",
+            "label": "符号管理"
+          },
+          {
+            "tab": "callbacks",
+            "label": "调试回调"
+          },
+          {
+            "tab": "exceptions",
+            "label": "异常回调"
+          },
+          {
+            "tab": "plugins",
+            "label": "插件管理"
+          }
+        ],
+        "north": [
+          {
+            "tab": "symbols",
+            "tables": []
+          },
+          {
+            "tab": "callbacks",
+            "tables": [
+              {
+                "id": "table-kdebugCallbacks",
+                "menu": "k_kdebugcb"
+              }
+            ]
+          },
+          {
+            "tab": "exceptions",
+            "tables": [
+              {
+                "id": "table-kdebugExceptions",
+                "menu": "k_kdebugcb"
+              }
+            ]
+          },
+          {
+            "tab": "plugins",
+            "tables": [
+              {
+                "id": "table-kplugins",
+                "menu": "k_kplugins"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "table-kdebugCallbacks",
+            "menu": "k_kdebugcb"
+          },
+          {
+            "id": "table-kdebugExceptions",
+            "menu": "k_kdebugcb"
+          },
+          {
+            "id": "table-kplugins",
+            "menu": "k_kplugins"
+          }
+        ]
+      },
+      {
+        "tab": "startup",
+        "north_tabs": [
+          {
+            "tab": "startup",
+            "label": "启动项"
+          },
+          {
+            "tab": "tasks",
+            "label": "计划任务"
+          },
+          {
+            "tab": "services",
+            "label": "服务"
+          },
+          {
+            "tab": "hijack",
+            "label": "镜像劫持"
+          }
+        ],
+        "north": [
+          {
+            "tab": "startup",
+            "tables": [
+              {
+                "id": "table-startupItems",
+                "menu": "k_startup"
+              }
+            ]
+          },
+          {
+            "tab": "tasks",
+            "tables": [
+              {
+                "id": "table-tasks",
+                "menu": "k_task"
+              }
+            ]
+          },
+          {
+            "tab": "services",
+            "tables": [
+              {
+                "id": "table-services",
+                "menu": "k_service"
+              }
+            ]
+          },
+          {
+            "tab": "hijack",
+            "tables": [
+              {
+                "id": "table-hijack",
+                "menu": "k_hijack"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "table-startupItems",
+            "menu": "k_startup"
+          },
+          {
+            "id": "table-tasks",
+            "menu": "k_task"
+          },
+          {
+            "id": "table-services",
+            "menu": "k_service"
+          },
+          {
+            "id": "table-hijack",
+            "menu": "k_hijack"
+          }
+        ]
+      },
+      {
+        "tab": "monitor",
+        "north_tabs": [
+          {
+            "tab": "etw",
+            "label": "ETW监控"
+          },
+          {
+            "tab": "callback",
+            "label": "回调监控"
+          },
+          {
+            "tab": "intercept",
+            "label": "系统拦截"
+          }
+        ],
+        "north": [
+          {
+            "tab": "etw",
+            "tables": [
+              {
+                "id": "table-monEtw",
+                "menu": "k_monitor"
+              }
+            ]
+          },
+          {
+            "tab": "callback",
+            "tables": [
+              {
+                "id": "table-monCallback",
+                "menu": "k_monitor"
+              }
+            ]
+          },
+          {
+            "tab": "intercept",
+            "tables": [
+              {
+                "id": "table-monIntercept",
+                "menu": "k_monitor"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "table-monEtw",
+            "menu": "k_monitor"
+          },
+          {
+            "id": "table-monCallback",
+            "menu": "k_monitor"
+          },
+          {
+            "id": "table-monIntercept",
+            "menu": "k_monitor"
+          }
+        ]
+      }
+    ]
+  },
+  "coderkit": {
+    "west_tabs": [
+      {
+        "tab": "codepoints",
+        "label": "文字编码"
+      },
+      {
+        "tab": "mathcalc",
+        "label": "数学计算"
+      },
+      {
+        "tab": "constants",
+        "label": "常量信息"
+      },
+      {
+        "tab": "algorithms",
+        "label": "加密算法"
+      },
+      {
+        "tab": "asmtools",
+        "label": "汇编工具"
+      }
+    ],
+    "west_panes": [
+      {
+        "tab": "codepoints",
+        "north_tabs": [],
+        "north": [],
+        "tables": []
+      },
+      {
+        "tab": "mathcalc",
+        "north_tabs": [],
+        "north": [],
+        "tables": []
+      },
+      {
+        "tab": "constants",
+        "north_tabs": [],
+        "north": [],
+        "tables": []
+      },
+      {
+        "tab": "algorithms",
+        "north_tabs": [],
+        "north": [],
+        "tables": []
+      },
+      {
+        "tab": "asmtools",
+        "north_tabs": [],
+        "north": [],
+        "tables": []
+      }
+    ]
+  },
+  "scanner": {
+    "west_tabs": [],
+    "west_panes": []
+  },
+  "utilities": {
+    "west_tabs": [
+      {
+        "tab": "logs",
+        "label": "日志分析"
+      },
+      {
+        "tab": "collect",
+        "label": "数据收集"
+      }
+    ],
+    "west_panes": [
+      {
+        "tab": "logs",
+        "north_tabs": [
+          {
+            "tab": "bsod",
+            "label": "蓝屏日志"
+          },
+          {
+            "tab": "system",
+            "label": "系统日志"
+          },
+          {
+            "tab": "security",
+            "label": "安全日志"
+          },
+          {
+            "tab": "program",
+            "label": "程序日志"
+          }
+        ],
+        "north": [
+          {
+            "tab": "bsod",
+            "tables": [
+              {
+                "id": "table-logBsod",
+                "menu": "log_bsod"
+              }
+            ]
+          },
+          {
+            "tab": "system",
+            "tables": [
+              {
+                "id": "table-logSystem",
+                "menu": "log_system"
+              }
+            ]
+          },
+          {
+            "tab": "security",
+            "tables": [
+              {
+                "id": "table-logSecurity",
+                "menu": "log_security"
+              }
+            ]
+          },
+          {
+            "tab": "program",
+            "tables": [
+              {
+                "id": "table-logProgram",
+                "menu": "log_program"
+              }
+            ]
+          }
+        ],
+        "tables": [
+          {
+            "id": "table-logBsod",
+            "menu": "log_bsod"
+          },
+          {
+            "id": "table-logSystem",
+            "menu": "log_system"
+          },
+          {
+            "id": "table-logSecurity",
+            "menu": "log_security"
+          },
+          {
+            "id": "table-logProgram",
+            "menu": "log_program"
+          }
+        ]
+      },
+      {
+        "tab": "collect",
+        "north_tabs": [],
+        "north": [],
+        "tables": [
+          {
+            "id": "table-collectResults",
+            "menu": "k_list"
+          },
+          {
+            "id": "table-reportHistory",
+            "menu": "k_list"
+          }
+        ]
+      }
+    ]
+  },
+  "reverse": {
+    "west_tabs": [
+      {
+        "tab": "toolsearch",
+        "label": "工具搜索"
+      },
+      {
+        "tab": "windows",
+        "label": "Windows"
+      },
+      {
+        "tab": "linux",
+        "label": "Linux"
+      },
+      {
+        "tab": "android",
+        "label": "Android"
+      },
+      {
+        "tab": "devkits",
+        "label": "开发依赖"
+      },
+      {
+        "tab": "systools",
+        "label": "系统工具"
+      },
+      {
+        "tab": "others",
+        "label": "其它工具"
+      },
+      {
+        "tab": "cleaner",
+        "label": "垃圾清理"
+      }
+    ],
+    "west_panes": [
+      {
+        "tab": "toolsearch",
+        "north_tabs": [],
+        "north": [],
+        "tables": [
+          {
+            "id": "table-toolSearch",
+            "menu": "k_list"
+          }
+        ]
+      },
+      {
+        "tab": "windows",
+        "north_tabs": [],
+        "north": [],
+        "tables": []
+      },
+      {
+        "tab": "linux",
+        "north_tabs": [],
+        "north": [],
+        "tables": []
+      },
+      {
+        "tab": "android",
+        "north_tabs": [],
+        "north": [],
+        "tables": []
+      },
+      {
+        "tab": "devkits",
+        "north_tabs": [],
+        "north": [],
+        "tables": []
+      },
+      {
+        "tab": "systools",
+        "north_tabs": [],
+        "north": [],
+        "tables": []
+      },
+      {
+        "tab": "others",
+        "north_tabs": [],
+        "north": [],
+        "tables": []
+      },
+      {
+        "tab": "cleaner",
+        "north_tabs": [],
+        "north": [],
+        "tables": [
+          {
+            "id": "table-junkFolders",
+            "menu": "k_list"
+          }
+        ]
+      }
+    ]
+  },
+  "scanner_struct": {
+    "top": [
+      {
+        "tab": "general",
+        "label": "常规扫描"
+      },
+      {
+        "tab": "pe",
+        "label": "PE扫描"
+      },
+      {
+        "tab": "elf",
+        "label": "ELF扫描器"
+      },
+      {
+        "tab": "macho",
+        "label": "Mach-O扫描器"
+      }
+    ],
+    "types": {
+      "general": {
+        "left": [
+          {
+            "tab": "summary",
+            "label": "基本信息"
+          },
+          {
+            "tab": "strings",
+            "label": "字符搜索"
+          }
+        ],
+        "panes": [
+          {
+            "tab": "summary",
+            "tables": [
+              "table-scanGeneral"
+            ]
+          },
+          {
+            "tab": "strings",
+            "tables": [
+              "table-scanStringsGeneral"
+            ]
+          }
+        ]
+      },
+      "pe": {
+        "left": [
+          {
+            "tab": "summary",
+            "label": "基本信息"
+          },
+          {
+            "tab": "headers",
+            "label": "PE头"
+          },
+          {
+            "tab": "datadir",
+            "label": "数据"
+          },
+          {
+            "tab": "sections",
+            "label": "区段"
+          },
+          {
+            "tab": "import",
+            "label": "导入表"
+          },
+          {
+            "tab": "delayimport",
+            "label": "延迟导入"
+          },
+          {
+            "tab": "export",
+            "label": "导出表"
+          },
+          {
+            "tab": "resources",
+            "label": "资源目录"
+          },
+          {
+            "tab": "loadconfig",
+            "label": "加载配置"
+          },
+          {
+            "tab": "dotnet",
+            "label": ".NET目录"
+          },
+          {
+            "tab": "reloc",
+            "label": "重定位表"
+          },
+          {
+            "tab": "debug",
+            "label": "调试目录"
+          },
+          {
+            "tab": "rva",
+            "label": "地址转换"
+          },
+          {
+            "tab": "strings",
+            "label": "字符搜索"
+          }
+        ],
+        "panes": [
+          {
+            "tab": "summary",
+            "tables": [
+              "table-summaryUp",
+              "table-summaryDown"
+            ]
+          },
+          {
+            "tab": "headers",
+            "tables": [
+              "table-headers"
+            ]
+          },
+          {
+            "tab": "datadir",
+            "tables": [
+              "table-scanPeDataDir"
+            ]
+          },
+          {
+            "tab": "sections",
+            "tables": [
+              "table-sections"
+            ]
+          },
+          {
+            "tab": "import",
+            "tables": [
+              "table-import",
+              "table-importFuncs"
+            ]
+          },
+          {
+            "tab": "delayimport",
+            "tables": [
+              "table-scanDelayImport"
+            ]
+          },
+          {
+            "tab": "export",
+            "tables": [
+              "table-export",
+              "table-exportFuncs"
+            ]
+          },
+          {
+            "tab": "resources",
+            "tables": [
+              "table-resources"
+            ]
+          },
+          {
+            "tab": "loadconfig",
+            "tables": [
+              "table-scanLoadConfig"
+            ]
+          },
+          {
+            "tab": "dotnet",
+            "tables": [
+              "table-scanDotNetFields",
+              "table-scanDotNetStreams"
+            ]
+          },
+          {
+            "tab": "reloc",
+            "tables": [
+              "table-reloc",
+              "table-relocItems"
+            ]
+          },
+          {
+            "tab": "debug",
+            "tables": [
+              "table-debug"
+            ]
+          },
+          {
+            "tab": "rva",
+            "tables": []
+          },
+          {
+            "tab": "strings",
+            "tables": [
+              "table-scanStringsPE"
+            ]
+          }
+        ]
+      },
+      "elf": {
+        "left": [
+          {
+            "tab": "summary",
+            "label": "基本信息"
+          },
+          {
+            "tab": "elfheader",
+            "label": "ELFHeader"
+          },
+          {
+            "tab": "programs",
+            "label": "PHeaders"
+          },
+          {
+            "tab": "sections",
+            "label": "Sections"
+          },
+          {
+            "tab": "dynamic",
+            "label": "Dynamic"
+          },
+          {
+            "tab": "symbols",
+            "label": "Symbols"
+          },
+          {
+            "tab": "notes",
+            "label": "Notes"
+          },
+          {
+            "tab": "relocations",
+            "label": "Relocations"
+          },
+          {
+            "tab": "strings",
+            "label": "字符搜索"
+          }
+        ],
+        "panes": [
+          {
+            "tab": "summary",
+            "tables": [
+              "table-scanElfSummary"
+            ]
+          },
+          {
+            "tab": "elfheader",
+            "tables": [
+              "table-scanElfHeader"
+            ]
+          },
+          {
+            "tab": "programs",
+            "tables": [
+              "table-scanElfPrograms"
+            ]
+          },
+          {
+            "tab": "sections",
+            "tables": [
+              "table-scanElfSections"
+            ]
+          },
+          {
+            "tab": "dynamic",
+            "tables": [
+              "table-scanElfDynamic"
+            ]
+          },
+          {
+            "tab": "symbols",
+            "tables": [
+              "table-scanElfSymbols"
+            ]
+          },
+          {
+            "tab": "notes",
+            "tables": [
+              "table-scanElfNotes"
+            ]
+          },
+          {
+            "tab": "relocations",
+            "tables": [
+              "table-scanElfRelocs"
+            ]
+          },
+          {
+            "tab": "strings",
+            "tables": [
+              "table-scanStringsElf"
+            ]
+          }
+        ]
+      },
+      "macho": {
+        "left": [
+          {
+            "tab": "summary",
+            "label": "基本信息"
+          },
+          {
+            "tab": "machheader",
+            "label": "MachHeader"
+          },
+          {
+            "tab": "load",
+            "label": "LoadCommands"
+          },
+          {
+            "tab": "segments",
+            "label": "Segments"
+          },
+          {
+            "tab": "sections",
+            "label": "Sections"
+          },
+          {
+            "tab": "symbols",
+            "label": "Symbols"
+          },
+          {
+            "tab": "relocations",
+            "label": "Relocations"
+          },
+          {
+            "tab": "strings",
+            "label": "字符搜索"
+          }
+        ],
+        "panes": [
+          {
+            "tab": "summary",
+            "tables": [
+              "table-scanMachOSummary"
+            ]
+          },
+          {
+            "tab": "machheader",
+            "tables": [
+              "table-scanMachOHeader"
+            ]
+          },
+          {
+            "tab": "load",
+            "tables": [
+              "table-scanMachOLoad"
+            ]
+          },
+          {
+            "tab": "segments",
+            "tables": [
+              "table-scanMachOSegments"
+            ]
+          },
+          {
+            "tab": "sections",
+            "tables": [
+              "table-scanMachOSections"
+            ]
+          },
+          {
+            "tab": "symbols",
+            "tables": [
+              "table-scanMachOSymbols"
+            ]
+          },
+          {
+            "tab": "relocations",
+            "tables": [
+              "table-scanMachORelocs"
+            ]
+          },
+          {
+            "tab": "strings",
+            "tables": [
+              "table-scanStringsMachO"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

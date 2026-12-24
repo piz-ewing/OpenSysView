@@ -1,0 +1,224 @@
+[
+  {
+    "label": "文件",
+    "items": [
+      {
+        "label": "运行",
+        "shortcut": "Ctrl+R",
+        "icon": "../assets/icons/main/run.ico",
+        "action": "run",
+        "icon_name": "Play"
+      },
+      {
+        "label": "打开",
+        "shortcut": "Ctrl+O",
+        "icon": "../assets/icons/open.ico",
+        "action": "open",
+        "icon_name": "FolderOpen"
+      },
+      {
+        "label": "保存",
+        "shortcut": "Ctrl+S",
+        "icon": "../assets/icons/save.ico",
+        "action": "save",
+        "icon_name": "Save"
+      },
+      {
+        "label": "导出",
+        "icon": "../assets/icons/main/export.ico",
+        "action": "export",
+        "icon_name": "Upload"
+      },
+      "-",
+      {
+        "label": "以隐身模式运行",
+        "icon": "../assets/icons/main/invisible.ico",
+        "action": "runInvisible",
+        "icon_name": "EyeOff",
+        "check": "invisible"
+      },
+      {
+        "label": "以管理员身份运行",
+        "icon": "../assets/icons/main/admin.ico",
+        "action": "admin",
+        "icon_name": "Shield"
+      },
+      "-",
+      {
+        "label": "退出",
+        "shortcut": "Alt+F4",
+        "icon": "../assets/icons/exit.ico",
+        "action": "exit",
+        "icon_name": "LogOut"
+      }
+    ]
+  },
+  {
+    "label": "视图",
+    "items": [
+      {
+        "label": "控制台",
+        "shortcut": "Alt+Shift+C",
+        "icon": "../assets/icons/console.ico",
+        "check": "console",
+        "action": "toggleConsole",
+        "icon_name": "Terminal"
+      },
+      {
+        "label": "功能地图",
+        "shortcut": "Ctrl+M",
+        "icon": "../assets/icons/toolbar/tb_featuremap.png",
+        "action": "featureMap",
+        "icon_name": "Compass"
+      },
+      "-",
+      {
+        "label": "刷新",
+        "icon": "../assets/icons/refresh.ico",
+        "action": "refresh",
+        "icon_name": "Refresh"
+      },
+      {
+        "label": "窗口置顶",
+        "icon": "../assets/icons/ontop.ico",
+        "check": "ontop",
+        "action": "toggleOntop",
+        "icon_name": "Pin"
+      },
+      {
+        "label": "重置",
+        "icon": "../assets/icons/systools/reboot.ico",
+        "action": "reset",
+        "icon_name": "RotateCcw"
+      }
+    ]
+  },
+  {
+    "label": "选项",
+    "items": [
+      {
+        "label": "设置",
+        "icon": "../assets/icons/settings.ico",
+        "action": "openSettings",
+        "icon_name": "Settings"
+      },
+      {
+        "label": "语言",
+        "icon": "../assets/icons/systools/proxy.ico",
+        "sub": [
+          {
+            "label": "English",
+            "check": "lang:en",
+            "action": "lang:en"
+          },
+          {
+            "label": "简体中文",
+            "check": "lang:zh",
+            "action": "lang:zh"
+          }
+        ],
+        "icon_name": "Globe"
+      },
+      {
+        "label": "主题",
+        "icon": "../assets/icons/systools/wallpaper.ico",
+        "sub": [
+          {
+            "label": "冷月",
+            "check": "theme_style:coldmoon",
+            "action": "theme:coldmoon"
+          },
+          {
+            "label": "极客",
+            "check": "theme_style:geek",
+            "action": "theme:geek"
+          },
+          {
+            "label": "工装",
+            "check": "theme_style:utility",
+            "action": "theme:utility"
+          },
+          {
+            "label": "圣诞",
+            "check": "theme_style:christmas",
+            "action": "theme:christmas"
+          },
+          {
+            "label": "经典",
+            "check": "theme_style:classic",
+            "action": "theme:classic"
+          }
+        ],
+        "icon_name": "Palette"
+      },
+      {
+        "label": "深浅模式",
+        "icon": "../assets/icons/systools/deskicon.ico",
+        "sub": [
+          {
+            "label": "跟随系统",
+            "check": "theme_mode:system",
+            "action": "theme_mode:system"
+          },
+          {
+            "label": "浅色模式",
+            "check": "theme_mode:light",
+            "action": "theme_mode:light"
+          },
+          {
+            "label": "深色模式",
+            "check": "theme_mode:dark",
+            "action": "theme_mode:dark"
+          }
+        ],
+        "icon_name": "Contrast"
+      }
+    ]
+  },
+  {
+    "label": "窗口",
+    "items": [
+      {
+        "label": "全部关闭",
+        "winItem": true
+      }
+    ]
+  },
+  {
+    "label": "帮助",
+    "items": [
+      {
+        "label": "文档手册",
+        "icon": "../assets/icons/help.ico",
+        "action": "manuals",
+        "icon_name": "Help"
+      },
+      "-",
+      {
+        "label": "关注我们",
+        "icon": "../assets/icons/gitub.ico",
+        "action": "subscribe",
+        "icon_name": "Heart"
+      },
+      {
+        "label": "捐赠开发",
+        "icon": "../assets/icons/main/cheers.png",
+        "action": "donate",
+        "icon_name": "Gift"
+      },
+      "-",
+      {
+        "label": "检查更新...",
+        "icon": "../assets/icons/update.ico",
+        "action": "updateCheck",
+        "icon_name": "DownloadLine"
+      },
+      {
+        "label": "关于OpenSysView",
+        "icon": "../assets/icon.ico",
+        "action": "openAbout",
+        "icon_name": "Info"
+      }
+    ]
+  }
+]

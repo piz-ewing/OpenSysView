@@ -1,0 +1,87 @@
+[
+  {
+    "img": "../assets/icons/toolbar/tb_new.png",
+    "title": "运行",
+    "action": "run",
+    "geek_img": "../assets/icons/main/run.ico"
+  },
+  {
+    "img": "../assets/icons/toolbar/tb_open.png",
+    "title": "打开文件",
+    "action": "open",
+    "geek_img": "../assets/icons/open.ico"
+  },
+  {
+    "img": "../assets/icons/toolbar/tb_save.png",
+    "title": "保存当前页面",
+    "action": "save",
+    "geek_img": "../assets/icons/save.ico"
+  },
+  {
+    "sep": true
+  },
+  {
+    "img": "../assets/icons/toolbar/tb_admin.png",
+    "title": "切换到管理员权限",
+    "action": "admin",
+    "check": "admin",
+    "geek_img": "../assets/icons/systools/uac.ico"
+  },
+  {
+    "img": "../assets/icons/toolbar/tb_invisible.png",
+    "title": "隐身模式",
+    "action": "toggleInvisible",
+    "check": "invisible",
+    "geek_img": "../assets/icons/revtools/nmap.ico"
+  },
+  {
+    "sep": true
+  },
+  {
+    "img": "../assets/icons/toolbar/tb_backward.png",
+    "title": "后退",
+    "action": "backward",
+    "geek_img": "../assets/icons/toolbar/backward.png"
+  },
+  {
+    "img": "../assets/icons/toolbar/tb_forward.png",
+    "title": "前进",
+    "action": "forward",
+    "geek_img": "../assets/icons/toolbar/forward.png"
+  },
+  {
+    "img": "../assets/icons/toolbar/tb_settings.png",
+    "title": "设置",
+    "action": "openSettings",
+    "geek_img": "../assets/icons/settings.ico"
+  },
+  {
+    "img": "../assets/icons/toolbar/tb_refresh.png",
+    "title": "刷新当前页面",
+    "action": "refresh",
+    "geek_img": "../assets/icons/refresh.ico"
+  },
+  {
+    "img": "../assets/icons/toolbar/tb_ontop.png",
+    "title": "窗口置顶",
+    "action": "toggleOntop",
+    "check": "ontop",
+    "geek_img": "../assets/icons/ontop.ico"
+  },
+  {
+    "title": "功能地图",
+    "action": "featureMap",
+    "img": "../assets/icons/toolbar/tb_featuremap.png",
+    "geek_icon_name": "Compass"
+  },
+  {
+    "img": "../assets/icons/toolbar/tb_locate.png",
+    "title": "按住拖动十字星到目标窗口以定位进程",
+    "action": "locateProcess",
+    "check": "locating",
+    "geek_img": "../assets/icons/kernel/atom.png"
+  },
+  {
+    "sep": true
+  }
+]

@@ -1,0 +1,5749 @@
+{
+  "process": {
+    "menu": "proc",
+    "cols": [
+      {
+        "t": "进程名",
+        "w": 250
+      },
+      {
+        "t": "PID",
+        "w": 62
+      },
+      {
+        "t": "父进程ID",
+        "w": 74
+      },
+      {
+        "t": "CPU",
+        "w": 52
+      },
+      {
+        "t": "内存",
+        "w": 96
+      },
+      {
+        "t": "上传速度",
+        "w": 78
+      },
+      {
+        "t": "下载速度",
+        "w": 78
+      },
+      {
+        "t": "上传流量",
+        "w": 78
+      },
+      {
+        "t": "下载流量",
+        "w": 78
+      },
+      {
+        "t": "磁盘读取",
+        "w": 84
+      },
+      {
+        "t": "磁盘写入",
+        "w": 84
+      },
+      {
+        "t": "完整性级别",
+        "w": 92
+      },
+      {
+        "t": "路径",
+        "w": 380
+      },
+      {
+        "t": "会话-用户名",
+        "w": 130
+      },
+      {
+        "t": "命令行",
+        "w": 320
+      },
+      {
+        "t": "描述",
+        "w": 180
+      },
+      {
+        "t": "公司名",
+        "w": 150
+      },
+      {
+        "t": "启动时间",
+        "w": 150
+      }
+    ]
+  },
+  "kernelInfo": {
+    "cols": [
+      {
+        "t": "名称",
+        "w": 160
+      },
+      {
+        "t": "值",
+        "w": 640
+      }
+    ],
+    "selected": 1,
+    "selectedBlue": 1,
+    "linkCells": [
+      "3:1",
+      "4:1"
+    ],
+    "rows": [],
+    "menu": "k_sysinfo",
+    "striped": true,
+    "gridTable": true
+  },
+  "drivers": {
+    "menu": "k_driver",
+    "cols": [
+      {
+        "t": "序号",
+        "w": 46
+      },
+      {
+        "t": "名称",
+        "w": 150
+      },
+      {
+        "t": "基址",
+        "w": 140
+      },
+      {
+        "t": "大小",
+        "w": 80
+      },
+      {
+        "t": "路径",
+        "w": 330
+      },
+      {
+        "t": "驱动对象",
+        "w": 140
+      },
+      {
+        "t": "对象名",
+        "w": 110
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "版本",
+        "w": 110
+      },
+      {
+        "t": "描述",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      2,
+      3,
+      5
+    ],
+    "rows": []
+  },
+  "notifyCallbacks": {
+    "menu": "k_callback",
+    "cols": [
+      {
+        "t": "回调入口",
+        "w": 150
+      },
+      {
+        "t": "类型",
+        "w": 150
+      },
+      {
+        "t": "路径",
+        "w": 300
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "版本",
+        "w": 105
+      },
+      {
+        "t": "Callback Extra",
+        "w": 150
+      },
+      {
+        "t": "描述",
+        "w": 230
+      },
+      {
+        "t": "符号",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      0,
+      5,
+      7
+    ],
+    "rows": []
+  },
+  "hotkeys": {
+    "menu": "k_hotkey",
+    "iconCol": 0,
+    "rowIcons": {
+      "0": "../assets/icons/procs/csrss.png",
+      "1": "../assets/icons/procs/explorer.png",
+      "2": "../assets/icons/procs/csrss.png",
+      "3": "../assets/icons/procs/searchhost.png",
+      "4": "../assets/icons/procs/svchost.png",
+      "5": "../assets/icons/procs/msedge.png",
+      "6": "../assets/icon.ico",
+      "7": "../assets/icon.ico",
+      "8": "../assets/icons/procs/runtimebroker.png",
+      "9": "../assets/icons/procs/app.png",
+      "10": "../assets/icons/procs/app.png",
+      "11": "../assets/icons/procs/app.png",
+      "12": "../assets/icons/procs/svchost.png",
+      "13": "../assets/icons/procs/chsime.png"
+    },
+    "cols": [
+      {
+        "t": "名称",
+        "w": 130
+      },
+      {
+        "t": "进程ID,线程ID",
+        "w": 100
+      },
+      {
+        "t": "热键",
+        "w": 140
+      },
+      {
+        "t": "路径",
+        "w": 300
+      },
+      {
+        "t": "描述",
+        "w": 170
+      },
+      {
+        "t": "热键对象地址",
+        "w": 150
+      },
+      {
+        "t": "热键ID",
+        "w": 95
+      },
+      {
+        "t": "句柄",
+        "w": 80
+      },
+      {
+        "t": "标题",
+        "w": 100
+      },
+      {
+        "t": "类名",
+        "w": 140
+      }
+    ],
+    "monoCols": [
+      5,
+      6,
+      7
+    ],
+    "rows": []
+  },
+  "objTypes": {
+    "menu": "k_objtypes",
+    "cols": [
+      {
+        "t": "类型对象",
+        "w": 150
+      },
+      {
+        "t": "类型索引",
+        "w": 70
+      },
+      {
+        "t": "类型名称",
+        "w": 150
+      },
+      {
+        "t": "关联对象数",
+        "w": 100
+      },
+      {
+        "t": "关联句柄数",
+        "w": 100
+      }
+    ],
+    "monoCols": [
+      0
+    ],
+    "rows": []
+  },
+  "objSections": {
+    "menu": "k_objsections",
+    "cols": [
+      {
+        "t": "内存区目录",
+        "w": 170
+      },
+      {
+        "t": "内存区名",
+        "w": 470
+      },
+      {
+        "t": "内存区大小",
+        "w": 110
+      },
+      {
+        "t": "会话ID",
+        "w": 80
+      },
+      {
+        "t": "会话名",
+        "w": 90
+      }
+    ],
+    "monoCols": [
+      2
+    ],
+    "rows": []
+  },
+  "unlock": {
+    "menu": "k_unlock",
+    "cols": [
+      {
+        "t": "进程名",
+        "w": 110
+      },
+      {
+        "t": "进程 ID",
+        "w": 70
+      },
+      {
+        "t": "文件路径",
+        "w": 200
+      },
+      {
+        "t": "进程路径",
+        "w": 210
+      },
+      {
+        "t": "类型",
+        "w": 55
+      },
+      {
+        "t": "文件对象/DLL 基址",
+        "w": 130
+      },
+      {
+        "t": "文件句柄",
+        "w": 85
+      }
+    ],
+    "monoCols": [
+      5,
+      6
+    ],
+    "rows": []
+  },
+  "ports": {
+    "menu": "k_port",
+    "cols": [
+      {
+        "t": "协议",
+        "w": 60
+      },
+      {
+        "t": "本地地址",
+        "w": 150
+      },
+      {
+        "t": "远程地址",
+        "w": 150
+      },
+      {
+        "t": "状态",
+        "w": 100
+      },
+      {
+        "t": "已发送",
+        "w": 75
+      },
+      {
+        "t": "已接收",
+        "w": 75
+      },
+      {
+        "t": "上传速度",
+        "w": 85
+      },
+      {
+        "t": "下载速度",
+        "w": 85
+      },
+      {
+        "t": "PID",
+        "w": 60
+      },
+      {
+        "t": "进程路径",
+        "w": 360
+      }
+    ],
+    "rows": []
+  },
+  "kdebugCallbacks": {
+    "menu": "k_kdebugcb",
+    "cols": [
+      {
+        "t": "回调入口",
+        "w": 150
+      },
+      {
+        "t": "类型",
+        "w": 120
+      },
+      {
+        "t": "路径",
+        "w": 320
+      },
+      {
+        "t": "Callback Extra",
+        "w": 150
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      0
+    ],
+    "rows": []
+  },
+  "plugins": {
+    "menu": "k_kplugins",
+    "iconCol": 0,
+    "cols": [
+      {
+        "t": "插件文件名",
+        "w": 220
+      },
+      {
+        "t": "版本",
+        "w": 90
+      },
+      {
+        "t": "公司",
+        "w": 130
+      },
+      {
+        "t": "来源",
+        "w": 80
+      },
+      {
+        "t": "插件路径",
+        "w": 460
+      }
+    ],
+    "selected": 2,
+    "rows": []
+  },
+  "summaryUp": {
+    "cols": [
+      {
+        "t": "名称",
+        "w": 170
+      },
+      {
+        "t": "值",
+        "w": 560
+      }
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_copy"
+  },
+  "summaryDown": {
+    "hideHeader": true,
+    "cols": [
+      {
+        "t": "名称",
+        "w": 170
+      },
+      {
+        "t": "值",
+        "w": 560
+      }
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_copy"
+  },
+  "headers": {
+    "menu": "headers",
+    "cols": [
+      {
+        "t": "偏移",
+        "w": 90
+      },
+      {
+        "t": "名称",
+        "w": 240
+      },
+      {
+        "t": "值",
+        "w": 170
+      },
+      {
+        "t": "附加信息",
+        "w": 180
+      }
+    ],
+    "monoCols": [
+      0,
+      2
+    ],
+    "treeIndent": 22,
+    "rows": []
+  },
+  "sections": {
+    "menu": "scan_edit",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 78
+      },
+      {
+        "t": "VirtualSize",
+        "w": 88
+      },
+      {
+        "t": "VirtualAddress",
+        "w": 94
+      },
+      {
+        "t": "SizeOfRawData",
+        "w": 92
+      },
+      {
+        "t": "PointerToRawData",
+        "w": 98
+      },
+      {
+        "t": "PointerToRelocations",
+        "w": 120
+      },
+      {
+        "t": "PointerToLinenumbers",
+        "w": 120
+      },
+      {
+        "t": "NumberOfRelocations",
+        "w": 116
+      },
+      {
+        "t": "NumberOfLinenumbers",
+        "w": 116
+      },
+      {
+        "t": "熵值",
+        "w": 58
+      },
+      {
+        "t": "Characteristics",
+        "w": 300
+      }
+    ],
+    "monoCols": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true
+  },
+  "importTable": {
+    "cols": [
+      {
+        "t": "名称",
+        "w": 170
+      },
+      {
+        "t": "OriginalFirstThunk",
+        "w": 135
+      },
+      {
+        "t": "TimeDateStamp",
+        "w": 115
+      },
+      {
+        "t": "ForwarderChain",
+        "w": 110
+      },
+      {
+        "t": "FirstThunk",
+        "w": 115
+      }
+    ],
+    "monoCols": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_import"
+  },
+  "importFuncs": {
+    "menu": "scan_import",
+    "cols": [
+      {
+        "t": "偏移",
+        "w": 90
+      },
+      {
+        "t": "ForwarderString",
+        "w": 110
+      },
+      {
+        "t": "函数地址",
+        "w": 130
+      },
+      {
+        "t": "序号",
+        "w": 60
+      },
+      {
+        "t": "AddressOfData",
+        "w": 120
+      },
+      {
+        "t": "Hint",
+        "w": 56
+      },
+      {
+        "t": "名称",
+        "w": 190
+      }
+    ],
+    "monoCols": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true
+  },
+  "exportTable": {
+    "cols": [
+      {
+        "t": "名称",
+        "w": 200
+      },
+      {
+        "t": "值",
+        "w": 180
+      }
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_export"
+  },
+  "exportFuncs": {
+    "menu": "scan_export",
+    "cols": [
+      {
+        "t": "序号",
+        "w": 70
+      },
+      {
+        "t": "Ordinal Hex",
+        "w": 100
+      },
+      {
+        "t": "FunctionAddress",
+        "w": 160
+      },
+      {
+        "t": "名称",
+        "w": 260
+      }
+    ],
+    "monoCols": [
+      0,
+      1,
+      2
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true
+  },
+  "reloc": {
+    "cols": [
+      {
+        "t": "VirtualAddress",
+        "w": 160
+      },
+      {
+        "t": "SizeOfBlock",
+        "w": 140
+      },
+      {
+        "t": "ItemCount",
+        "w": 120
+      }
+    ],
+    "monoCols": [
+      0,
+      1,
+      2
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_edit"
+  },
+  "relocItems": {
+    "cols": [
+      {
+        "t": "偏移",
+        "w": 100
+      },
+      {
+        "t": "地址",
+        "w": 180
+      },
+      {
+        "t": "类型",
+        "w": 220
+      }
+    ],
+    "monoCols": [
+      0,
+      1
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_edit"
+  },
+  "debug": {
+    "cols": [
+      {
+        "t": "名称",
+        "w": 135
+      },
+      {
+        "t": "值",
+        "w": 640
+      }
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_edit"
+  },
+  "scanGeneral": {
+    "cols": [
+      {
+        "t": "名称",
+        "w": 170
+      },
+      {
+        "t": "值",
+        "w": 600
+      }
+    ],
+    "rows": [],
+    "menu": "scan_copy",
+    "gridTable": true
+  },
+  "scanStringsGeneral": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 60
+      },
+      {
+        "t": "偏移",
+        "w": 100
+      },
+      {
+        "t": "值",
+        "w": 620
+      }
+    ],
+    "monoCols": [
+      0,
+      1
+    ],
+    "rows": [],
+    "menu": "scan_edit",
+    "gridTable": true,
+    "striped": true
+  },
+  "scanStringsPE": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 60
+      },
+      {
+        "t": "偏移",
+        "w": 100
+      },
+      {
+        "t": "值",
+        "w": 620
+      }
+    ],
+    "monoCols": [
+      0,
+      1
+    ],
+    "rows": [],
+    "menu": "scan_edit",
+    "gridTable": true,
+    "striped": true
+  },
+  "scanPeDataDir": {
+    "menu": "scan_edit",
+    "cols": [
+      {
+        "t": "偏移",
+        "w": 90
+      },
+      {
+        "t": "类型",
+        "w": 150
+      },
+      {
+        "t": "RVA",
+        "w": 140
+      },
+      {
+        "t": "大小",
+        "w": 120
+      },
+      {
+        "t": "附加信息",
+        "w": 120
+      }
+    ],
+    "monoCols": [
+      0,
+      2,
+      3
+    ],
+    "rows": []
+  },
+  "scanDelayImport": {
+    "menu": "scan_edit",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 260
+      },
+      {
+        "t": "属性 / Hint",
+        "w": 110
+      },
+      {
+        "t": "名称RVA / 序号",
+        "w": 140
+      },
+      {
+        "t": "INT RVA",
+        "w": 110
+      },
+      {
+        "t": "IAT RVA",
+        "w": 110
+      },
+      {
+        "t": "IAT值",
+        "w": 150
+      },
+      {
+        "t": "详细信息",
+        "w": 420
+      }
+    ],
+    "monoCols": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "rows": [],
+    "treeIndent": 22,
+    "striped": true
+  },
+  "resources": {
+    "menu": "scan_res",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 190
+      },
+      {
+        "t": "ID / 语言",
+        "w": 150
+      },
+      {
+        "t": "数据RVA",
+        "w": 140
+      },
+      {
+        "t": "大小",
+        "w": 110
+      },
+      {
+        "t": "代码页",
+        "w": 80
+      }
+    ],
+    "monoCols": [
+      2,
+      3
+    ],
+    "striped": true,
+    "rows": []
+  },
+  "scanLoadConfig": {
+    "cols": [
+      {
+        "t": "字段",
+        "w": 250
+      },
+      {
+        "t": "偏移",
+        "w": 130
+      },
+      {
+        "t": "值",
+        "w": 150
+      },
+      {
+        "t": "描述",
+        "w": 420
+      }
+    ],
+    "monoCols": [
+      1,
+      2
+    ],
+    "rows": [],
+    "gridTable": true,
+    "menu": "scan_edit"
+  },
+  "scanDotNetFields": {
+    "menu": "scan_copy",
+    "cols": [
+      {
+        "t": "字段",
+        "w": 190
+      },
+      {
+        "t": "值",
+        "w": 240
+      },
+      {
+        "t": "描述",
+        "w": 300
+      }
+    ],
+    "rows": [],
+    "gridTable": true
+  },
+  "scanDotNetStreams": {
+    "menu": "scan_edit",
+    "cols": [
+      {
+        "t": "流 / 表",
+        "w": 170
+      },
+      {
+        "t": "偏移",
+        "w": 110
+      },
+      {
+        "t": "RVA",
+        "w": 110
+      },
+      {
+        "t": "大小 / 行数",
+        "w": 140
+      },
+      {
+        "t": "详细信息",
+        "w": 340
+      }
+    ],
+    "monoCols": [
+      1,
+      2
+    ],
+    "rows": [],
+    "gridTable": true
+  },
+  "scanElfSummary": {
+    "cols": [
+      {
+        "t": "名称",
+        "w": 170
+      },
+      {
+        "t": "值",
+        "w": 600
+      }
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_copy"
+  },
+  "scanElfHeader": {
+    "cols": [
+      {
+        "t": "偏移",
+        "w": 90
+      },
+      {
+        "t": "名称",
+        "w": 230
+      },
+      {
+        "t": "值",
+        "w": 170
+      },
+      {
+        "t": "附加信息",
+        "w": 300
+      }
+    ],
+    "monoCols": [
+      0,
+      2
+    ],
+    "treeIndent": 22,
+    "menu": "scan_edit"
+  },
+  "scanElfPrograms": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 54
+      },
+      {
+        "t": "类型",
+        "w": 110
+      },
+      {
+        "t": "偏移",
+        "w": 90
+      },
+      {
+        "t": "虚拟地址",
+        "w": 120
+      },
+      {
+        "t": "物理地址",
+        "w": 120
+      },
+      {
+        "t": "文件大小",
+        "w": 90
+      },
+      {
+        "t": "内存大小",
+        "w": 90
+      },
+      {
+        "t": "标志",
+        "w": 70
+      },
+      {
+        "t": "对齐",
+        "w": 70
+      }
+    ],
+    "monoCols": [
+      0,
+      2,
+      3,
+      4,
+      5,
+      6,
+      8
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_edit"
+  },
+  "scanElfSections": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 50
+      },
+      {
+        "t": "名称",
+        "w": 130
+      },
+      {
+        "t": "类型",
+        "w": 120
+      },
+      {
+        "t": "标志",
+        "w": 60
+      },
+      {
+        "t": "地址",
+        "w": 110
+      },
+      {
+        "t": "偏移",
+        "w": 90
+      },
+      {
+        "t": "大小",
+        "w": 80
+      },
+      {
+        "t": "链接",
+        "w": 54
+      },
+      {
+        "t": "信息",
+        "w": 54
+      },
+      {
+        "t": "对齐",
+        "w": 64
+      },
+      {
+        "t": "项大小",
+        "w": 64
+      }
+    ],
+    "monoCols": [
+      0,
+      4,
+      5,
+      6,
+      9,
+      10
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_edit"
+  },
+  "scanElfSymbols": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 50
+      },
+      {
+        "t": "名称",
+        "w": 180
+      },
+      {
+        "t": "值",
+        "w": 150
+      },
+      {
+        "t": "大小",
+        "w": 64
+      },
+      {
+        "t": "类型",
+        "w": 86
+      },
+      {
+        "t": "绑定",
+        "w": 80
+      },
+      {
+        "t": "可见性",
+        "w": 80
+      },
+      {
+        "t": "索引",
+        "w": 64
+      },
+      {
+        "t": "节",
+        "w": 90
+      }
+    ],
+    "monoCols": [
+      0,
+      2,
+      3
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_edit"
+  },
+  "scanStringsElf": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 60
+      },
+      {
+        "t": "偏移",
+        "w": 100
+      },
+      {
+        "t": "值",
+        "w": 620
+      }
+    ],
+    "monoCols": [
+      0,
+      1
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_edit"
+  },
+  "scanElfDynamic": {
+    "cols": [
+      {
+        "t": "标签",
+        "w": 180
+      },
+      {
+        "t": "类型",
+        "w": 140
+      },
+      {
+        "t": "值",
+        "w": 160
+      },
+      {
+        "t": "附加信息",
+        "w": 260
+      }
+    ],
+    "monoCols": [
+      2
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_copy"
+  },
+  "scanElfNotes": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 60
+      },
+      {
+        "t": "类型",
+        "w": 180
+      },
+      {
+        "t": "名称",
+        "w": 120
+      },
+      {
+        "t": "描述",
+        "w": 180
+      },
+      {
+        "t": "附加信息",
+        "w": 320
+      }
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_copy"
+  },
+  "scanElfRelocs": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 60
+      },
+      {
+        "t": "偏移",
+        "w": 110
+      },
+      {
+        "t": "类型",
+        "w": 190
+      },
+      {
+        "t": "符号",
+        "w": 220
+      },
+      {
+        "t": "附加信息",
+        "w": 160
+      }
+    ],
+    "monoCols": [
+      0,
+      1
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_edit"
+  },
+  "scanMachOSummary": {
+    "cols": [
+      {
+        "t": "名称",
+        "w": 190
+      },
+      {
+        "t": "值",
+        "w": 600
+      }
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_copy"
+  },
+  "scanMachOLoad": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 56
+      },
+      {
+        "t": "命令",
+        "w": 190
+      },
+      {
+        "t": "大小",
+        "w": 100
+      },
+      {
+        "t": "附加信息",
+        "w": 560
+      }
+    ],
+    "monoCols": [
+      0,
+      2
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_copy"
+  },
+  "scanMachOSections": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 50
+      },
+      {
+        "t": "名称",
+        "w": 130
+      },
+      {
+        "t": "段名",
+        "w": 120
+      },
+      {
+        "t": "地址",
+        "w": 120
+      },
+      {
+        "t": "大小",
+        "w": 120
+      },
+      {
+        "t": "偏移",
+        "w": 90
+      },
+      {
+        "t": "对齐",
+        "w": 60
+      },
+      {
+        "t": "重定位偏移",
+        "w": 90
+      },
+      {
+        "t": "标志",
+        "w": 320
+      }
+    ],
+    "monoCols": [
+      0,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_edit"
+  },
+  "scanMachOSymbols": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 50
+      },
+      {
+        "t": "类型",
+        "w": 90
+      },
+      {
+        "t": "Section",
+        "w": 70
+      },
+      {
+        "t": "Desc",
+        "w": 120
+      },
+      {
+        "t": "值",
+        "w": 160
+      },
+      {
+        "t": "名称",
+        "w": 200
+      }
+    ],
+    "monoCols": [
+      0,
+      4
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_copy"
+  },
+  "scanStringsMachO": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 60
+      },
+      {
+        "t": "偏移",
+        "w": 100
+      },
+      {
+        "t": "值",
+        "w": 620
+      }
+    ],
+    "monoCols": [
+      0,
+      1
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_edit"
+  },
+  "scanMachOHeader": {
+    "cols": [
+      {
+        "t": "偏移",
+        "w": 90
+      },
+      {
+        "t": "名称",
+        "w": 230
+      },
+      {
+        "t": "值",
+        "w": 170
+      },
+      {
+        "t": "附加信息",
+        "w": 300
+      }
+    ],
+    "monoCols": [
+      0,
+      2
+    ],
+    "treeIndent": 22,
+    "menu": "scan_edit"
+  },
+  "scanMachOSegments": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 54
+      },
+      {
+        "t": "名称",
+        "w": 140
+      },
+      {
+        "t": "虚拟地址",
+        "w": 130
+      },
+      {
+        "t": "虚拟大小",
+        "w": 130
+      },
+      {
+        "t": "文件偏移",
+        "w": 110
+      },
+      {
+        "t": "文件大小",
+        "w": 110
+      },
+      {
+        "t": "最大保护",
+        "w": 80
+      },
+      {
+        "t": "初始保护",
+        "w": 80
+      },
+      {
+        "t": "段数",
+        "w": 60
+      }
+    ],
+    "monoCols": [
+      0,
+      2,
+      3,
+      4,
+      5
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_edit"
+  },
+  "scanMachORelocs": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 56
+      },
+      {
+        "t": "偏移",
+        "w": 120
+      },
+      {
+        "t": "类型",
+        "w": 200
+      },
+      {
+        "t": "长度",
+        "w": 64
+      },
+      {
+        "t": "符号",
+        "w": 170
+      },
+      {
+        "t": "附加信息",
+        "w": 160
+      }
+    ],
+    "monoCols": [
+      0,
+      1,
+      3
+    ],
+    "rows": [],
+    "gridTable": true,
+    "striped": true,
+    "menu": "scan_edit"
+  },
+  "files": {
+    "menu": "files",
+    "cols": [
+      {
+        "t": "Name",
+        "w": 150
+      },
+      {
+        "t": "Size(KB)",
+        "w": 90
+      },
+      {
+        "t": "Path",
+        "w": 320
+      }
+    ],
+    "selected": 0,
+    "rows": [
+      [
+        "launcher.bat",
+        "2",
+        "C:\\Users\\Example\\Desktop\\Bundle\\launcher.bat"
+      ],
+      [
+        "app.exe",
+        "860",
+        "C:\\Users\\Example\\Desktop\\Bundle\\app.exe"
+      ],
+      [
+        "config.ini",
+        "1",
+        "C:\\Users\\Example\\Desktop\\Bundle\\config.ini"
+      ],
+      [
+        "readme.txt",
+        "1",
+        "C:\\Users\\Example\\Desktop\\Bundle\\readme.txt"
+      ],
+      [
+        "icon.ico",
+        "42",
+        "C:\\Users\\Example\\Desktop\\Bundle\\icon.ico"
+      ],
+      [
+        "data\\cache.dat",
+        "128",
+        "C:\\Users\\Example\\Desktop\\Bundle\\data\\cache.dat"
+      ]
+    ]
+  },
+  "propsBasic": {
+    "cols": [
+      {
+        "t": "名称",
+        "w": 170
+      },
+      {
+        "t": "值",
+        "w": 520
+      }
+    ],
+    "rows": [
+      [
+        "进程ID",
+        "6664"
+      ],
+      [
+        "进程名",
+        "msedgewebview2.exe"
+      ],
+      [
+        "父进程ID",
+        "10636"
+      ],
+      [
+        "父进程名",
+        "SearchHost.exe"
+      ],
+      [
+        "用户",
+        "DESKTOP\\Example"
+      ],
+      [
+        "会话",
+        "1"
+      ],
+      [
+        "完整性级别",
+        "Low"
+      ],
+      [
+        "路径",
+        "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\159.0.4402.55\\msedgewebview2.exe"
+      ],
+      [
+        "命令行",
+        "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\159.0.4402.55\\msedgewebview2.exe\" --type=renderer --embedded-browser-webview=1"
+      ],
+      [
+        "启动时间",
+        "2026/11/24 14:02:25"
+      ],
+      [
+        "退出时间",
+        "-"
+      ],
+      [
+        "文件描述",
+        "Microsoft Edge WebView2"
+      ],
+      [
+        "公司",
+        "Microsoft Corporation"
+      ],
+      [
+        "版本",
+        "159.0.4402.55"
+      ],
+      [
+        "文件大小",
+        "4.65 MB"
+      ],
+      [
+        "MD5",
+        "3F6A9C2E1B7D4A8C0E5F1B2D3C4A5B6E"
+      ],
+      [
+        "SHA1",
+        "9C1E2A3B4D5F60718293A4B5C6D7E8F901234567"
+      ],
+      [
+        "PEB",
+        "0x7FFC7DB90000"
+      ],
+      [
+        "映像基址",
+        "0x7FF715300000"
+      ]
+    ]
+  },
+  "propsThreads": {
+    "cols": [
+      {
+        "t": "线程对象",
+        "w": 140
+      },
+      {
+        "t": "线程ID",
+        "w": 64
+      },
+      {
+        "t": "优先级",
+        "w": 56
+      },
+      {
+        "t": "切换次数",
+        "w": 74
+      },
+      {
+        "t": "状态",
+        "w": 150
+      },
+      {
+        "t": "地址",
+        "w": 130
+      },
+      {
+        "t": "路径",
+        "w": 280
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 170
+      }
+    ],
+    "monoCols": [
+      0,
+      1,
+      5
+    ],
+    "selected": 0,
+    "rows": [
+      [
+        "0xFFFFA10B2C8D5030",
+        "6832",
+        "8",
+        "87",
+        "Wait (WrQueue)",
+        "0x7FFC7DB918A0",
+        "C:\\Windows\\System32\\ntdll.dll",
+        "Microsoft Corporation",
+        "NT Layer DLL"
+      ],
+      [
+        "0xFFFFA10B2C8D5A10",
+        "6840",
+        "8",
+        "142",
+        "Wait (WrLpcReceive)",
+        "0x7FF7154422E8",
+        "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\159.0.4402.55\\msedgewebview2.exe",
+        "Microsoft Corporation",
+        "Microsoft Edge WebView2"
+      ],
+      [
+        "0xFFFFA10B2C8D6F20",
+        "6912",
+        "10",
+        "312",
+        "Running",
+        "0x7FF7154A1B20",
+        "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\159.0.4402.55\\msedgewebview2.exe",
+        "Microsoft Corporation",
+        "Microsoft Edge WebView2"
+      ],
+      [
+        "0xFFFFA10B2C8D7B30",
+        "7024",
+        "8",
+        "56",
+        "Wait (UserRequest)",
+        "0x7FFC7DBB2040",
+        "C:\\Windows\\System32\\ntdll.dll",
+        "Microsoft Corporation",
+        "NT Layer DLL"
+      ],
+      [
+        "0xFFFFA10B2C8D8C40",
+        "7448",
+        "4",
+        "21",
+        "Wait (DelayExecution)",
+        "0x7FFC7DBB3A80",
+        "C:\\Windows\\System32\\ntdll.dll",
+        "Microsoft Corporation",
+        "NT Layer DLL"
+      ],
+      [
+        "0xFFFFA10B2C8D9D50",
+        "7620",
+        "8",
+        "64",
+        "Wait (WrQueue)",
+        "0x7FF7154A2040",
+        "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\159.0.4402.55\\msedgewebview2.exe",
+        "Microsoft Corporation",
+        "Microsoft Edge WebView2"
+      ]
+    ],
+    "menu": "p_thread"
+  },
+  "propsModules": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 48
+      },
+      {
+        "t": "名称",
+        "w": 190
+      },
+      {
+        "t": "基址",
+        "w": 130
+      },
+      {
+        "t": "大小",
+        "w": 82
+      },
+      {
+        "t": "路径",
+        "w": 290
+      },
+      {
+        "t": "描述",
+        "w": 160
+      },
+      {
+        "t": "版本",
+        "w": 110
+      },
+      {
+        "t": "公司名",
+        "w": 140
+      },
+      {
+        "t": "签名信息",
+        "w": 80
+      }
+    ],
+    "monoCols": [
+      2,
+      3
+    ],
+    "iconCol": 1,
+    "rowIcons": {
+      "0": "../assets/icons/procs/msedge.png"
+    },
+    "selected": 0,
+    "rows": [
+      [
+        "0",
+        "msedgewebview2.exe",
+        "0x7FF715300000",
+        "0x45C000",
+        "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\159.0.4402.55\\msedgewebview2.exe",
+        "Microsoft Edge WebView2",
+        "159.0.4402.55",
+        "Microsoft Corporation",
+        ""
+      ],
+      [
+        "1",
+        "ntdll.dll",
+        "0x7FFC7DB90000",
+        "0x205000",
+        "C:\\Windows\\SYSTEM32\\ntdll.dll",
+        "NT Layer DLL",
+        "10.0.26100.1",
+        "Microsoft Corporation",
+        "Verified"
+      ],
+      [
+        "2",
+        "KERNEL32.DLL",
+        "0x7FFC7D3A0000",
+        "0xB0000",
+        "C:\\Windows\\System32\\KERNEL32.DLL",
+        "Windows NT BASE API Client DLL",
+        "10.0.26100.1",
+        "Microsoft Corporation",
+        "Verified"
+      ],
+      [
+        "3",
+        "KERNELBASE.dll",
+        "0x7FFC7A5E0000",
+        "0x300000",
+        "C:\\Windows\\System32\\KERNELBASE.dll",
+        "Windows NT BASE API Client DLL",
+        "10.0.26100.1",
+        "Microsoft Corporation",
+        "Verified"
+      ],
+      [
+        "4",
+        "USER32.dll",
+        "0x7FFC7BE70000",
+        "0xA0000",
+        "C:\\Windows\\System32\\USER32.dll",
+        "Multi-User Windows USER API Client DLL",
+        "10.0.26100.1",
+        "Microsoft Corporation",
+        "Verified"
+      ],
+      [
+        "5",
+        "GDI32.dll",
+        "0x7FFC7B4E0000",
+        "0x2A000",
+        "C:\\Windows\\System32\\GDI32.dll",
+        "GDI Client DLL",
+        "10.0.26100.1",
+        "Microsoft Corporation",
+        "Verified"
+      ],
+      [
+        "6",
+        "msvcrt.dll",
+        "0x7FFC7C5A0000",
+        "0x9E000",
+        "C:\\Windows\\System32\\msvcrt.dll",
+        "Windows NT CRT DLL",
+        "7.0.22621.2506",
+        "Microsoft Corporation",
+        "Verified"
+      ],
+      [
+        "7",
+        "RPCRT4.dll",
+        "0x7FFC7C100000",
+        "0x120000",
+        "C:\\Windows\\System32\\RPCRT4.dll",
+        "Remote Procedure Call Runtime",
+        "10.0.26100.1",
+        "Microsoft Corporation",
+        "Verified"
+      ],
+      [
+        "8",
+        "advapi32.dll",
+        "0x7FFC7BB00000",
+        "0xB0000",
+        "C:\\Windows\\System32\\advapi32.dll",
+        "Advanced Windows 32 Base API",
+        "10.0.26100.1",
+        "Microsoft Corporation",
+        "Verified"
+      ],
+      [
+        "9",
+        "combase.dll",
+        "0x7FFC7AC00000",
+        "0x3A0000",
+        "C:\\Windows\\System32\\combase.dll",
+        "Microsoft COM for Windows",
+        "10.0.26100.1",
+        "Microsoft Corporation",
+        "Verified"
+      ],
+      [
+        "10",
+        "EmbeddedBrowserWebView.dll",
+        "0x7FF70F800000",
+        "0x2C0000",
+        "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\159.0.4402.55\\EmbeddedBrowserWebView.dll",
+        "Microsoft Edge WebView2",
+        "159.0.4402.55",
+        "Microsoft Corporation",
+        ""
+      ]
+    ],
+    "menu": "p_module"
+  },
+  "propsHandles": {
+    "cols": [
+      {
+        "t": "句柄值",
+        "w": 100
+      },
+      {
+        "t": "类型",
+        "w": 110
+      },
+      {
+        "t": "名称",
+        "w": 360
+      },
+      {
+        "t": "访问权限",
+        "w": 120
+      }
+    ],
+    "monoCols": [
+      0,
+      3
+    ],
+    "selected": 0,
+    "rows": [
+      [
+        "0x228",
+        "Event",
+        "\\BaseNamedObjects\\EdgeWebView_Event",
+        "0x100001"
+      ],
+      [
+        "0x22C",
+        "File",
+        "\\Device\\HarddiskVolume3\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\159.0.4402.55\\msedgewebview2.exe",
+        "0x12019F"
+      ],
+      [
+        "0x230",
+        "Section",
+        "\\KnownDlls\\ntdll.dll",
+        "0x000F001F"
+      ],
+      [
+        "0x234",
+        "Mutant",
+        "\\Sessions\\1\\BaseNamedObjects\\Local\\ZonesCacheCounterMutex",
+        "0x001F0001"
+      ],
+      [
+        "0x238",
+        "Thread",
+        "msedgewebview2.exe(6664) 6832",
+        "0x001F03FF"
+      ],
+      [
+        "0x23C",
+        "Process",
+        "msedgewebview2.exe(6664)",
+        "0x001FFFFF"
+      ],
+      [
+        "0x240",
+        "Directory",
+        "\\KnownDlls",
+        "0x000F000F"
+      ],
+      [
+        "0x244",
+        "Event",
+        "\\BaseNamedObjects\\EdgeWebView_Update_Event",
+        "0x100001"
+      ]
+    ],
+    "menu": "p_handle"
+  },
+  "propsMemory": {
+    "cols": [
+      {
+        "t": "地址",
+        "w": 140
+      },
+      {
+        "t": "大小",
+        "w": 84
+      },
+      {
+        "t": "属性",
+        "w": 165
+      },
+      {
+        "t": "状态",
+        "w": 100
+      },
+      {
+        "t": "类型",
+        "w": 96
+      },
+      {
+        "t": "基址",
+        "w": 140
+      },
+      {
+        "t": "区域",
+        "w": 150
+      },
+      {
+        "t": "模块",
+        "w": 290
+      }
+    ],
+    "monoCols": [
+      0,
+      1,
+      5
+    ],
+    "selected": 0,
+    "rows": [
+      [
+        "0x7FFE0000",
+        "0x1000",
+        "PAGE_READONLY",
+        "MEM_COMMIT",
+        "MEM_PRIVATE",
+        "0x7FFE0000",
+        "Shared User Data",
+        ""
+      ],
+      [
+        "0x7FF715300000",
+        "0x10000",
+        "PAGE_EXECUTE_READ",
+        "MEM_COMMIT",
+        "MEM_IMAGE",
+        "0x7FF715300000",
+        "",
+        "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\159.0.4402.55\\msedgewebview2.exe"
+      ],
+      [
+        "0x7FF715310000",
+        "0x2000",
+        "PAGE_READWRITE",
+        "MEM_COMMIT",
+        "MEM_IMAGE",
+        "0x7FF715300000",
+        "",
+        "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\159.0.4402.55\\msedgewebview2.exe"
+      ],
+      [
+        "0x7FF715322000",
+        "0x20000",
+        "PAGE_EXECUTE_READWRITE",
+        "MEM_RESERVE",
+        "MEM_PRIVATE",
+        "0x7FF715322000",
+        "",
+        ""
+      ],
+      [
+        "0x7FFC7DB90000",
+        "0x205000",
+        "PAGE_EXECUTE_READ",
+        "MEM_COMMIT",
+        "MEM_IMAGE",
+        "0x7FFC7DB90000",
+        "",
+        "C:\\Windows\\SYSTEM32\\ntdll.dll"
+      ],
+      [
+        "0x7FFC7D3A0000",
+        "0xB0000",
+        "PAGE_EXECUTE_READ",
+        "MEM_COMMIT",
+        "MEM_IMAGE",
+        "0x7FFC7D3A0000",
+        "",
+        "C:\\Windows\\System32\\KERNEL32.DLL"
+      ],
+      [
+        "0x000000999B45E000",
+        "0x200",
+        "PAGE_READONLY",
+        "MEM_COMMIT",
+        "MEM_IMAGE",
+        "0x7FF715300000",
+        "",
+        "msedgewebview2.exe"
+      ],
+      [
+        "0x0019F2A0000",
+        "0x400000",
+        "PAGE_NOACCESS",
+        "MEM_RESERVE",
+        "MEM_PRIVATE",
+        "0x0019F2A0000",
+        "",
+        ""
+      ],
+      [
+        "0x0026B0000000",
+        "0x10000",
+        "PAGE_READWRITE",
+        "MEM_COMMIT",
+        "MEM_PRIVATE",
+        "0x0026B0000000",
+        "",
+        ""
+      ]
+    ],
+    "menu": "p_memory"
+  },
+  "propsNetwork": {
+    "cols": [
+      {
+        "t": "协议",
+        "w": 60
+      },
+      {
+        "t": "本地地址",
+        "w": 145
+      },
+      {
+        "t": "远程地址",
+        "w": 140
+      },
+      {
+        "t": "状态",
+        "w": 96
+      },
+      {
+        "t": "已发送",
+        "w": 80
+      },
+      {
+        "t": "已接收",
+        "w": 80
+      },
+      {
+        "t": "上传速度",
+        "w": 82
+      },
+      {
+        "t": "下载速度",
+        "w": 82
+      },
+      {
+        "t": "PID",
+        "w": 56
+      },
+      {
+        "t": "进程路径",
+        "w": 290
+      }
+    ],
+    "selected": 0,
+    "rows": [
+      [
+        "TCP",
+        "127.0.0.1:52344",
+        "127.0.0.1:9999",
+        "ESTABLISHED",
+        "12.4 KB",
+        "48.2 KB",
+        "0 B/s",
+        "0 B/s",
+        "6664",
+        "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\159.0.4402.55\\msedgewebview2.exe"
+      ],
+      [
+        "TCP",
+        "192.168.1.20:52350",
+        "20.42.65.90:443",
+        "ESTABLISHED",
+        "1.2 MB",
+        "8.6 MB",
+        "4.71 KB/s",
+        "21.9 KB/s",
+        "6664",
+        "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\159.0.4402.55\\msedgewebview2.exe"
+      ],
+      [
+        "UDP",
+        "0.0.0.0:5353",
+        "*:*",
+        "",
+        "0 B",
+        "0 B",
+        "0 B/s",
+        "0 B/s",
+        "6664",
+        "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\159.0.4402.55\\msedgewebview2.exe"
+      ],
+      [
+        "TCP",
+        "0.0.0.0:135",
+        "0.0.0.0:0",
+        "LISTENING",
+        "0 B",
+        "0 B",
+        "0 B/s",
+        "0 B/s",
+        "1024",
+        "C:\\Windows\\System32\\svchost.exe"
+      ],
+      [
+        "TCP",
+        "192.168.1.20:52362",
+        "52.109.8.20:443",
+        "ESTABLISHED",
+        "86.4 KB",
+        "412.8 KB",
+        "0 B/s",
+        "0 B/s",
+        "10636",
+        "C:\\Windows\\SystemApps\\MicrosoftWindows.SearchHost_cw5n1h2txyewy\\SearchHost.exe"
+      ]
+    ],
+    "menu": "p_network"
+  },
+  "propsWnds": {
+    "cols": [
+      {
+        "t": "句柄",
+        "w": 84
+      },
+      {
+        "t": "标题",
+        "w": 180
+      },
+      {
+        "t": "类名",
+        "w": 170
+      },
+      {
+        "t": "可见",
+        "w": 46
+      },
+      {
+        "t": "WndProc",
+        "w": 130
+      },
+      {
+        "t": "父窗口句柄",
+        "w": 90
+      },
+      {
+        "t": "PID",
+        "w": 54
+      },
+      {
+        "t": "线程ID",
+        "w": 64
+      },
+      {
+        "t": "路径",
+        "w": 280
+      }
+    ],
+    "monoCols": [
+      0,
+      4,
+      5
+    ],
+    "selected": 0,
+    "rows": [
+      [
+        "00010234",
+        "OpenSysView",
+        "OpenSysViewWindow",
+        "+",
+        "0x7FF7154A1B20",
+        "00000000",
+        "6664",
+        "6832",
+        "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\159.0.4402.55\\msedgewebview2.exe"
+      ],
+      [
+        "00010236",
+        "msedgewebview2",
+        "Chrome_WidgetWin_0",
+        "+",
+        "0x7FF7154A1B20",
+        "00010234",
+        "6664",
+        "6912",
+        "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\159.0.4402.55\\msedgewebview2.exe"
+      ],
+      [
+        "00010238",
+        "",
+        "IME",
+        "-",
+        "0x7FFC7BE71234",
+        "00000000",
+        "6664",
+        "7024",
+        "C:\\Windows\\System32\\InputMethod\\CHS\\ChsIME.exe"
+      ]
+    ],
+    "menu": "p_window"
+  },
+  "propsGroups": {
+    "menu": "p_securityGroups",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 360
+      },
+      {
+        "t": "标志",
+        "w": 200
+      }
+    ],
+    "selected": 0,
+    "rows": [
+      [
+        "test\\None",
+        ""
+      ],
+      [
+        "Everyone",
+        ""
+      ],
+      [
+        "NT AUTHORITY\\本地帐户和管理员组成员",
+        ""
+      ],
+      [
+        "BUILTIN\\Administrators",
+        ""
+      ],
+      [
+        "BUILTIN\\Users",
+        ""
+      ],
+      [
+        "NT AUTHORITY\\INTERACTIVE",
+        ""
+      ],
+      [
+        "NT AUTHORITY\\LOCAL SERVICE",
+        ""
+      ],
+      [
+        "CONSOLE LOGON",
+        ""
+      ]
+    ]
+  },
+  "propsPrivs": {
+    "menu": "p_security",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 280
+      },
+      {
+        "t": "状态",
+        "w": 110
+      },
+      {
+        "t": "描述",
+        "w": 300
+      }
+    ],
+    "darkSelected": 0,
+    "selected": 0,
+    "rows": [
+      [
+        "SeShutdownPrivilege",
+        "已禁用",
+        "关闭系统"
+      ],
+      [
+        "SeChangeNotifyPrivilege",
+        "默认启用",
+        "绕过遍历检查"
+      ],
+      [
+        "SeUndockPrivilege",
+        "已禁用",
+        "从扩展坞上取下计算机"
+      ],
+      [
+        "SeIncreaseWorkingSetPrivilege",
+        "已禁用",
+        "增加进程工作集"
+      ],
+      [
+        "SeTimeZonePrivilege",
+        "已禁用",
+        "更改时区"
+      ],
+      [
+        "SeDebugPrivilege",
+        "已禁用",
+        "调试程序"
+      ],
+      [
+        "SeBackupPrivilege",
+        "已禁用",
+        "备份文件和目录"
+      ],
+      [
+        "SeRestorePrivilege",
+        "已禁用",
+        "还原文件和目录"
+      ]
+    ]
+  },
+  "propsEnv": {
+    "cols": [
+      {
+        "t": "名称",
+        "w": 260
+      },
+      {
+        "t": "值",
+        "w": 620
+      }
+    ],
+    "selected": 1,
+    "rows": [
+      [
+        "ALLUSERSPROFILE",
+        "C:\\ProgramData"
+      ],
+      [
+        "CommonProgramFiles",
+        "C:\\Program Files\\Common Files"
+      ],
+      [
+        "CommonProgramFiles(x86)",
+        "C:\\Program Files (x86)\\Common Files"
+      ],
+      [
+        "CommonProgramW6432",
+        "C:\\Program Files\\Common Files"
+      ],
+      [
+        "COMPUTERNAME",
+        "DESKTOP-EXAMPLE"
+      ],
+      [
+        "ComSpec",
+        "C:\\Windows\\system32\\cmd.exe"
+      ],
+      [
+        "HOMEDRIVE",
+        "C:"
+      ],
+      [
+        "HOMEPATH",
+        "\\Users\\Example"
+      ],
+      [
+        "LOCALAPPDATA",
+        "C:\\Users\\Example\\AppData\\Local"
+      ],
+      [
+        "NUMBER_OF_PROCESSORS",
+        "16"
+      ],
+      [
+        "OS",
+        "Windows_NT"
+      ],
+      [
+        "Path",
+        "C:\\Windows\\system32;C:\\Windows;C:\\Windows\\System32\\Wbem;C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\"
+      ],
+      [
+        "PATHEXT",
+        ".COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC"
+      ],
+      [
+        "PROCESSOR_ARCHITECTURE",
+        "AMD64"
+      ],
+      [
+        "ProgramData",
+        "C:\\ProgramData"
+      ],
+      [
+        "ProgramFiles",
+        "C:\\Program Files"
+      ],
+      [
+        "ProgramFiles(x86)",
+        "C:\\Program Files (x86)"
+      ],
+      [
+        "SystemDrive",
+        "C:"
+      ],
+      [
+        "SystemRoot",
+        "C:\\Windows"
+      ],
+      [
+        "TEMP",
+        "C:\\Users\\Example\\AppData\\Local\\Temp"
+      ],
+      [
+        "TMP",
+        "C:\\Users\\Example\\AppData\\Local\\Temp"
+      ],
+      [
+        "USERNAME",
+        "Example"
+      ],
+      [
+        "USERPROFILE",
+        "C:\\Users\\Example"
+      ],
+      [
+        "windir",
+        "C:\\Windows"
+      ]
+    ],
+    "menu": "p_env"
+  },
+  "propsKcb": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 52
+      },
+      {
+        "t": "名称",
+        "w": 190
+      },
+      {
+        "t": "地址",
+        "w": 130
+      },
+      {
+        "t": "路径",
+        "w": 230
+      },
+      {
+        "t": "描述",
+        "w": 210
+      },
+      {
+        "t": "公司名",
+        "w": 140
+      }
+    ],
+    "monoCols": [
+      2
+    ],
+    "selected": 0,
+    "rows": [
+      [
+        "0",
+        "_fnCOPYDATA",
+        "0x7FFC7BE80120",
+        "C:\\WINDOWS\\System32\\USER32.dll",
+        "多用户 Windows 用户 API 客户端 DLL",
+        "Microsoft Corporation"
+      ],
+      [
+        "1",
+        "_fnCOPYGLOBALDATA",
+        "0x7FFC7BE80240",
+        "C:\\WINDOWS\\System32\\USER32.dll",
+        "多用户 Windows 用户 API 客户端 DLL",
+        "Microsoft Corporation"
+      ],
+      [
+        "2",
+        "_fnDWORD",
+        "0x7FFC7BE80380",
+        "C:\\WINDOWS\\System32\\USER32.dll",
+        "多用户 Windows 用户 API 客户端 DLL",
+        "Microsoft Corporation"
+      ],
+      [
+        "3",
+        "_fnNCDESTROY",
+        "0x7FFC7BE804C0",
+        "C:\\WINDOWS\\System32\\USER32.dll",
+        "多用户 Windows 用户 API 客户端 DLL",
+        "Microsoft Corporation"
+      ],
+      [
+        "4",
+        "_fnDWORDOPTINLPMSG",
+        "0x7FFC7BE80600",
+        "C:\\WINDOWS\\System32\\USER32.dll",
+        "多用户 Windows 用户 API 客户端 DLL",
+        "Microsoft Corporation"
+      ],
+      [
+        "5",
+        "_fnINLPCREATESTRUCT",
+        "0x7FFC7BE80740",
+        "C:\\WINDOWS\\System32\\USER32.dll",
+        "多用户 Windows 用户 API 客户端 DLL",
+        "Microsoft Corporation"
+      ],
+      [
+        "6",
+        "_fnINOUTLPRECT",
+        "0x7FFC7BE80880",
+        "C:\\WINDOWS\\System32\\USER32.dll",
+        "多用户 Windows 用户 API 客户端 DLL",
+        "Microsoft Corporation"
+      ],
+      [
+        "7",
+        "_fnINOUTNCCALCSIZE",
+        "0x7FFC7BE809C0",
+        "C:\\WINDOWS\\System32\\USER32.dll",
+        "多用户 Windows 用户 API 客户端 DLL",
+        "Microsoft Corporation"
+      ],
+      [
+        "8",
+        "_fnINOUTLPPOINT5",
+        "0x7FFC7BE80B00",
+        "C:\\WINDOWS\\System32\\USER32.dll",
+        "多用户 Windows 用户 API 客户端 DLL",
+        "Microsoft Corporation"
+      ],
+      [
+        "9",
+        "_fnOUTLPSCROLLINFO",
+        "0x7FFC7BE80C40",
+        "C:\\WINDOWS\\System32\\USER32.dll",
+        "多用户 Windows 用户 API 客户端 DLL",
+        "Microsoft Corporation"
+      ],
+      [
+        "10",
+        "_fnOUTLPRECT",
+        "0x7FFC7BE80D80",
+        "C:\\WINDOWS\\System32\\USER32.dll",
+        "多用户 Windows 用户 API 客户端 DLL",
+        "Microsoft Corporation"
+      ],
+      [
+        "11",
+        "_fnOUTLPTITLEBARINFOEX",
+        "0x7FFC7BE80EC0",
+        "C:\\WINDOWS\\System32\\USER32.dll",
+        "多用户 Windows 用户 API 客户端 DLL",
+        "Microsoft Corporation"
+      ],
+      [
+        "12",
+        "_fnTOGGLEMENU",
+        "0x7FFC7BE81000",
+        "C:\\WINDOWS\\System32\\USER32.dll",
+        "多用户 Windows 用户 API 客户端 DLL",
+        "Microsoft Corporation"
+      ],
+      [
+        "13",
+        "_fnDWORD",
+        "0x7FFC7BEA1010",
+        "C:\\WINDOWS\\System32\\USER32.dll",
+        "多用户 Windows 用户 API 客户端 DLL",
+        "Microsoft Corporation"
+      ],
+      [
+        "14",
+        "_fnINOUTNCCALCSIZE",
+        "0x7FFC7BEA1210",
+        "C:\\WINDOWS\\System32\\USER32.dll",
+        "多用户 Windows 用户 API 客户端 DLL",
+        "Microsoft Corporation"
+      ]
+    ],
+    "menu": "p_kcb"
+  },
+  "propsPeb": {
+    "cols": [
+      {
+        "t": "偏移",
+        "w": 70
+      },
+      {
+        "t": "名称",
+        "w": 230
+      },
+      {
+        "t": "值",
+        "w": 170
+      },
+      {
+        "t": "附加信息",
+        "w": 380
+      }
+    ],
+    "monoCols": [
+      0,
+      2
+    ],
+    "treeNodes": [
+      {
+        "id": "peb64",
+        "cells": [
+          "PEB64",
+          "",
+          "0xD91FE0F000",
+          ""
+        ],
+        "children": [
+          {
+            "id": "peb64.2",
+            "cells": [
+              "0x2",
+              "BeingDebugged",
+              "0x0",
+              ""
+            ]
+          },
+          {
+            "id": "peb64.8",
+            "cells": [
+              "0x8",
+              "Mutant",
+              "0xFFFFFFFFFFFFFFFF",
+              ""
+            ]
+          },
+          {
+            "id": "peb64.10",
+            "cells": [
+              "0x10",
+              "ImageBaseAddress",
+              "0x7FF76B030000",
+              ""
+            ]
+          },
+          {
+            "id": "peb64.18",
+            "cells": [
+              "0x18",
+              "Ldr",
+              "0x7FFC7DB918A0",
+              ""
+            ],
+            "children": [
+              {
+                "id": "ldr.0",
+                "cells": [
+                  "0x0",
+                  "Length",
+                  "0x58",
+                  ""
+                ]
+              },
+              {
+                "id": "ldr.10",
+                "cells": [
+                  "0x10",
+                  "InLoadOrderModuleList",
+                  "0x22009AFF00",
+                  "Flink:0x2735A8CD460"
+                ]
+              },
+              {
+                "id": "ldr.20",
+                "cells": [
+                  "0x20",
+                  "InMemoryOrderModuleList",
+                  "0x22009AFF10",
+                  "Flink:0x2735A8CD470"
+                ]
+              },
+              {
+                "id": "ldr.30",
+                "cells": [
+                  "0x30",
+                  "InitializationOrderModuleList",
+                  "0x22009AFF20",
+                  "Flink:0x2735A8CD480"
+                ]
+              }
+            ]
+          },
+          {
+            "id": "peb64.20",
+            "cells": [
+              "0x20",
+              "ProcessParameters",
+              "0x27349747A40",
+              ""
+            ],
+            "children": [
+              {
+                "id": "pp.0",
+                "cells": [
+                  "0x0",
+                  "MaximumLength",
+                  "0x784",
+                  ""
+                ]
+              },
+              {
+                "id": "pp.4",
+                "cells": [
+                  "0x4",
+                  "Length",
+                  "0x784",
+                  ""
+                ]
+              },
+              {
+                "id": "pp.8",
+                "cells": [
+                  "0x8",
+                  "Flags",
+                  "0x2001",
+                  ""
+                ]
+              },
+              {
+                "id": "pp.C",
+                "cells": [
+                  "0xC",
+                  "DebugFlags",
+                  "0x0",
+                  ""
+                ]
+              },
+              {
+                "id": "pp.10",
+                "cells": [
+                  "0x10",
+                  "ConsoleHandle",
+                  "0x0",
+                  ""
+                ]
+              },
+              {
+                "id": "pp.18",
+                "cells": [
+                  "0x18",
+                  "ConsoleFlags",
+                  "0x0",
+                  ""
+                ]
+              },
+              {
+                "id": "pp.20",
+                "cells": [
+                  "0x20",
+                  "StandardInput",
+                  "0x0",
+                  ""
+                ]
+              },
+              {
+                "id": "pp.28",
+                "cells": [
+                  "0x28",
+                  "StandardOutput",
+                  "0x10001",
+                  ""
+                ]
+              },
+              {
+                "id": "pp.30",
+                "cells": [
+                  "0x30",
+                  "StandardError",
+                  "0x0",
+                  ""
+                ]
+              },
+              {
+                "id": "pp.38",
+                "cells": [
+                  "0x38",
+                  "CurrentDirectory",
+                  "0x22009AE280",
+                  "C:\\Users\\Example\\Desktop\\"
+                ]
+              },
+              {
+                "id": "pp.50",
+                "cells": [
+                  "0x50",
+                  "DllPath",
+                  "0x22009AFF30",
+                  ""
+                ]
+              },
+              {
+                "id": "pp.60",
+                "cells": [
+                  "0x60",
+                  "ImagePathName",
+                  "0x22009AFF40",
+                  "C:\\Program Files\\ExampleTool\\example.exe"
+                ]
+              },
+              {
+                "id": "pp.70",
+                "cells": [
+                  "0x70",
+                  "CommandLine",
+                  "0x22009AFF50",
+                  "\"C:\\Program Files\\ExampleTool\\example.exe\""
+                ]
+              },
+              {
+                "id": "pp.80",
+                "cells": [
+                  "0x80",
+                  "Environment",
+                  "0x2735A54FAA0",
+                  ""
+                ]
+              },
+              {
+                "id": "pp.A4",
+                "cells": [
+                  "0xA4",
+                  "WindowFlags",
+                  "0xC01",
+                  ""
+                ]
+              },
+              {
+                "id": "pp.A8",
+                "cells": [
+                  "0xA8",
+                  "ShowWindowFlags",
+                  "0x1",
+                  ""
+                ]
+              },
+              {
+                "id": "pp.B0",
+                "cells": [
+                  "0xB0",
+                  "WindowTitle",
+                  "0x22009AFF60",
+                  "C:\\Users\\Example\\Desktop\\example.exe - 快捷方式.lnk"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "menu": "p_peb"
+  },
+  "propsMemscan": {
+    "cols": [
+      {
+        "t": "类型",
+        "w": 100
+      },
+      {
+        "t": "名称",
+        "w": 250
+      },
+      {
+        "t": "地址",
+        "w": 140
+      },
+      {
+        "t": "Origin",
+        "w": 140
+      },
+      {
+        "t": "Hooked",
+        "w": 140
+      },
+      {
+        "t": "附加信息",
+        "w": 250
+      }
+    ],
+    "monoCols": [
+      2,
+      3,
+      4
+    ],
+    "selected": 0,
+    "rows": [
+      [
+        "IAT-Hook",
+        "user32!GetWindowThreadProcessId",
+        "0x7FF7154422E8",
+        "0x7FFC7D0CBE80",
+        "0x7FFC77AF5B80",
+        "C:\\Windows\\System32\\apphelp.dll"
+      ],
+      [
+        "IAT-Hook",
+        "user32!GetWindowLongPtrW",
+        "0x7FF715442E50",
+        "0x7FFC7D0CC4A0",
+        "0x7FFC77AF6C10",
+        "C:\\Windows\\System32\\apphelp.dll"
+      ],
+      [
+        "IAT-Hook",
+        "user32!SetWindowLongPtrW",
+        "0x7FF7154430B0",
+        "0x7FFC7D0CC8E0",
+        "0x7FFC77AF7A20",
+        "C:\\Windows\\System32\\apphelp.dll"
+      ],
+      [
+        "IAT-Hook",
+        "kernel32!GetProcAddress",
+        "0x7FF7154419A8",
+        "0x7FFC7D3A8A40",
+        "0x7FFC77AF8B30",
+        "C:\\Windows\\System32\\apphelp.dll"
+      ],
+      [
+        "IAT-Hook",
+        "ntdll!NtQueryInformationProcess",
+        "0x7FF7154416C0",
+        "0x7FFC7DBA2B60",
+        "0x7FFC77AF9C40",
+        "C:\\Windows\\System32\\apphelp.dll"
+      ],
+      [
+        "IAT-Hook",
+        "kernel32!CreateFileW",
+        "0x7FF715441B20",
+        "0x7FFC7D3A8C10",
+        "0x7FFC77AFAD50",
+        "C:\\Windows\\System32\\apphelp.dll"
+      ],
+      [
+        "IAT-Hook",
+        "ntdll!RtlGetVersion",
+        "0x7FF715441D70",
+        "0x7FFC7DBAC080",
+        "0x7FFC77AFBE60",
+        "C:\\Windows\\System32\\apphelp.dll"
+      ],
+      [
+        "IAT-Hook",
+        "user32!GetDC",
+        "0x7FF7154425E0",
+        "0x7FFC7D0CD260",
+        "0x7FFC77AFCF70",
+        "C:\\Windows\\System32\\apphelp.dll"
+      ]
+    ],
+    "menu": "p_memscan"
+  },
+  "propsEprocess": {
+    "cols": [
+      {
+        "t": "偏移",
+        "w": 70
+      },
+      {
+        "t": "名称",
+        "w": 230
+      },
+      {
+        "t": "值",
+        "w": 170
+      },
+      {
+        "t": "附加信息",
+        "w": 380
+      }
+    ],
+    "monoCols": [
+      0,
+      2
+    ],
+    "selectedId": "ep",
+    "treeNodes": [
+      {
+        "id": "ep",
+        "cells": [
+          "-",
+          "_EPROCESS",
+          "",
+          ""
+        ]
+      }
+    ],
+    "menu": "p_eprocess"
+  },
+  "threadBasic": {
+    "cols": [
+      {
+        "t": "名称",
+        "w": 150
+      },
+      {
+        "t": "值",
+        "w": 360
+      }
+    ],
+    "rows": [
+      [
+        "线程ID",
+        "6832"
+      ],
+      [
+        "线程对象",
+        "0xFFFFA10B2C8D5030"
+      ],
+      [
+        "线程入口",
+        "0x7FFC7DBB2C40"
+      ],
+      [
+        "线程入口别名",
+        "RtlUserThreadStart"
+      ],
+      [
+        "模块",
+        "ntdll.dll"
+      ],
+      [
+        "状态",
+        "Wait (WrQueue)"
+      ],
+      [
+        "优先级",
+        "8"
+      ],
+      [
+        "切换次数",
+        "87"
+      ],
+      [
+        "创建时间",
+        "2026/11/24 14:02:26"
+      ],
+      [
+        "用户态时间",
+        "0:00:00.000"
+      ],
+      [
+        "内核态时间",
+        "0:00:00.000"
+      ]
+    ]
+  },
+  "threadTeb": {
+    "cols": [
+      {
+        "t": "偏移",
+        "w": 80
+      },
+      {
+        "t": "名称",
+        "w": 230
+      },
+      {
+        "t": "值",
+        "w": 170
+      },
+      {
+        "t": "附加信息",
+        "w": 280
+      }
+    ],
+    "monoCols": [
+      0,
+      2
+    ],
+    "treeNodes": [
+      {
+        "id": "teb64",
+        "cells": [
+          "TEB64",
+          "",
+          "0x000000D91FE0F000",
+          ""
+        ],
+        "children": [
+          {
+            "id": "teb.30",
+            "cells": [
+              "0x30",
+              "NtTib.Self",
+              "0x000000D91FE0F000",
+              ""
+            ]
+          },
+          {
+            "id": "teb.08",
+            "cells": [
+              "0x08",
+              "NtTib.StackBase",
+              "0x000000D91FF00000",
+              ""
+            ]
+          },
+          {
+            "id": "teb.10",
+            "cells": [
+              "0x10",
+              "NtTib.StackLimit",
+              "0x000000D91FDF0000",
+              ""
+            ]
+          },
+          {
+            "id": "teb.40",
+            "cells": [
+              "0x40",
+              "ClientId.UniqueProcess",
+              "0x1A08",
+              ""
+            ]
+          },
+          {
+            "id": "teb.48",
+            "cells": [
+              "0x48",
+              "ClientId.UniqueThread",
+              "0x1AB0",
+              ""
+            ]
+          },
+          {
+            "id": "teb.60",
+            "cells": [
+              "0x60",
+              "ProcessEnvironmentBlock",
+              "0x000000D91FE0F000",
+              ""
+            ]
+          },
+          {
+            "id": "teb.2DC",
+            "cells": [
+              "0x2DC",
+              "LastErrorValue",
+              "0x0",
+              ""
+            ]
+          }
+        ]
+      }
+    ],
+    "menu": "p_peb"
+  },
+  "threadEthread": {
+    "cols": [
+      {
+        "t": "偏移",
+        "w": 80
+      },
+      {
+        "t": "名称",
+        "w": 230
+      },
+      {
+        "t": "值",
+        "w": 170
+      },
+      {
+        "t": "附加信息",
+        "w": 280
+      }
+    ],
+    "monoCols": [
+      0,
+      2
+    ],
+    "treeNodes": [
+      {
+        "id": "eth",
+        "cells": [
+          "ETHREAD",
+          "",
+          "0xFFFFA10B2C8D5030",
+          ""
+        ],
+        "children": [
+          {
+            "id": "eth.18",
+            "cells": [
+              "0x18",
+              "Tcb.InitialStack",
+              "0xFFFFC10A2B4E0000",
+              ""
+            ]
+          },
+          {
+            "id": "eth.40",
+            "cells": [
+              "0x40",
+              "Tcb.Process",
+              "0xFFFFA10B2C100000",
+              ""
+            ]
+          },
+          {
+            "id": "eth.1B0",
+            "cells": [
+              "0x1B0",
+              "Cid.UniqueProcess",
+              "0x1A08",
+              ""
+            ]
+          },
+          {
+            "id": "eth.1B8",
+            "cells": [
+              "0x1B8",
+              "Cid.UniqueThread",
+              "0x1AB0",
+              ""
+            ]
+          },
+          {
+            "id": "eth.4D0",
+            "cells": [
+              "0x4D0",
+              "ThreadName",
+              "0x0",
+              ""
+            ]
+          }
+        ]
+      }
+    ],
+    "menu": "p_peb"
+  },
+  "threadStack": {
+    "cols": [
+      {
+        "t": "地址",
+        "w": 160
+      },
+      {
+        "t": "符号",
+        "w": 300
+      },
+      {
+        "t": "值",
+        "w": 160
+      },
+      {
+        "t": "模块",
+        "w": 150
+      }
+    ],
+    "monoCols": [
+      0,
+      1,
+      2
+    ],
+    "rows": [
+      [
+        "0x000000D91FDFE000",
+        "ntdll!NtWaitForWorkViaWorkerFactory+0x14",
+        "0x0000000000000000",
+        "ntdll.dll"
+      ],
+      [
+        "0x000000D91FDFE010",
+        "ntdll!RtlpWaitOnCriticalSection+0x1A0",
+        "0x00007FFC7DB918A0",
+        "ntdll.dll"
+      ],
+      [
+        "0x000000D91FDFE020",
+        "KERNELBASE!BaseThreadInitThunk+0x1D",
+        "0x0000000000000000",
+        "KERNELBASE.dll"
+      ],
+      [
+        "0x000000D91FDFE030",
+        "msedgewebview2!GetHandleVerifier+0x4A2C",
+        "0x0000000000000000",
+        "msedgewebview2.exe"
+      ],
+      [
+        "0x000000D91FDFE040",
+        "msedgewebview2!GetHandleVerifier+0x4A50",
+        "0x0000000000000000",
+        "msedgewebview2.exe"
+      ]
+    ],
+    "menu": "p_peb"
+  },
+  "unloadedDrivers": {
+    "menu": "k_unloaded",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 190
+      },
+      {
+        "t": "基址",
+        "w": 150
+      },
+      {
+        "t": "大小",
+        "w": 90
+      },
+      {
+        "t": "时间戳",
+        "w": 130
+      },
+      {
+        "t": "加载状态",
+        "w": 90
+      },
+      {
+        "t": "卸载时间",
+        "w": 150
+      }
+    ],
+    "monoCols": [
+      1,
+      2
+    ],
+    "rows": []
+  },
+  "notifyFilters": {
+    "menu": "k_filter",
+    "cols": [
+      {
+        "t": "对象名",
+        "w": 160
+      },
+      {
+        "t": "类型",
+        "w": 70
+      },
+      {
+        "t": "驱动路径",
+        "w": 300
+      },
+      {
+        "t": "驱动对象",
+        "w": 140
+      },
+      {
+        "t": "设备名",
+        "w": 160
+      },
+      {
+        "t": "设备对象",
+        "w": 140
+      },
+      {
+        "t": "HostDriverName",
+        "w": 140
+      },
+      {
+        "t": "HostDriverObject",
+        "w": 140
+      }
+    ],
+    "monoCols": [
+      3,
+      5,
+      7
+    ],
+    "rows": []
+  },
+  "notifyMinifilters": {
+    "menu": "k_minifilter",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 190
+      },
+      {
+        "t": "回调入口",
+        "w": 150
+      },
+      {
+        "t": "驱动路径",
+        "w": 300
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 230
+      },
+      {
+        "t": "FLT_FILTER",
+        "w": 140
+      },
+      {
+        "t": "Altitude",
+        "w": 80
+      }
+    ],
+    "monoCols": [
+      1,
+      5
+    ],
+    "rows": []
+  },
+  "notifyTimers": {
+    "menu": "k_timer",
+    "cols": [
+      {
+        "t": "回调入口",
+        "w": 150
+      },
+      {
+        "t": "类型",
+        "w": 90
+      },
+      {
+        "t": "周期",
+        "w": 80
+      },
+      {
+        "t": "状态",
+        "w": 80
+      },
+      {
+        "t": "驱动路径",
+        "w": 300
+      },
+      {
+        "t": "DPC对象",
+        "w": 140
+      },
+      {
+        "t": "定时器对象",
+        "w": 140
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 220
+      },
+      {
+        "t": "符号",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      0,
+      5,
+      6,
+      9
+    ],
+    "rows": []
+  },
+  "notifyWorkers": {
+    "menu": "k_thread",
+    "cols": [
+      {
+        "t": "线程对象",
+        "w": 150
+      },
+      {
+        "t": "线程ID",
+        "w": 70
+      },
+      {
+        "t": "优先级",
+        "w": 60
+      },
+      {
+        "t": "切换次数",
+        "w": 90
+      },
+      {
+        "t": "状态",
+        "w": 170
+      },
+      {
+        "t": "地址",
+        "w": 150
+      },
+      {
+        "t": "驱动路径",
+        "w": 300
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 220
+      },
+      {
+        "t": "符号",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      0,
+      5,
+      9
+    ],
+    "rows": []
+  },
+  "notifySysThreads": {
+    "menu": "k_thread",
+    "cols": [
+      {
+        "t": "线程对象",
+        "w": 150
+      },
+      {
+        "t": "线程ID",
+        "w": 70
+      },
+      {
+        "t": "优先级",
+        "w": 60
+      },
+      {
+        "t": "切换次数",
+        "w": 90
+      },
+      {
+        "t": "状态",
+        "w": 170
+      },
+      {
+        "t": "入口地址",
+        "w": 150
+      },
+      {
+        "t": "驱动路径",
+        "w": 300
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 220
+      },
+      {
+        "t": "符号",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      0,
+      5,
+      9
+    ],
+    "rows": []
+  },
+  "ssdt": {
+    "menu": "k_ssdt",
+    "cols": [
+      {
+        "t": "索引",
+        "w": 55
+      },
+      {
+        "t": "十六进制",
+        "w": 70
+      },
+      {
+        "t": "名称",
+        "w": 220
+      },
+      {
+        "t": "地址",
+        "w": 150
+      },
+      {
+        "t": "路径",
+        "w": 300
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      1,
+      3
+    ],
+    "rows": []
+  },
+  "shadowSsdt": {
+    "menu": "k_ssdt",
+    "cols": [
+      {
+        "t": "索引",
+        "w": 55
+      },
+      {
+        "t": "十六进制",
+        "w": 70
+      },
+      {
+        "t": "名称",
+        "w": 220
+      },
+      {
+        "t": "地址",
+        "w": 150
+      },
+      {
+        "t": "路径",
+        "w": 300
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      1,
+      3
+    ],
+    "rows": []
+  },
+  "idt": {
+    "menu": "k_idt",
+    "cols": [
+      {
+        "t": "CPU",
+        "w": 60
+      },
+      {
+        "t": "ID",
+        "w": 55
+      },
+      {
+        "t": "名称",
+        "w": 250
+      },
+      {
+        "t": "SEL",
+        "w": 60
+      },
+      {
+        "t": "DPL",
+        "w": 50
+      },
+      {
+        "t": "地址",
+        "w": 150
+      },
+      {
+        "t": "路径",
+        "w": 300
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 200
+      }
+    ],
+    "monoCols": [
+      3,
+      5
+    ],
+    "rows": []
+  },
+  "gdt": {
+    "menu": "k_gdt",
+    "cols": [
+      {
+        "t": "CPU",
+        "w": 60
+      },
+      {
+        "t": "GDT Base/Entry",
+        "w": 150
+      },
+      {
+        "t": "Limit/Size",
+        "w": 80
+      },
+      {
+        "t": "SEL",
+        "w": 55
+      },
+      {
+        "t": "SEL Base",
+        "w": 150
+      },
+      {
+        "t": "SEL Limit",
+        "w": 80
+      },
+      {
+        "t": "DPL",
+        "w": 45
+      },
+      {
+        "t": "Present",
+        "w": 60
+      },
+      {
+        "t": "Granularity",
+        "w": 90
+      },
+      {
+        "t": "附加信息",
+        "w": 180
+      }
+    ],
+    "monoCols": [
+      1,
+      2,
+      4,
+      5
+    ],
+    "rows": []
+  },
+  "guiMsgHook": {
+    "menu": "k_guihook",
+    "cols": [
+      {
+        "t": "句柄",
+        "w": 90
+      },
+      {
+        "t": "类型",
+        "w": 70
+      },
+      {
+        "t": "Flag",
+        "w": 70
+      },
+      {
+        "t": "函数地址",
+        "w": 150
+      },
+      {
+        "t": "模块名",
+        "w": 180
+      },
+      {
+        "t": "PID",
+        "w": 60
+      },
+      {
+        "t": "线程ID",
+        "w": 70
+      },
+      {
+        "t": "进程",
+        "w": 140
+      }
+    ],
+    "monoCols": [
+      0,
+      3
+    ],
+    "rows": []
+  },
+  "guiEvtHook": {
+    "menu": "k_guihook",
+    "cols": [
+      {
+        "t": "句柄",
+        "w": 90
+      },
+      {
+        "t": "EventMin",
+        "w": 90
+      },
+      {
+        "t": "EventMax",
+        "w": 90
+      },
+      {
+        "t": "Flag",
+        "w": 70
+      },
+      {
+        "t": "函数地址",
+        "w": 150
+      },
+      {
+        "t": "模块名",
+        "w": 170
+      },
+      {
+        "t": "PID",
+        "w": 60
+      },
+      {
+        "t": "线程ID",
+        "w": 70
+      },
+      {
+        "t": "进程",
+        "w": 140
+      }
+    ],
+    "monoCols": [
+      0,
+      4
+    ],
+    "rows": []
+  },
+  "guiWndTimer": {
+    "menu": "k_guihook",
+    "cols": [
+      {
+        "t": "定时器对象",
+        "w": 140
+      },
+      {
+        "t": "间隔时间",
+        "w": 80
+      },
+      {
+        "t": "Flag",
+        "w": 70
+      },
+      {
+        "t": "函数地址",
+        "w": 150
+      },
+      {
+        "t": "模块名",
+        "w": 170
+      },
+      {
+        "t": "PID",
+        "w": 60
+      },
+      {
+        "t": "线程ID",
+        "w": 70
+      },
+      {
+        "t": "路径",
+        "w": 260
+      }
+    ],
+    "monoCols": [
+      0,
+      3
+    ],
+    "rows": []
+  },
+  "guiWindows": {
+    "menu": "k_guiwindow",
+    "cols": [
+      {
+        "t": "句柄",
+        "w": 90
+      },
+      {
+        "t": "标题",
+        "w": 260
+      },
+      {
+        "t": "类名",
+        "w": 220
+      },
+      {
+        "t": "可见",
+        "w": 50
+      },
+      {
+        "t": "WndProc",
+        "w": 140
+      },
+      {
+        "t": "父窗口句柄",
+        "w": 100
+      },
+      {
+        "t": "PID",
+        "w": 60
+      },
+      {
+        "t": "线程ID",
+        "w": 70
+      },
+      {
+        "t": "路径",
+        "w": 320
+      }
+    ],
+    "monoCols": [
+      0,
+      4,
+      5
+    ],
+    "rows": []
+  },
+  "guiHandles": {
+    "menu": "k_guihandle",
+    "cols": [
+      {
+        "t": "句柄",
+        "w": 100
+      },
+      {
+        "t": "类型",
+        "w": 90
+      },
+      {
+        "t": "Flag",
+        "w": 70
+      },
+      {
+        "t": "对象",
+        "w": 150
+      },
+      {
+        "t": "PID",
+        "w": 60
+      },
+      {
+        "t": "线程ID",
+        "w": 70
+      },
+      {
+        "t": "进程",
+        "w": 140
+      }
+    ],
+    "monoCols": [
+      0,
+      3
+    ],
+    "rows": []
+  },
+  "guiAtoms": {
+    "menu": "k_atom",
+    "cols": [
+      {
+        "t": "原子",
+        "w": 100
+      },
+      {
+        "t": "名称",
+        "w": 360
+      },
+      {
+        "t": "引用计数",
+        "w": 90
+      },
+      {
+        "t": "标志",
+        "w": 90
+      }
+    ],
+    "monoCols": [
+      0,
+      3
+    ],
+    "rows": []
+  },
+  "memStats": {
+    "menu": "k_memstats",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 170
+      },
+      {
+        "t": "值",
+        "w": 600
+      }
+    ],
+    "gridTable": true,
+    "rows": [],
+    "striped": true
+  },
+  "memLayout": {
+    "menu": "k_memlayout",
+    "cols": [
+      {
+        "t": "布局",
+        "w": 150
+      },
+      {
+        "t": "起始地址",
+        "w": 150
+      },
+      {
+        "t": "结束地址",
+        "w": 150
+      },
+      {
+        "t": "大小",
+        "w": 110
+      },
+      {
+        "t": "访问权限",
+        "w": 80
+      },
+      {
+        "t": "描述",
+        "w": 460
+      }
+    ],
+    "monoCols": [
+      1,
+      2,
+      3
+    ],
+    "rows": []
+  },
+  "addrTrans": {
+    "menu": "k_addrtrans",
+    "cols": [
+      {
+        "t": "级别",
+        "w": 80
+      },
+      {
+        "t": "索引",
+        "w": 130
+      },
+      {
+        "t": "条目物理地址",
+        "w": 150
+      },
+      {
+        "t": "条目值",
+        "w": 160
+      },
+      {
+        "t": "页帧地址",
+        "w": 150
+      },
+      {
+        "t": "标志",
+        "w": 160
+      },
+      {
+        "t": "映射范围",
+        "w": 130
+      }
+    ],
+    "monoCols": [
+      2,
+      3,
+      4
+    ],
+    "rows": []
+  },
+  "memSearch": {
+    "menu": "k_memsearch",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 140
+      },
+      {
+        "t": "PID",
+        "w": 60
+      },
+      {
+        "t": "内存地址",
+        "w": 150
+      },
+      {
+        "t": "附近数据",
+        "w": 380
+      },
+      {
+        "t": "区域",
+        "w": 160
+      }
+    ],
+    "monoCols": [
+      2
+    ],
+    "rows": [],
+    "iconCol": 0
+  },
+  "fsTree": {
+    "menu": "k_fstree",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 240
+      },
+      {
+        "t": "修改日期",
+        "w": 150
+      }
+    ],
+    "rows": []
+  },
+  "fsFiles": {
+    "menu": "k_fsfiles",
+    "iconCol": 0,
+    "cols": [
+      {
+        "t": "名称",
+        "w": 260
+      },
+      {
+        "t": "大小",
+        "w": 100
+      },
+      {
+        "t": "类型",
+        "w": 110
+      },
+      {
+        "t": "修改日期",
+        "w": 160
+      }
+    ],
+    "selected": 12,
+    "rows": []
+  },
+  "regTree": {
+    "menu": "k_regtree",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 300
+      },
+      {
+        "t": "上次写入时间",
+        "w": 160
+      }
+    ],
+    "rows": []
+  },
+  "regValues": {
+    "menu": "k_regvalues",
+    "iconCol": 0,
+    "cols": [
+      {
+        "t": "名称",
+        "w": 220
+      },
+      {
+        "t": "类型",
+        "w": 110
+      },
+      {
+        "t": "值",
+        "w": 340
+      }
+    ],
+    "selected": 5,
+    "rows": []
+  },
+  "filePending": {
+    "menu": "k_pending",
+    "cols": [
+      {
+        "t": "操作",
+        "w": 90
+      },
+      {
+        "t": "源路径",
+        "w": 360
+      },
+      {
+        "t": "目标路径",
+        "w": 360
+      },
+      {
+        "t": "存在",
+        "w": 80
+      }
+    ],
+    "rows": []
+  },
+  "routes": {
+    "menu": "k_route",
+    "cols": [
+      {
+        "t": "协议",
+        "w": 60
+      },
+      {
+        "t": "网络目标",
+        "w": 160
+      },
+      {
+        "t": "网络掩码",
+        "w": 160
+      },
+      {
+        "t": "网关",
+        "w": 140
+      },
+      {
+        "t": "接口索引",
+        "w": 80
+      },
+      {
+        "t": "接口别名",
+        "w": 190
+      },
+      {
+        "t": "跃点数",
+        "w": 70
+      },
+      {
+        "t": "持久性",
+        "w": 70
+      }
+    ],
+    "rows": []
+  },
+  "wfpFilters": {
+    "menu": "k_wfpfilters",
+    "cols": [
+      {
+        "t": "FilterId",
+        "w": 170
+      },
+      {
+        "t": "CalloutId",
+        "w": 170
+      },
+      {
+        "t": "CalloutKey",
+        "w": 320
+      },
+      {
+        "t": "名称",
+        "w": 200
+      },
+      {
+        "t": "描述",
+        "w": 360
+      }
+    ],
+    "monoCols": [
+      0,
+      1
+    ],
+    "rows": []
+  },
+  "wfpCallouts": {
+    "menu": "k_wfpCallouts",
+    "cols": [
+      {
+        "t": "CalloutId",
+        "w": 80
+      },
+      {
+        "t": "CalloutObject",
+        "w": 150
+      },
+      {
+        "t": "Classify",
+        "w": 150
+      },
+      {
+        "t": "Notify",
+        "w": 150
+      },
+      {
+        "t": "FlowDelete",
+        "w": 150
+      },
+      {
+        "t": "驱动路径",
+        "w": 320
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 260
+      },
+      {
+        "t": "符号",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "rows": []
+  },
+  "drvDispatch": {
+    "menu": "k_drvdispatch",
+    "cols": [
+      {
+        "t": "FunctionCode",
+        "w": 200
+      },
+      {
+        "t": "地址",
+        "w": 150
+      },
+      {
+        "t": "驱动路径",
+        "w": 320
+      },
+      {
+        "t": "AddressReference",
+        "w": 150
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      1
+    ],
+    "selected": 0,
+    "rows": []
+  },
+  "afd": {
+    "menu": "k_netdispatch",
+    "cols": [
+      {
+        "t": "FunctionCode",
+        "w": 200
+      },
+      {
+        "t": "Address",
+        "w": 150
+      },
+      {
+        "t": "驱动路径",
+        "w": 320
+      },
+      {
+        "t": "AddressReference",
+        "w": 150
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 230
+      },
+      {
+        "t": "符号",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      1
+    ],
+    "rows": []
+  },
+  "tdx": {
+    "menu": "k_netdispatch",
+    "cols": [
+      {
+        "t": "FunctionCode",
+        "w": 200
+      },
+      {
+        "t": "Address",
+        "w": 150
+      },
+      {
+        "t": "驱动路径",
+        "w": 320
+      },
+      {
+        "t": "AddressReference",
+        "w": 150
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 230
+      },
+      {
+        "t": "符号",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      1
+    ],
+    "rows": []
+  },
+  "nsiproxy": {
+    "menu": "k_netdispatch",
+    "cols": [
+      {
+        "t": "FunctionCode",
+        "w": 200
+      },
+      {
+        "t": "Address",
+        "w": 150
+      },
+      {
+        "t": "驱动路径",
+        "w": 320
+      },
+      {
+        "t": "AddressReference",
+        "w": 150
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 230
+      },
+      {
+        "t": "符号",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      1
+    ],
+    "rows": []
+  },
+  "tcpip": {
+    "menu": "k_netdispatch",
+    "cols": [
+      {
+        "t": "FunctionCode",
+        "w": 200
+      },
+      {
+        "t": "Address",
+        "w": 150
+      },
+      {
+        "t": "驱动路径",
+        "w": 320
+      },
+      {
+        "t": "AddressReference",
+        "w": 150
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 230
+      },
+      {
+        "t": "符号",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      1
+    ],
+    "rows": []
+  },
+  "ndis": {
+    "menu": "k_ndis",
+    "cols": [
+      {
+        "t": "类型",
+        "w": 140
+      },
+      {
+        "t": "Block 地址",
+        "w": 150
+      },
+      {
+        "t": "下一个 Block",
+        "w": 150
+      },
+      {
+        "t": "关联 Block/对象",
+        "w": 150
+      },
+      {
+        "t": "驱动路径",
+        "w": 320
+      },
+      {
+        "t": "状态",
+        "w": 90
+      },
+      {
+        "t": "接口索引",
+        "w": 80
+      },
+      {
+        "t": "名称",
+        "w": 300
+      },
+      {
+        "t": "符号",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      1,
+      2,
+      3
+    ],
+    "rows": []
+  },
+  "ndisProp": {
+    "menu": "",
+    "cols": [
+      {
+        "t": "字段",
+        "w": 170
+      },
+      {
+        "t": "值",
+        "w": 520
+      }
+    ],
+    "selected": 0,
+    "rows": [
+      [
+        "类型",
+        "LWF Filter Block"
+      ],
+      [
+        "Block 地址",
+        "0xFFFFCD8161186010"
+      ],
+      [
+        "下一个 Block",
+        "0xFFFFCD8161121010"
+      ],
+      [
+        "关联 Block/对象",
+        "0xFFFFCD81615D51A0"
+      ],
+      [
+        "驱动路径",
+        "C:\\WINDOWS\\System32\\drivers\\pacer.sys"
+      ],
+      [
+        "状态",
+        "4 (0x4)"
+      ],
+      [
+        "接口索引",
+        "21"
+      ],
+      [
+        "名称",
+        "{7D36D730-7B96-48E9-AD51-69C9073D0CBD}-{B5F4D659-7DAA-4561-9C2B-1E2F3A4B5C6E}"
+      ],
+      [
+        "友好名称",
+        "WAN Miniport (IPv6)-QoS Packet Scheduler-0000"
+      ],
+      [
+        "上下文",
+        "0xFFFFCD8162F39480"
+      ],
+      [
+        "驱动对象",
+        "0xFFFFCD815EB4A060"
+      ],
+      [
+        "公司",
+        "Microsoft Corporation"
+      ],
+      [
+        "描述",
+        "QoS 数据包计划程序"
+      ],
+      [
+        "Filter Driver Block",
+        "0xFFFFCD815EB4E060"
+      ],
+      [
+        "Miniport Block",
+        "0xFFFFCD81615D51A0"
+      ],
+      [
+        "发送处理函数",
+        "0xFFFFF807411698B0"
+      ],
+      [
+        "接收处理函数",
+        "0xFFFFF8074116FD40"
+      ]
+    ]
+  },
+  "spi": {
+    "menu": "k_spi",
+    "cols": [
+      {
+        "t": "类型",
+        "w": 90
+      },
+      {
+        "t": "ID",
+        "w": 120
+      },
+      {
+        "t": "名称",
+        "w": 300
+      },
+      {
+        "t": "路径",
+        "w": 320
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 240
+      }
+    ],
+    "monoCols": [
+      1
+    ],
+    "rows": []
+  },
+  "firewall": {
+    "menu": "k_firewall",
+    "striped": true,
+    "cols": [
+      {
+        "t": "规则名称",
+        "w": 300
+      },
+      {
+        "t": "方向",
+        "w": 70
+      },
+      {
+        "t": "操作",
+        "w": 70
+      },
+      {
+        "t": "协议",
+        "w": 70
+      },
+      {
+        "t": "本地端口",
+        "w": 90
+      },
+      {
+        "t": "远程端口",
+        "w": 90
+      },
+      {
+        "t": "程序",
+        "w": 420
+      },
+      {
+        "t": "配置文件",
+        "w": 90
+      }
+    ],
+    "rows": []
+  },
+  "av": {
+    "menu": "k_av",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 160
+      },
+      {
+        "t": "状态",
+        "w": 90
+      },
+      {
+        "t": "病毒库",
+        "w": 100
+      },
+      {
+        "t": "产品状态码",
+        "w": 110
+      },
+      {
+        "t": "最后更新",
+        "w": 200
+      },
+      {
+        "t": "路径",
+        "w": 200
+      },
+      {
+        "t": "GUID",
+        "w": 320
+      }
+    ],
+    "rows": []
+  },
+  "kupdate": {
+    "menu": "k_update",
+    "cols": [
+      {
+        "t": "更新类型",
+        "w": 130
+      },
+      {
+        "t": "状态",
+        "w": 110
+      },
+      {
+        "t": "暂停开始时间",
+        "w": 180
+      },
+      {
+        "t": "暂停结束时间",
+        "w": 180
+      }
+    ],
+    "rows": []
+  },
+  "defender": {
+    "menu": "k_defender",
+    "cols": [
+      {
+        "t": "进程",
+        "w": 240
+      },
+      {
+        "t": "服务",
+        "w": 140
+      },
+      {
+        "t": "PID",
+        "w": 90
+      },
+      {
+        "t": "状态",
+        "w": 100
+      }
+    ],
+    "rows": []
+  },
+  "defenderExcl": {
+    "menu": "k_defender_excl",
+    "cols": [
+      {
+        "t": "目录",
+        "w": 500
+      }
+    ],
+    "rows": []
+  },
+  "hvInfo": {
+    "menu": "k_hv",
+    "cols": [
+      {
+        "t": "Item",
+        "w": 250
+      },
+      {
+        "t": "Value",
+        "w": 170
+      },
+      {
+        "t": "Description",
+        "w": 520
+      }
+    ],
+    "rows": []
+  },
+  "hvProc": {
+    "menu": "k_hv",
+    "cols": [
+      {
+        "t": "Process Name",
+        "w": 240
+      },
+      {
+        "t": "PID",
+        "w": 80
+      },
+      {
+        "t": "Role",
+        "w": 140
+      },
+      {
+        "t": "User",
+        "w": 180
+      },
+      {
+        "t": "Path",
+        "w": 320
+      },
+      {
+        "t": "Command Line",
+        "w": 320
+      }
+    ],
+    "rows": []
+  },
+  "hvHyper": {
+    "menu": "k_hv",
+    "cols": [
+      {
+        "t": "Interface",
+        "w": 220
+      },
+      {
+        "t": "Identifier",
+        "w": 200
+      },
+      {
+        "t": "Availability",
+        "w": 120
+      },
+      {
+        "t": "Description",
+        "w": 560
+      }
+    ],
+    "rows": []
+  },
+  "hvSec": {
+    "menu": "k_hv",
+    "cols": [
+      {
+        "t": "Security Feature",
+        "w": 280
+      },
+      {
+        "t": "Status",
+        "w": 210
+      },
+      {
+        "t": "Description",
+        "w": 520
+      }
+    ],
+    "rows": []
+  },
+  "kdebugExceptions": {
+    "menu": "k_kdebugcb",
+    "cols": [
+      {
+        "t": "回调入口",
+        "w": 150
+      },
+      {
+        "t": "类型",
+        "w": 120
+      },
+      {
+        "t": "路径",
+        "w": 320
+      },
+      {
+        "t": "Callback Extra",
+        "w": 150
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      0
+    ],
+    "rows": []
+  },
+  "startupItems": {
+    "menu": "k_startup",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 300
+      },
+      {
+        "t": "类型",
+        "w": 90
+      },
+      {
+        "t": "路径",
+        "w": 380
+      },
+      {
+        "t": "公司",
+        "w": 150
+      },
+      {
+        "t": "版本",
+        "w": 110
+      },
+      {
+        "t": "描述",
+        "w": 280
+      }
+    ],
+    "rows": []
+  },
+  "tasks": {
+    "menu": "k_task",
+    "iconCol": 0,
+    "cols": [
+      {
+        "t": "名称",
+        "w": 380
+      },
+      {
+        "t": "任务描述",
+        "w": 300
+      },
+      {
+        "t": "上次运行时间",
+        "w": 160
+      },
+      {
+        "t": "下次运行时间",
+        "w": 160
+      },
+      {
+        "t": "路径",
+        "w": 380
+      },
+      {
+        "t": "公司",
+        "w": 150
+      },
+      {
+        "t": "版本",
+        "w": 110
+      },
+      {
+        "t": "描述",
+        "w": 220
+      }
+    ],
+    "rows": []
+  },
+  "services": {
+    "menu": "k_service",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 140
+      },
+      {
+        "t": "显示名称",
+        "w": 230
+      },
+      {
+        "t": "类型",
+        "w": 90
+      },
+      {
+        "t": "状态",
+        "w": 85
+      },
+      {
+        "t": "启动类型",
+        "w": 80
+      },
+      {
+        "t": "PID",
+        "w": 60
+      },
+      {
+        "t": "路径",
+        "w": 380
+      },
+      {
+        "t": "服务模块",
+        "w": 320
+      },
+      {
+        "t": "公司",
+        "w": 150
+      },
+      {
+        "t": "版本",
+        "w": 110
+      },
+      {
+        "t": "描述",
+        "w": 220
+      }
+    ],
+    "rows": [],
+    "iconCol": 0
+  },
+  "hijack": {
+    "menu": "k_hijack",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 300
+      },
+      {
+        "t": "类型",
+        "w": 90
+      },
+      {
+        "t": "路径",
+        "w": 420
+      },
+      {
+        "t": "公司",
+        "w": 150
+      },
+      {
+        "t": "版本",
+        "w": 110
+      },
+      {
+        "t": "描述",
+        "w": 260
+      }
+    ],
+    "rows": []
+  },
+  "monEtw": {
+    "menu": "k_monitor",
+    "cols": [
+      {
+        "t": "时间",
+        "w": 120
+      },
+      {
+        "t": "类别",
+        "w": 90
+      },
+      {
+        "t": "事件",
+        "w": 180
+      },
+      {
+        "t": "PID",
+        "w": 70
+      },
+      {
+        "t": "进程",
+        "w": 150
+      },
+      {
+        "t": "目标",
+        "w": 300
+      },
+      {
+        "t": "详细信息",
+        "w": 340
+      }
+    ],
+    "rows": []
+  },
+  "monCallback": {
+    "menu": "k_monitor",
+    "cols": [
+      {
+        "t": "时间",
+        "w": 120
+      },
+      {
+        "t": "进程名",
+        "w": 150
+      },
+      {
+        "t": "PID",
+        "w": 70
+      },
+      {
+        "t": "操作",
+        "w": 150
+      },
+      {
+        "t": "路径",
+        "w": 320
+      },
+      {
+        "t": "结果",
+        "w": 110
+      },
+      {
+        "t": "详细信息",
+        "w": 340
+      }
+    ],
+    "rows": []
+  },
+  "monIntercept": {
+    "menu": "k_monitor",
+    "cols": [
+      {
+        "t": "时间",
+        "w": 120
+      },
+      {
+        "t": "进程名",
+        "w": 150
+      },
+      {
+        "t": "PID",
+        "w": 70
+      },
+      {
+        "t": "操作",
+        "w": 150
+      },
+      {
+        "t": "路径",
+        "w": 320
+      },
+      {
+        "t": "结果",
+        "w": 110
+      },
+      {
+        "t": "详细信息",
+        "w": 340
+      }
+    ],
+    "rows": []
+  },
+  "drvDevices": {
+    "menu": "k_drvdevices",
+    "cols": [
+      {
+        "t": "设备对象",
+        "w": 160
+      },
+      {
+        "t": "设备名",
+        "w": 220
+      },
+      {
+        "t": "标志",
+        "w": 70
+      },
+      {
+        "t": "引用计数",
+        "w": 80
+      },
+      {
+        "t": "设备类型",
+        "w": 120
+      },
+      {
+        "t": "NextDevice",
+        "w": 140
+      },
+      {
+        "t": "AttachedDevice",
+        "w": 140
+      }
+    ],
+    "monoCols": [
+      0
+    ],
+    "selected": 0,
+    "rows": []
+  },
+  "objInfoMethods": {
+    "menu": "k_objinfo",
+    "cols": [
+      {
+        "t": "方法",
+        "w": 190
+      },
+      {
+        "t": "地址",
+        "w": 150
+      },
+      {
+        "t": "驱动路径",
+        "w": 320
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 220
+      }
+    ],
+    "monoCols": [
+      1
+    ],
+    "rows": []
+  },
+  "filterRuleRows": {
+    "cols": [
+      {
+        "t": "字段",
+        "w": 120
+      },
+      {
+        "t": "条件",
+        "w": 100
+      },
+      {
+        "t": "值",
+        "w": 320
+      },
+      {
+        "t": "操作",
+        "w": 200
+      }
+    ],
+    "rows": [],
+    "menu": "k_list"
+  },
+  "logBsod": {
+    "cols": [
+      {
+        "t": "时间",
+        "w": 170
+      },
+      {
+        "t": "类型",
+        "w": 130
+      },
+      {
+        "t": "事件 ID",
+        "w": 70
+      },
+      {
+        "t": "来源",
+        "w": 280
+      },
+      {
+        "t": "摘要",
+        "w": 760
+      }
+    ],
+    "rows": [],
+    "selected": 2,
+    "striped": true,
+    "menu": "log_bsod"
+  },
+  "logSystem": {
+    "cols": [
+      {
+        "t": "时间",
+        "w": 170
+      },
+      {
+        "t": "类型",
+        "w": 130
+      },
+      {
+        "t": "事件 ID",
+        "w": 70
+      },
+      {
+        "t": "来源",
+        "w": 280
+      },
+      {
+        "t": "摘要",
+        "w": 760
+      }
+    ],
+    "rows": [],
+    "selected": 5,
+    "striped": true,
+    "menu": "log_system"
+  },
+  "logSecurity": {
+    "cols": [
+      {
+        "t": "时间",
+        "w": 170
+      },
+      {
+        "t": "类型",
+        "w": 130
+      },
+      {
+        "t": "事件 ID",
+        "w": 70
+      },
+      {
+        "t": "来源",
+        "w": 280
+      },
+      {
+        "t": "摘要",
+        "w": 760
+      }
+    ],
+    "rows": [],
+    "selected": 2,
+    "striped": true,
+    "menu": "log_security"
+  },
+  "logProgram": {
+    "cols": [
+      {
+        "t": "时间",
+        "w": 150
+      },
+      {
+        "t": "类型",
+        "w": 75
+      },
+      {
+        "t": "程序",
+        "w": 220
+      },
+      {
+        "t": "版本",
+        "w": 140
+      },
+      {
+        "t": "运行次数",
+        "w": 75
+      },
+      {
+        "t": "Prefetch 哈希",
+        "w": 105
+      },
+      {
+        "t": "文件大小",
+        "w": 80
+      },
+      {
+        "t": "Prefetch 文件",
+        "w": 240
+      },
+      {
+        "t": "路径",
+        "w": 120
+      }
+    ],
+    "rows": [],
+    "selected": 2,
+    "striped": true,
+    "menu": "log_program"
+  },
+  "collectResults": {
+    "cols": [
+      {
+        "t": "类别",
+        "w": 300
+      },
+      {
+        "t": "条数",
+        "w": 80
+      },
+      {
+        "t": "耗时",
+        "w": 90
+      },
+      {
+        "t": "状态",
+        "w": 220
+      }
+    ],
+    "rows": []
+  },
+  "reportHistory": {
+    "cols": [
+      {
+        "t": "时间",
+        "w": 150
+      },
+      {
+        "t": "名称",
+        "w": 290
+      },
+      {
+        "t": "大小",
+        "w": 90
+      },
+      {
+        "t": "路径",
+        "w": 360
+      }
+    ],
+    "rows": []
+  },
+  "logDetail": {
+    "cols": [
+      {
+        "t": "字段",
+        "w": 150
+      },
+      {
+        "t": "值",
+        "w": 570
+      }
+    ],
+    "rows": [],
+    "striped": true,
+    "menu": "k_list"
+  },
+  "toolSearch": {
+    "cols": [
+      {
+        "t": "序号",
+        "w": 55
+      },
+      {
+        "t": "名称",
+        "w": 190
+      },
+      {
+        "t": "版本",
+        "w": 115
+      },
+      {
+        "t": "类别",
+        "w": 95
+      },
+      {
+        "t": "包类型",
+        "w": 95
+      },
+      {
+        "t": "描述",
+        "w": 570
+      },
+      {
+        "t": "运行次数",
+        "w": 85
+      }
+    ],
+    "iconCol": 1,
+    "rowIcons": [],
+    "rows": [],
+    "menu": "tool_list"
+  },
+  "junkFolders": {
+    "cols": [
+      {
+        "t": "文件夹",
+        "w": 420
+      },
+      {
+        "t": "文件数",
+        "w": 90
+      },
+      {
+        "t": "详细",
+        "w": 130
+      },
+      {
+        "t": "总大小",
+        "w": 130
+      },
+      {
+        "t": "状态",
+        "w": 120
+      }
+    ],
+    "rows": []
+  },
+  "kplugins": {
+    "menu": "k_kplugins",
+    "cols": [
+      {
+        "t": "插件文件名",
+        "w": 240
+      },
+      {
+        "t": "版本",
+        "w": 110
+      },
+      {
+        "t": "公司",
+        "w": 170
+      },
+      {
+        "t": "来源",
+        "w": 110
+      },
+      {
+        "t": "插件路径",
+        "w": 420
+      }
+    ],
+    "rows": []
+  }
+}

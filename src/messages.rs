@@ -1,0 +1,1775 @@
+//! CPUI i18n: Fluent translations and runtime lookup for fixture/dynamic text.
+use arc_swap::ArcSwap;
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, OnceLock};
+
+use cpui::i18n::{Message, Translations, set_language as apply_language};
+
+pub const LANG_ZH: &str = "zh-CN";
+pub const LANG_EN: &str = "en-US";
+
+/// The application translations, embedded in the executable.
+pub fn translations() -> Translations {
+    Translations::new()
+        .add(LANG_EN, include_str!("../locales/en-US/app.ftl"))
+        .add(LANG_ZH, include_str!("../locales/zh-CN/app.ftl"))
+}
+
+/// Installs the translations and switches CPUI to the language stored in the config.
+pub fn install(lang: u8) {
+    translations().install();
+    set_language(lang);
+}
+
+/// 同步翻译语言标记；运行期切换语言时需同时调用 UI 的 `set_language`。
+pub fn set_language(lang: u8) {
+    if !apply_language(language_tag(lang)) {
+        log::warn!("无法切换 CPUI 语言");
+    }
+    ACTIVE_LANG.store(u8::from(lang == 1), Ordering::Relaxed);
+    if let Some(cache) = RAW_TRANSLATION_CACHE.get() {
+        cache.store(Arc::new(HashMap::new()));
+    }
+}
+
+/// Language tag stored by the config (`0` = Chinese, `1` = English).
+pub fn language_tag(lang: u8) -> &'static str {
+    if lang == 1 { LANG_EN } else { LANG_ZH }
+}
+
+/// Translates runtime text (fixture data, table cells, dynamic labels) through the CPUI catalog.
+pub fn tr<'a>(text: &'a str) -> Cow<'a, str> {
+    let raw_cache = RAW_TRANSLATION_CACHE.get_or_init(|| ArcSwap::from_pointee(HashMap::new()));
+    if let Some(value) = raw_cache.load().get(text).copied() {
+        return Cow::Borrowed(value);
+    }
+    let Some(id) = message_id(text) else {
+        return Cow::Borrowed(text);
+    };
+    let value = translated(id);
+    let mut map = (**raw_cache.load()).clone();
+    map.insert(text.to_owned(), value);
+    raw_cache.store(Arc::new(map));
+    Cow::Borrowed(value)
+}
+
+static ACTIVE_LANG: AtomicU8 = AtomicU8::new(u8::MAX);
+static RAW_TRANSLATION_CACHE: OnceLock<ArcSwap<HashMap<String, &'static str>>> = OnceLock::new();
+static TRANSLATION_CACHE: OnceLock<ArcSwap<HashMap<(&'static str, u8), &'static str>>> =
+    OnceLock::new();
+
+fn translated(id: &'static str) -> &'static str {
+    let lang = ACTIVE_LANG.load(Ordering::Relaxed);
+    let cache = TRANSLATION_CACHE.get_or_init(|| ArcSwap::from_pointee(HashMap::new()));
+    if let Some(value) = cache.load().get(&(id, lang)).copied() {
+        return value;
+    }
+    // 键空间只来自静态 message id × 当前语言数，命中后常驻到进程退出，规模有界。
+    let value: &'static str = Box::leak(Message::new(id).to_string().into_boxed_str());
+    let mut map = (**cache.load()).clone();
+    map.insert((id, lang), value);
+    cache.store(Arc::new(map));
+    value
+}
+
+fn message_id(text: &str) -> Option<&'static str> {
+    Some(match text {
+        "  .cls       清空控制台" => "cls_clear_the_console",
+        "  .err       显示最近错误" => "err_show_recent_errors",
+        "  .exit      关闭控制台" => "exit_close_the_console",
+        "  .help      显示帮助信息" => "help_show_this_help",
+        "  .history   显示命令历史" => "history_show_command_history",
+        "  .ps        显示进程列表" => "ps_list_processes",
+        "  .pstree    显示进程树" => "pstree_show_process_tree",
+        "  .restart   重启控制台" => "restart_restart_the_console",
+        "  .ts        显示线程信息" => "ts_show_thread_information",
+        " 启用" => "enabled",
+        " 插件路径" => "plugin_path",
+        " 类别" => "category",
+        ".NET目录" => "net_directory",
+        "00填充" => "zero_pad",
+        "1字节" => "m_1_byte",
+        "1秒" => "m_1s",
+        "2字节" => "m_2_bytes",
+        "2秒" => "m_2s",
+        "4字节" => "m_4_bytes",
+        "5秒" => "m_5s",
+        "AES 支持 16/24/32 字节，DES 8 字节，3DES 24 字节，RC4/XOR 任意长度" => {
+            "aes_uses_16_24_32_bytes_des_8_3des_24_rc_43bf6699"
+        }
+        "AI助手" => "ai_assistant",
+        "Atom原子表" => "atom_table",
+        "Block 地址" => "block_address",
+        "CPU" => "cpu",
+        "CPU核数" => "cpu_cores",
+        "OpenSysView 控制台" => "opensysview_console",
+        "DNS 缓存已刷新" => "dns_cache_flushed",
+        "DPC对象" => "dpc_object",
+        "Defender 已临时禁用" => "defender_temporarily_disabled",
+        "Defender 已永久禁用" => "defender_permanently_disabled",
+        "Defender 已重新启用" => "defender_re_enabled",
+        "Defender 排除目录" => "defender_exclusions",
+        "Defender 设置已恢复" => "defender_settings_restored",
+        "Defender控制" => "defender_control",
+        "ELF扫描器" => "elf_scanner",
+        "ETHREAD" => "ethread",
+        "ETHREAD 信息需要内核模块支持" => {
+            "ethread_information_requires_kernel_driv_60f4c77a"
+        }
+        "ETW 监控已停止" => "etw_monitor_stopped",
+        "ETW监控" => "etw_monitor",
+        "GUI句柄" => "gui_handles",
+        "GUI管理" => "gui_manager",
+        "Hosts 文件已保存" => "hosts_file_saved",
+        "Hosts文件" => "hosts_file",
+        "I/O管理" => "i_o_manager",
+        "ID / 语言" => "id_language",
+        "MCP" => "mcp",
+        "INF 文件:" => "inf_file",
+        "IOCTL 测试" => "ioctl_test",
+        "IOCTL 码:" => "ioctl_code",
+        "IO派遣函数" => "io_dispatch",
+        "Icon RVA: 0x2357A18 大小: 0x4228 代码页: 0" => {
+            "icon_rva_0x2357a18_size_0x4228_codepage_0"
+        }
+        "Mach-O扫描器" => "mach_o_scanner",
+        "NDIS 属性" => "ndis_properties",
+        "NT驱动安装" => "nt_driver_installation",
+        "OpenSysView 控制台已就绪。输入 .help 查看命令。" => {
+            "opensysview_console_ready_type_help_for_commands"
+        }
+        "OpenSysView 文档手册" => "opensysview_manuals",
+        "PE头" => "pe_headers",
+        "PE扫描" => "pe_scan",
+        "Prefetch 哈希" => "prefetch_hash",
+        "Prefetch 文件" => "prefetch_file",
+        "ShellExecuteW 失败" => "shellexecutew_failed",
+        "TCP流量" => "tcp_traffic",
+        "TEB" => "teb",
+        "UAC设置" => "uac_settings",
+        "UPX加壳" => "upx_pack",
+        "UPX脱壳" => "upx_unpack",
+        "WDM 驱动安装完成" => "wdm_driver_installation_complete",
+        "WDM驱动安装" => "wdm_driver_installation",
+        "Windows 更新已启用" => "windows_update_enabled",
+        "Windows 更新已禁用" => "windows_update_disabled",
+        "Windows 防火墙已启用" => "windows_firewall_enabled",
+        "Windows 防火墙已禁用" => "windows_firewall_disabled",
+        "[状态] 扫描完成，共找到" => "status_scan_complete_found",
+        "[状态] 未开始..." => "status_not_started",
+        "[状态] 清理完成，已清理" => "status_clean_complete_removed",
+        "_NT_SYMBOL_PATH 已修改" => "nt_symbol_path_updated",
+        "_NT_SYMBOL_PATH 环境变量:" => "nt_symbol_path_environment_variable",
+        "一键排除所有磁盘" => "exclude_all_drives",
+        "上一级" => "up",
+        "上传流量" => "upload_total",
+        "上传速度" => "upload_speed",
+        "上传速率" => "upload_rate",
+        "上次写入时间" => "last_write_time",
+        "上次运行时间" => "last_run_time",
+        "下一个 Block" => "next_block",
+        "下次运行时 间" => "next_run_time",
+        "下载中..." => "downloading",
+        "下载流量" => "download_total",
+        "下载速度" => "download_speed",
+        "下载速率" => "download_rate",
+        "不是普通文件" => "not_a_regular_file",
+        "个 Defender 排除项" => "defender_exclusions_2",
+        "个垃圾文件夹" => "junk_folders",
+        "个杀毒软件" => "antivirus_programs",
+        "个线程" => "threads",
+        "个结果" => "results",
+        "中" => "medium",
+        "临时禁用" => "temporarily_disable",
+        "主题" => "theme",
+        "深浅模式" => "theme_depth",
+        "事件" => "event",
+        "事件 ID" => "event_id",
+        "事件查看" => "event_viewer",
+        "事件钩子" => "event_hooks",
+        "产品状态码" => "product_status_code",
+        "仅支持拖放单个文件" => "only_a_single_dropped_file_is_supported",
+        "今日 上传: 1.76 KB" => "today_upload_1_76_kb",
+        "今日下载: 330 B" => "today_download_330_b",
+        "代码" => "code",
+        "代码页" => "code_page",
+        "以管理员身份运行" => "run_as_administrator",
+        "以隐身模式运行" => "run_in_invisible_mode_a",
+        "隐身模式" => "invisible_mode",
+        "任务描述" => "task_description",
+        "任务管理器" => "task_manager",
+        "优先级" => "priority",
+        "优化显示" => "pretty_display",
+        "会话" => "session",
+        "选择进程" => "select_process_group",
+        "选择..." => "select_window",
+        "路径:" => "path_2",
+        "不显示系统进程" => "hide_system_processes",
+        "注入DLL" => "inject_dll",
+        "内存操作" => "memory_operations",
+        "搜索模块内存" => "search_module_memory",
+        "扫描模块映像" => "scan_module_image",
+        "转储模块 PE..." => "dump_module_pe",
+        "转储模块 PE" => "dump_module_pe_dialog",
+        "区段布局:" => "section_layout",
+        "自动" => "auto_layout",
+        "使用原始RAW布局" => "raw_layout",
+        "设置RAW等于VA" => "raw_eq_va_layout",
+        "保持内存布局" => "keep_memory_layout",
+        "修复导入表" => "fix_import_table",
+        "修复重定位表" => "fix_relocation_table",
+        "文件选择对话框不可用" => "file_dialog_unavailable",
+        "校验签名" => "verify_signature",
+        "校验所有签名" => "verify_all_signatures",
+        "模块已卸载" => "module_unloaded",
+        "卸载模块失败" => "failed_to_unload_module",
+        "签名校验完成" => "signature_verification_complete",
+        "远程线程注入" => "remote_thread_injection",
+        "高级功能" => "advanced_features",
+        "暴力搜索进程ID" => "brute_force_pid",
+        "禁用网络访问（WFP）" => "disable_network_wfp",
+        "恢复网络访问（WFP）" => "restore_network_wfp",
+        "清除全部 WFP 网络阻断" => "clear_all_wfp_network_blocks",
+        "禁用网络访问（防火墙）" => "disable_network_firewall",
+        "恢复网络访问（防火墙）" => "restore_network_firewall",
+        "创建Dump文件" => "create_dump_file",
+        "已删除 / 文件缺失" => "color_deleted",
+        "新增项目" => "color_new_item",
+        "运行中 / 可执行" => "color_running",
+        "当前进程 / 结构信息" => "color_current",
+        "非微软模块" => "color_non_ms",
+        "进程名 / 未启用字段" => "color_process_name",
+        "禁用 / 暂停" => "color_disabled",
+        "浅灰背景" => "color_light_gray_bg",
+        "紫色背景" => "color_purple_bg",
+        "白色背景" => "color_white_bg",
+        "系统颜色修改" => "system_colors",
+        "必需" => "flag_mandatory",
+        "仅用于拒绝" => "flag_use_for_deny_only",
+        "所有者" => "flag_owner",
+        "资源" => "flag_resource",
+        "登录 ID" => "flag_logon_id",
+        "以用户身份运行" => "run_as_user",
+        "修改" => "modify_2",
+        "启用权限" => "enable_privilege",
+        "禁用权限" => "disable_privilege",
+        "移除权限" => "remove_privilege",
+        "导出数据" => "export_data",
+        "导出json" => "export_json",
+        "导出txt" => "export_txt",
+        "导出html" => "export_html",
+        "会话-用户名" => "session_user",
+        "会话ID" => "session_id",
+        "会话名" => "session_name",
+        "会话已导出" => "session_exported",
+        "低" => "low",
+        "你好，我是 OpenSysView AI 助手。" => "hello_i_am_the_opensysview_ai_assistant",
+        "例如 0x222000" => "e_g_0x222000",
+        "例如 ntdll.dll, \\Device\\HarddiskVolume" => "e_g_ntdll_dll_device_harddiskvolume",
+        "依赖库" => "libraries",
+        "保存" => "save",
+        "保存失败" => "save_failed",
+        "保存当前页面" => "save_current_page",
+        "保护进程" => "protect_process",
+        "信息" => "message",
+        "信息:" => "info",
+        "修改..." => "modify",
+        "修改变量" => "modify_variable",
+        "修改日期" => "modified_date",
+        "修改时间" => "modified",
+        "新增环境变量" => "add_environment_variable",
+        "删除环境变量" => "delete_environment_variable",
+        "环境变量已删除" => "environment_variable_deleted",
+        "此修改仅应用于选中的运行中进程（PID {pid}）。" => "env_edit_scope_note",
+        "修改环境变量" => "modify_environment_variable",
+        "值" => "value",
+        "值/基址" => "value_base",
+        "值:" => "value_2",
+        "偏移" => "offset",
+        "偏移:" => "offset_2",
+        "停止" => "stop",
+        "停止下载" => "stop_download",
+        "光驱" => "cd_rom",
+        "入口地址" => "entry_address",
+        "全局字体颜色:" => "global_font_color",
+        "全选" => "select_all",
+        "八进制" => "octal",
+        "公司" => "company",
+        "公司名" => "company_name",
+        "共享文件夹" => "shared_folders",
+        "关于" => "about",
+        "关于..." => "about_2",
+        "关于OpenSysView" => "about_opensysview",
+        "关机" => "shutdown",
+        "关注 OpenSysView 项目" => "follow_opensysview",
+        "关注我们" => "follow_us",
+        "关联 Block/对象" => "related_block_object",
+        "关联句柄数" => "related_handles",
+        "关联对象数" => "related_objects",
+        "关键字:" => "keyword",
+        "关闭" => "close",
+        "复制句柄" => "duplicate_handle",
+        "修改句柄访问" => "modify_handle_access",
+        "修改句柄权限" => "modify_handle_permissions",
+        "转存文件" => "dump_handle_file",
+        "隐藏无名称" => "hide_unnamed_handles",
+        "修改值" => "modify_value",
+        "查看常量" => "view_constants",
+        "仅文件类型句柄支持转存文件" => "handle_dump_not_file",
+        "句柄已关闭" => "handle_closed",
+        "句柄访问已修改" => "handle_access_modified",
+        "句柄已复制" => "handle_duplicated",
+        "对象安全权限修改暂不支持" => "handle_permissions_unsupported",
+        "关闭句柄" => "close_handle",
+        "关闭时最小化到系统托盘" => "minimize_to_tray_on_close",
+        "关闭显示器" => "turn_off_monitor",
+        "关闭窗口" => "close_window",
+        "其他" => "other",
+        "其他设置" => "other_settings",
+        "其它工具" => "other_tools",
+        "内存" => "memory",
+        "内存写入完成" => "memory_write_complete",
+        "内存区名" => "section_name",
+        "内存区大小" => "section_size",
+        "内存区对象" => "memory_section_objects",
+        "内存区目录" => "section_directory",
+        "内存占用率" => "memory_usage",
+        "内存地址" => "memory_address",
+        "内存大小" => "memory_size",
+        "内存布局" => "memory_layout",
+        "内存扫描" => "memory_scan",
+        "内存扫描需要内核驱动支持" => "memory_scan_requires_kernel_driver_support",
+        "未发现与磁盘文件不一致的内存" => "memscan_no_differences",
+        "部分模块已加壳或在运行时自修改，无法与磁盘映像逐字节比对" => {
+            "memscan_skipped_runtime_modified"
+        }
+        "无法读取进程内存（权限不足）" => "memscan_read_failed_access_denied",
+        "内存搜索" => "memory_search",
+        "内存池类型:" => "memory_pool_type",
+        "内存盘" => "ram_disk",
+        "内存管理" => "memory_manager",
+        "内存统计" => "memory_statistics",
+        "内存编辑" => "edit_memory",
+        "内存读写" => "memory_read_write",
+        "内核" => "kernel",
+        "内核入口" => "kernel_entry",
+        "内核内存搜索已开始" => "kernel_memory_search_started",
+        "内核回调表" => "kernel_callbacks",
+        "内核回调表需要内核驱动支持" => {
+            "kernel_callback_table_requires_kernel_dr_5140bcf1"
+        }
+        "内核态时间" => "kernel_time",
+        "内核搜索" => "kernel_search",
+        "内核状态" => "kernel_status",
+        "内置目录" => "built_in_folders",
+        "写入" => "write",
+        "数据写入" => "write_data",
+        "写入注册表" => "write_registry",
+        "凭据管理" => "credential_manager",
+        "函数地址" => "function_address",
+        "分区" => "partitions",
+        "分配粒度" => "allocation_granularity",
+        "分钟" => "minutes",
+        "分页池" => "paged_pool",
+        "切换为普通权限需要重启程序，是否继续？" => {
+            "switching_to_normal_privileges_requires_9c4b0ecd"
+        }
+        "切换到管理员权限" => "switch_to_administrator",
+        "切换次数" => "context_switches",
+        "创建 FullDump..." => "create_fulldump",
+        "创建 MiniDump..." => "create_minidump",
+        "创建时间" => "creation_time",
+        "创建转储文件失败" => "failed_to_create_dump",
+        "初始保护" => "initial_protection",
+        "删除" => "delete",
+        "删除所选" => "delete_selected",
+        "刷新" => "refresh",
+        "刷新 DNS 失败" => "failed_to_flush_dns",
+        "刷新DNS" => "flush_dns",
+        "刷新周期" => "refresh_interval",
+        "刷新当前页面" => "refresh_current_page",
+        "前进" => "forward",
+        "功能" => "function",
+        "功能地图" => "feature_map",
+        "加密算法" => "crypto_algorithms",
+        "加载状态" => "load_state",
+        "加载配置" => "load_config",
+        "动态监控" => "dynamic_monitor",
+        "勾选数据类别后开始收集；结果可导出为 HTML、TXT 或 JSON。" => {
+            "select_data_categories_and_start_collect_b8e69f16"
+        }
+        "包含进程树" => "include_process_tree",
+        "包类型" => "packet_type",
+        "匹配大小写" => "match_case",
+        "区域" => "region",
+        "区域:" => "region_2",
+        "区段" => "sections",
+        "十六进制" => "hex",
+        "十六进制视图" => "hex_view",
+        "十进制" => "decimal",
+        "协议" => "protocol",
+        "协议:" => "protocol_2",
+        "单实例运行" => "single_instance",
+        "占用" => "used",
+        "卷" => "volumes",
+        "卸载" => "uninstall",
+        "卸载IAT" => "unload_iat",
+        "卸载时间" => "unload_time",
+        "卸载模块" => "unload_module",
+        "历史记录" => "history",
+        "原子" => "atom",
+        "原子名称:" => "atom_name",
+        "反汇编" => "disassemble",
+        "反选" => "invert_selection",
+        "发包测试" => "packet_test",
+        "发送" => "sent",
+        "取消" => "cancel",
+        "取消全选" => "deselect_all",
+        "句柄" => "handle",
+        "句柄信息" => "handle_information",
+        "句柄值" => "handle_value",
+        "可拖动文件到这里..." => "drag_files_here",
+        "可用" => "available",
+        "可用命令:" => "available_commands",
+        "可移动磁盘" => "removable_disk",
+        "可见" => "visible",
+        "可见性" => "visibility",
+        "可选，例如 ROOT\\OpenSysViewDevice" => "optional_e_g_root_opensysviewdevice",
+        "名称" => "name",
+        "名称:" => "name_2",
+        "后退" => "backward",
+        "启动" => "start",
+        "启动 ETW" => "start_etw",
+        "启动到系统托盘" => "start_minimized_to_tray",
+        "启动回调监控" => "start_callback_monitor",
+        "启动工具失败" => "failed_to_launch_tool",
+        "启动拦截" => "start_interception",
+        "启动时间" => "start_time",
+        "启动时默认进入内核模式" => "start_in_kernel_mode_by_default",
+        "启动管理" => "startup_manager",
+        "启动类型" => "start_type",
+        "启动脚本：" => "launch_script",
+        "启动项" => "startup",
+        "启用" => "enable",
+        "启用右键菜单" => "enable_context_menu",
+        "启用更新" => "enable_update",
+        "启用防火墙" => "enable_firewall",
+        "周期" => "period",
+        "命令" => "command",
+        "命令: .help, .cls, .read <addr> <size>\n" => "commands_help_cls_read_addr_size",
+        "命令帮助" => "command_help",
+        "命令行" => "command_line",
+        "回调入口" => "callback_entry",
+        "回调监控" => "callback_monitor",
+        "回调监控已停止" => "callback_monitor_stopped",
+        "回车执行" => "run",
+        "固定磁盘" => "fixed_disk",
+        "国内镜像节点" => "cn_mirror",
+        "图标" => "icon",
+        "地址" => "address",
+        "地址:" => "address_2",
+        "地址转换" => "address_translation",
+        "地址转换完成" => "address_conversion_complete",
+        "垃圾清理" => "junk_cleaner",
+        "垃圾清理完成" => "cleanup_complete",
+        "基址" => "base_address",
+        "基本信息" => "basic_information",
+        "基础设置" => "general_settings",
+        "堆栈" => "stack",
+        "堆栈回溯暂未实现" => "stack_trace_not_implemented_yet",
+        "壁纸" => "wallpaper",
+        "壳检测" => "packer_detection",
+        "壳检测: 未发现加壳" => "packer_detection_no_packer_found",
+        "处理器" => "processor",
+        "处理器数量" => "processor_count",
+        "处理器标识" => "processor_identifier",
+        "处理器频率" => "processor_frequency",
+        "备份" => "backup",
+        "备份失败" => "backup_failed",
+        "备注" => "notes",
+        "复制" => "copy",
+        "复制全部数据" => "copy_all_data",
+        "复制单格" => "copy_cell",
+        "复制选中行" => "copy_selected_row",
+        "外观" => "appearance",
+        "多余字符" => "unexpected_character",
+        "大小" => "size",
+        "大小 (KB)" => "size_kb",
+        "大小 / 行数" => "size_lines",
+        "大小:" => "size_2",
+        "大端" => "big_endian",
+        "天" => "days",
+        "字体:" => "font",
+        "字体和界面缩放:" => "font_and_ui_scale",
+        "字段" => "field",
+        "字符串写入" => "write_string",
+        "字符串写入完成" => "string_write_complete",
+        "字符搜索" => "string_search",
+        "字节" => "bytes",
+        "字节序:" => "byte_order",
+        "存储" => "storage",
+        "存储管理" => "storage_manager",
+        "存在" => "exists",
+        "安全" => "security",
+        "安全日志" => "security_log",
+        "安全策略" => "security_policy",
+        "安全管理" => "security_manager",
+        "安全组" => "security_groups",
+        "安装" => "install",
+        "安装 WDM 驱动" => "install_wdm_driver",
+        "完成" => "done",
+        "完成，共找到" => "completed_found",
+        "完整性级别" => "integrity_level",
+        "定位到文件管理" => "locate_in_file_manager",
+        "定位到文件管理器" => "locate_in_file_manager",
+        "定位到资源管理器" => "locate_in_explorer",
+        "定位到资源管理器失败" => "failed_to_locate_in_explorer",
+        "定位文件" => "locate_file",
+        "定时器对象" => "timer_object",
+        "容器通知" => "container_notification",
+        "密文:" => "ciphertext",
+        "密钥:" => "key",
+        "密钥不能为空" => "key_cannot_be_empty",
+        "对 齐" => "alignment",
+        "对象" => "object",
+        "对象名" => "object_name",
+        "对象管理" => "object_manager",
+        "对象类型信息" => "object_type_information",
+        "对象类型表" => "object_types",
+        "对齐" => "alignment_2",
+        "导入表" => "import_table",
+        "导出" => "export",
+        "导出 HTML" => "export_html",
+        "导出 JSON" => "export_json",
+        "导出 TXT" => "export_txt",
+        "导出会话" => "export_session",
+        "导出失败" => "export_failed",
+        "导出服务已停止" => "export_service_stopped",
+        "导出表" => "export_table",
+        "小时" => "hours",
+        "小端" => "little_endian",
+        "尚未读取文件内容。" => "file_content_has_not_been_read_yet",
+        "展开页目录项以读取下一级页表。" => {
+            "expand_page_directory_entries_to_read_th_319fbde4"
+        }
+        "属性" => "attributes",
+        "工作线程" => "worker_threads",
+        "工具库" => "toolbox",
+        "工具库地址:" => "toolbox_url",
+        "工具库目录:" => "toolbox_folder",
+        "工具设置" => "tool_settings",
+        "工具库设置" => "toolbox_settings",
+        "工具搜索" => "tool_search",
+        "已保存" => "saved",
+        "已保存到" => "saved_to",
+        "已停止" => "stopped",
+        "已写入文件" => "file_written",
+        "已写入驱动注册表项" => "driver_registry_entry_written",
+        "已切换到进程页" => "switched_to_process_page",
+        "已创建转储文件" => "dump_created",
+        "已刷新" => "refreshed",
+        "已刷新 Hosts" => "hosts_refreshed",
+        "已刷新当前视图" => "current_view_refreshed",
+        "已刷新进程列表" => "process_list_refreshed",
+        "已卸载" => "uninstalled",
+        "已卸载驱动" => "unloaded_drivers",
+        "已发送" => "sent_2",
+        "已启动工具" => "tool_launched",
+        "已启用" => "enabled_2",
+        "已备份 Hosts 文件" => "hosts_file_backed_up",
+        "已复制到剪贴板" => "copied_to_clipboard",
+        "已复制单元格" => "cell_copied",
+        "已复制当前行" => "current_row_copied",
+        "已复制选中行" => "selected_row_copied",
+        "已安装" => "installed",
+        "已安装的杀毒软件" => "installed_antivirus_software",
+        "已定位到资源管理器" => "located_in_explorer",
+        "已定位文件" => "file_located",
+        "已定位进程" => "process_located",
+        "已导出" => "exported",
+        "已展开全部" => "expanded_all",
+        "已恢复进程" => "process_resumed",
+        "已恢复默认设置" => "default_settings_restored",
+        "已打开" => "opened",
+        "已挂起进程" => "process_suspended",
+        "已接收" => "received",
+        "已收缩全部" => "collapsed_all",
+        "已收集所有字符串" => "all_strings_collected",
+        "已添加原子" => "atom_added",
+        "已清理驱动注册表" => "driver_registry_cleaned",
+        "已用记事本打开" => "opened_in_notepad",
+        "已禁用" => "disabled",
+        "已结束进程" => "process_terminated",
+        "已结束进程树" => "process_tree_terminated",
+        "已设置环境变量" => "environment_variable_set",
+        "已读取 Windows Update 暂停设置" => "windows_update_pause_settings_loaded",
+        "已读取 Windows Update 暂停设置，时间以本地时间显示。" => {
+            "windows_update_pause_settings_loaded_tim_8095fe54"
+        }
+        "已读取内存数据" => "memory_data_read",
+        "已读取文件" => "file_read",
+        "已跳转到文件管理" => "switched_to_file_manager",
+        "已跳转到服务列表" => "switched_to_services",
+        "已转存到文件" => "saved_to_file",
+        "已返回上一级" => "returned_to_parent",
+        "已返回顶层" => "returned_to_top",
+        "已选择" => "selected",
+        "已重启进程" => "process_restarted",
+        "布局" => "layout",
+        "布局已重置" => "layout_reset",
+        "帮助" => "help",
+        "常用窗口" => "common_windows",
+        "常规" => "general",
+        "常规扫描" => "general_scan",
+        "常量信息" => "constants",
+        "平台:" => "platform",
+        "序号" => "index",
+        "库" => "library",
+        "延迟IAT" => "delay_iat",
+        "延迟INT" => "delay_int",
+        "延迟导入" => "delay_import",
+        "开发依赖" => "dev_dependencies",
+        "开始搜索" => "start_search",
+        "开始收集" => "start_collection",
+        "开机启动" => "start_with_windows",
+        "异常回调" => "exception_callbacks",
+        "引用计数" => "reference_count",
+        "当前为本地演示模式，未连接真实模型服务。" => {
+            "local_demo_mode_no_real_model_service_is_26176955"
+        }
+        "当前状态" => "current_status",
+        "当前状态: 搜索中..." => "current_status_searching",
+        "当前状态: 暂停" => "current_status_paused",
+        "当前页面不支持保存" => "this_page_does_not_support_saving",
+        "微软官方节点" => "microsoft_official",
+        "快捷键" => "shortcut",
+        "快速关机" => "quick_shutdown",
+        "快速重启" => "quick_restart",
+        "性能监视" => "performance_monitor",
+        "性能设置" => "performance_settings",
+        "总大小" => "total_size",
+        "总大小：" => "total_size_2",
+        "总容量" => "total",
+        "总计" => "total_2",
+        "恢复进程" => "resume_process",
+        "恢复进程失败" => "failed_to_resume_process",
+        "恢复默认设置" => "restore_defaults",
+        "恢复（还原原值）" => "restore_original_values",
+        "感谢支持 OpenSysView" => "thank_you_for_supporting_opensysview",
+        "成功" => "succeeded",
+        "所有" => "all",
+        "打开" => "open",
+        "打开Hosts目录" => "open_hosts_folder",
+        "打开失败" => "open_failed",
+        "打开文件" => "open_file",
+        "打开文件夹" => "open_folder",
+        "打开文件夹失败" => "failed_to_open_folder",
+        "打开最近文件" => "open_recent_file",
+        "打开目录" => "open_folder_2",
+        "打开目录失败" => "failed_to_open_folder_2",
+        "打开运行对话框失败" => "failed_to_open_run_dialog",
+        "扫描" => "scan",
+        "扫描失败" => "scan_failed",
+        "扫描完成" => "scan_finished",
+        "扫描已被新的请求取代" => "scan_was_superseded_by_a_new_request",
+        "扫描文件" => "scan_file",
+        "报告历史（双击直接打开）" => "report_history_double_click_to_open",
+        "持久性" => "persistence",
+        "挂起进程" => "suspend_process",
+        "挂起进程失败" => "failed_to_suspend_process",
+        "按住拖动十字星到目标窗口以定位进程" => {
+            "drag_the_crosshair_onto_a_target_window_fed89c35"
+        }
+        "按工具启动次数排序" => "sort_by_launch_count",
+        "捐赠开发" => "donate_d",
+        "接口别名" => "interface_alias",
+        "接口索引" => "interface_index",
+        "接口索引:" => "interface_index_2",
+        "接收" => "received_2",
+        "控制台" => "console",
+        "控制台已重启。" => "console_restarted",
+        "描述" => "description",
+        "提交可用" => "commit_available",
+        "提交总量" => "commit_total",
+        "提示: 双击日志行可查看详细信息。" => {
+            "tip_double_click_a_log_row_to_view_details"
+        }
+        "提示: 输入 RVA 后点击转换可计算 VA / ReVA / Raw。" => {
+            "tip_enter_an_rva_and_click_convert_to_co_7252cb53"
+        }
+        "插件" => "plugins_p",
+        "插件文件名" => "plugin_file_name",
+        "插件管理" => "plugin_manager",
+        "搜索" => "search",
+        "搜索内存" => "search_memory",
+        "搜索功能：" => "search_features",
+        "搜索历史" => "search_history",
+        "搜索历史：" => "search_history_2",
+        "搜索字符串..." => "search_strings",
+        "搜索模块/句柄" => "search_modules_handles",
+        "摘要" => "summary",
+        "操作" => "action",
+        "操作:" => "action_2",
+        "操作数:" => "operands",
+        "操作符:" => "operators",
+        "常量工具" => "constant_utils",
+        "访问掩码" => "access_mask",
+        "操作系统" => "os",
+        "支持方法" => "supported_methods",
+        "收到: " => "received_3",
+        "收集所有" => "collect_all",
+        "收集结果" => "collection_results",
+        "数值溢出" => "numeric_overflow",
+        "数学计算" => "math_calculator",
+        "数据" => "data",
+        "数据:" => "data_2",
+        "数据RVA" => "data_rva",
+        "数据收集" => "data_collection",
+        "数据收集器" => "data_collector",
+        "数据收集完成" => "data_collection_finished",
+        "数据类别" => "data_categories",
+        "数量" => "count",
+        "文件" => "file",
+        "文件偏移" => "file_offset",
+        "文件句柄" => "file_handle",
+        "文件后缀" => "file_extensions",
+        "文件在扫描过程中发生变化，请重新打开" => {
+            "file_changed_during_scanning_please_reopen_it"
+        }
+        "文件大小" => "file_size",
+        "文件夹" => "folder",
+        "文件夹路径：" => "folder_path",
+        "文件对象/DLL 基址" => "file_object_dll_base",
+        "文件扫描" => "file_scanner",
+        "文件扫描服务已停止" => "file_scanner_service_stopped",
+        "文件挂起" => "pending_file_operations",
+        "文件描述" => "file_description",
+        "文件数" => "file_count",
+        "文件数：" => "files",
+        "文件管理" => "file_manager",
+        "文件类型" => "file_type",
+        "文件系统" => "file_system",
+        "文件解锁" => "file_unlock",
+        "文件读写" => "file_read_write",
+        "文件路径" => "file_path",
+        "文件路径:" => "file_path_2",
+        "文字:" => "text",
+        "文字编码" => "text_encoding",
+        "文本" => "text_2",
+        "文本视图" => "text_view",
+        "文档手册" => "manuals",
+        "方向" => "direction",
+        "方向:" => "direction_2",
+        "方法" => "method",
+        "无" => "none",
+        "无效的 AccessMask" => "invalid_accessmask",
+        "无数据" => "no_data",
+        "无法打开进程（权限不足）" => "unable_to_open_process_access_denied",
+        "无法获取进程路径" => "cannot_obtain_process_path",
+        "无法解析" => "cannot_parse",
+        "无法读取 PEB（权限不足或进程已退出）" => {
+            "unable_to_read_peb_access_denied_or_proc_593be691"
+        }
+        "无法读取 PEB（权限不足）" => "unable_to_read_peb_access_denied",
+        "无法读取 TEB（权限不足或线程已退出）" => {
+            "unable_to_read_teb_access_denied_or_thre_a0472d40"
+        }
+        "无法读取环境变量（权限不足或进程已退出）" => {
+            "unable_to_read_environment_variables_acc_31e57436"
+        }
+        "无法读取进程令牌（权限不足）" => {
+            "unable_to_read_process_token_access_denied"
+        }
+        "日志" => "logs",
+        "日志分析" => "log_analysis",
+        "日志详细信息" => "log_details",
+        "时 间" => "time",
+        "时间戳" => "timestamp",
+        "时间日期" => "date_and_time",
+        "明文:" => "plaintext",
+        "映像加载" => "image_load",
+        "映像基址" => "image_base",
+        "映射范围" => "mapping_range",
+        "是" => "yes",
+        "显示名称" => "display_name",
+        "显示已退出进程" => "show_exited_processes",
+        "显示数据已截断：每表最多 100,000 行 / 32 MB，每单元格最多 16 KB" => {
+            "displayed_data_truncated_max_100_000_row_1fd3eaca"
+        }
+        "暂停" => "pause",
+        "暂停开始时间" => "pause_start_time",
+        "暂停开始时间:" => "pause_start",
+        "暂停结束时间" => "pause_end_time",
+        "暂停结束时间:" => "pause_end",
+        "暂无内容" => "no_content",
+        "暂无历史记录" => "no_history",
+        "暂无垃圾文件，点击“扫描”开始扫描。" => {
+            "no_junk_files_click_scan_to_start"
+        }
+        "暂无报告历史" => "no_report_history",
+        "暂无排除目录" => "no_excluded_folders",
+        "暂无收集结果" => "no_collection_results",
+        "暂无数据" => "no_data_2",
+        "暂无文件" => "no_files",
+        "暗黑模式" => "dark_mode",
+        "更新仓库" => "update_repository",
+        "更新类型" => "update_type",
+        "最后关机" => "last_shutdown",
+        "最后更新" => "last_updated",
+        "最大保护" => "max_protection",
+        "最大化" => "maximize",
+        "最大化窗口" => "maximize_window",
+        "最小化" => "minimize",
+        "最小化窗口" => "minimize_window",
+        "最近打开" => "recent_files",
+        "最近文件" => "recent_files",
+        "最近错误: 无" => "recent_errors_none",
+        "有符号" => "signed",
+        "服务" => "service",
+        "服务名:" => "service_name",
+        "服务模块" => "service_module",
+        "服务管理" => "services",
+        "未匹配位" => "unmatched_bits",
+        "未找到工具路径，请在工具库设置中配置目录" => {
+            "tool_path_not_found_configure_the_folder_fec1fb0d"
+        }
+        "未找到线程信息（进程可能已退出或权限不足）" => {
+            "thread_information_not_found_process_may_03e32356"
+        }
+        "未知命令" => "unknown_command",
+        "未知错误代码" => "unknown_error_code",
+        "本地地址" => "local_address",
+        "本地端口" => "local_port",
+        "本地端口:" => "local_port_2",
+        "杀软管理" => "antivirus_manager",
+        "条" => "items",
+        "条件" => "condition",
+        "条数" => "count_2",
+        "条目值" => "entry_value",
+        "条目物理地址" => "entry_physical_address",
+        "来源" => "source",
+        "松开鼠标以扫描该文件" => "release_to_scan_this_file",
+        "枚举句柄需要更高权限，当前暂未实现" => {
+            "enumerating_handles_requires_higher_priv_99b4d26d"
+        }
+        "架构" => "architecture",
+        "查看 CR3" => "view_cr3",
+        "查看 网络连接" => "view_network_connections",
+        "查看IO派遣函数" => "view_io_dispatch",
+        "查看PEB" => "view_peb",
+        "查看内存" => "view_memory",
+        "查看内核回调表" => "view_kernel_callbacks",
+        "查看占用" => "view_usage",
+        "查看句柄" => "view_handles",
+        "查看安全" => "view_security",
+        "查看对象信息" => "view_object_info",
+        "查看文件属性" => "view_file_properties",
+        "查看服务" => "view_services",
+        "查看模块" => "view_modules",
+        "查看派遣函数" => "view_dispatch",
+        "查看环境变量" => "view_environment",
+        "查看窗口信息" => "view_window_info",
+        "窗口信息" => "window_information",
+        "窗口标题" => "window_title",
+        "窗口类名" => "window_class",
+        "窗口样式表" => "window_style",
+        "扩展样式表" => "window_exstyle",
+        "激活窗口" => "activate_window",
+        "冻结窗口" => "freeze_window",
+        "窗口已冻结" => "window_frozen",
+        "窗口样式已修改" => "window_style_modified",
+        "窗口已修改" => "window_modified",
+        "显示窗口" => "show_window",
+        "隐藏窗口" => "hide_window",
+        "闪烁窗口" => "flash_window",
+        "取消置顶" => "cancel_topmost",
+        "移动到屏幕外" => "move_offscreen",
+        "移回到屏幕内" => "move_onscreen",
+        "窗口其它操作" => "other_window_operations",
+        "查看窗口列表" => "view_window_list",
+        "查看类型方法" => "view_type_methods",
+        "查看线程" => "view_threads",
+        "查看网络连接" => "view_network_connections_2",
+        "查看设备列表" => "view_device_list",
+        "查看详情" => "view_details",
+        "查看进程页表" => "view_process_page_tables",
+        "Dump内存" => "dump_memory",
+        "扫描模块内存" => "scan_module_memory",
+        "修改内存属性" => "modify_memory_protect",
+        "定位内存" => "locate_memory",
+        "定位内存地址" => "locate_memory_address",
+        "请输入要定位的内存地址:" => "locate_memory_prompt",
+        "无效的内存地址" => "invalid_memory_address",
+        "未找到该地址所在的内存区域" => "memory_region_not_found",
+        "关闭连接" => "close_connection",
+        "关闭连接需要管理员权限，请以管理员身份运行" => {
+            "close_connection_requires_admin"
+        }
+        "动态刷新（1秒）" => "dynamic_refresh_1s",
+        "连接已关闭" => "connection_closed",
+        "仅支持关闭 IPv4 TCP 连接" => "close_connection_unsupported",
+        "隐藏未提交内存" => "hide_uncommitted_memory",
+        "隐藏不可执行内存" => "hide_non_executable_memory",
+        "隐藏非模块内存" => "hide_non_module_memory",
+        "内存信息" => "memory_information",
+        "描述信息" => "description_info",
+        "该内存区域没有可显示的文件属性" => "memory_no_file_properties",
+        "标准监控:" => "standard_monitoring",
+        "标志" => "flags",
+        "标签" => "tag",
+        "标题" => "title",
+        "格式:" => "format",
+        "桌面图标" => "desktop_icons",
+        "检查更新..." => "check_for_updates",
+        "发现新版本" => "update_available",
+        "检查更新失败: 更新请求失败" => "update_check_failed_update_request_failed",
+        "当前已是最新版本" => "update_up_to_date",
+        "模块" => "module",
+        "模块句柄" => "module_handle",
+        "模块名" => "module_name",
+        "模块和句柄" => "modules_and_handles",
+        "模型" => "model",
+        "正则" => "regex",
+        "正在以新权限重启..." => "restarting_with_new_privileges",
+        "正在导出" => "exporting",
+        "正在扫描" => "scanning",
+        "正在清理..." => "cleaning",
+        "正在采样系统信息..." => "sampling_system_information",
+        "此功能尚未实现" => "this_feature_is_not_implemented_yet",
+        "此功能页面尚未实现" => "this_feature_page_is_not_implemented_yet",
+        "段" => "segments",
+        "段名" => "section_name_2",
+        "段数" => "section_count",
+        "永久" => "permanent",
+        "永久禁用" => "permanently_disable",
+        "永久路由" => "persistent_route",
+        "汇编" => "assemble",
+        "汇编工具" => "assembler",
+        "没有匹配的功能" => "no_matching_features",
+        "注册表" => "registry",
+        "注册表管理" => "registry_manager",
+        "注销登录" => "sign_out",
+        "流 / 表" => "stream_table",
+        "流量统计" => "traffic_stats",
+        "流量详情" => "traffic_details",
+        "浅色模式" => "light_mode",
+        "浏览... ▾" => "browse",
+        "浏览..." => "browse_2",
+        "消息ID" => "message_id",
+        "消息钩子" => "message_hooks",
+        "深色模式" => "dark",
+        "添加..." => "add",
+        "添加原子" => "add_atom",
+        "添加原子..." => "add_atom_2",
+        "添加环境变量" => "add_environment_variable",
+        "添加目录..." => "add_folder",
+        "添加目录" => "add_folder",
+        "转到服务" => "goto_service",
+        "排除所有固定磁盘" => "exclude_all_fixed_drives",
+        "添加规则" => "add_rule",
+        "清理" => "clean",
+        "清理注册表" => "clean_registry",
+        "清理设置" => "cleaner_settings",
+        "清理路径" => "clean_paths",
+        "清空" => "clear",
+        "清空变量" => "clear_variable",
+        "清空对话" => "clear_chat",
+        "清除" => "clear_3",
+        "清除缓存" => "clear_cache",
+        "缓存已清除" => "cache_cleared",
+        "源路径" => "source_path",
+        "演示" => "demo",
+        "点击功能名称跳转；Ctrl+F 搜索，Esc 关闭" => {
+            "click_a_feature_to_jump_ctrl_f_to_search_3f105248"
+        }
+        "点击填入搜索框" => "click_to_fill_search_box",
+        "热键" => "hotkey",
+        "热键ID" => "hotkey_id",
+        "热键对象 地址" => "hotkey_object_address",
+        "熵值" => "entropy",
+        "父窗口" => "parent_window",
+        "父窗口句柄" => "parent_window_handle",
+        "父进程ID" => "ppid",
+        "父进程名" => "parent_name",
+        "版本" => "version",
+        "物理内存" => "physical_memory",
+        "物理内存可用" => "physical_memory_available",
+        "物理内存总量" => "physical_memory_total",
+        "物理地址" => "physical_address",
+        "物理地址:" => "physical_address_2",
+        "物理地址转虚拟地址" => "physical_to_virtual",
+        "特权" => "privileges",
+        "状态" => "status",
+        "环境变量" => "environment",
+        "生成.." => "build",
+        "用户" => "user",
+        "用户名" => "username",
+        "用户地址空间" => "user_address_space",
+        "用户态时间" => "user_time",
+        "用户管理" => "users",
+        "电源" => "power",
+        "电源设置" => "power_settings",
+        "界面外观" => "appearance_2",
+        "病毒库" => "virus_database",
+        "监控事件" => "monitor_events",
+        "监控回调" => "monitor_callbacks",
+        "目录" => "directory",
+        "目标" => "target",
+        "目标定位启动失败" => "failed_to_start_locator",
+        "目标定位失败" => "locator_failed",
+        "目标定位已关闭" => "window_locator_stopped",
+        "目标定位已开启：点击目标窗口以定位进程，按 Esc 取消"
+        | "按住十字星拖到目标窗口并松开以定位进程，按 Esc 取消" => {
+            "locator_active_click_a_window_to_locate_7b2c49d7"
+        }
+        "目标路径" => "target_path",
+        "硬件 ID:" => "hardware_id",
+        "硬件信息" => "hardware_information",
+        "确定" => "ok",
+        "磁盘" => "disks",
+        "磁盘写入" => "disk_write",
+        "磁盘管理" => "disk_management",
+        "磁盘读取" => "disk_read",
+        "示例" => "example",
+        "示例1:" => "example_1",
+        "示例2:" => "example_2",
+        "示例3:" => "example_3",
+        "禁用更新" => "disable_update",
+        "禁用防火墙" => "disable_firewall",
+        "移除此历史记录" => "remove_this_history_item",
+        "程序" => "program",
+        "程序:" => "program_2",
+        "程序日志" => "application_log",
+        "程序管理" => "programs",
+        "程序路径:" => "program_path",
+        "空格" => "space",
+        "窗口" => "window",
+        "窗口列表" => "window_list",
+        "窗口定时器" => "window_timers",
+        "窗口文本:" => "window_text",
+        "窗口文本已修改" => "window_text_modified",
+        "窗口置顶" => "always_on_top",
+        "窗口透明度:" => "window_opacity",
+        "窗口透明度和背景蒙层浓度实时生效，保存后保留；其他外观设置重启后生效。" => {
+            "opacity_and_overlay_strength_apply_immed_6e17ba29"
+        }
+        "端口" => "ports",
+        "端口:" => "port",
+        "端口扫描" => "port_scan",
+        "符号" => "symbol",
+        "符号仓库" => "symbol_store",
+        "符号管理" => "symbol_manager",
+        "筛选:" => "filter",
+        "签名" => "signature",
+        "签名信息" => "signature_info",
+        "简体中文" => "simplified_chinese",
+        "类名" => "class_name",
+        "类型" => "type",
+        "类型:" => "type_2",
+        "类型名称" => "type_name",
+        "类型对象" => "type_object",
+        "类型索引" => "type_index",
+        "系统" => "system",
+        "系统信息" => "system_information",
+        "系统回调" => "system_callbacks",
+        "系统大内存池" => "large_system_pool",
+        "系统工具" => "system_tools",
+        "系统拦截" => "system_intercept",
+        "系统拦截已停止" => "system_interception_stopped",
+        "系统日志" => "system_log",
+        "系统更新" => "windows_update",
+        "系统根目录" => "system_root",
+        "系统检测" => "system_check",
+        "系统检测报告" => "system_check_report",
+        "系统热键" => "system_hotkeys",
+        "系统版本" => "windows_version",
+        "系统线程" => "system_threads",
+        "系统锁定" => "lock_workstation",
+        "索引" => "index_2",
+        "级别" => "level",
+        "线程" => "threads_2",
+        "线程ID" => "tid",
+        "线程信息" => "thread_information",
+        "线程信息: 请在进程属性窗口中查看线程。" => {
+            "thread_info_view_threads_in_the_process_2fbe5d93"
+        }
+        "线程入口" => "thread_entry",
+        "线程入口别名" => "thread_entry_alias",
+        "线程对象" => "thread_object",
+        "线程数:" => "threads_3",
+        "组策略" => "group_policy",
+        "绑定" => "binding",
+        "绑定IAT" => "bound_iat",
+        "结束地址" => "end_address",
+        "结束地址:" => "end_address_2",
+        "结束资源管理器" => "stop_explorer",
+        "结束进程" => "terminate_process",
+        "结束进程失败" => "failed_to_terminate_process",
+        "结束进程树" => "terminate_process_tree",
+        "结束进程树失败" => "failed_to_terminate_process_tree",
+        "结构化解析限制为 256 MB，哈希值覆盖完整文件" => {
+            "structured_parsing_limited_to_256_mb_ha_db31e939"
+        }
+        "结果" => "result",
+        "编程助手" => "coderkit",
+        "编译号" => "build_2",
+        "编译错误: 无法识别的指令" => "compile_error_unrecognized_instruction",
+        "编辑" => "edit_e",
+        "编辑内存" => "edit_memory_3",
+        "反汇编地址" => "disassemble_address",
+        "加载符号" => "load_symbols",
+        "编辑文件" => "edit_file",
+        "编辑规则" => "edit_rule",
+        "编辑路由" => "edit_route",
+        "添加路由" => "add_route",
+        "复制路由" => "copy_route",
+        "删除路由" => "delete_route",
+        "禁用路由" => "disable_route",
+        "恢复路由" => "restore_route",
+        "临时" => "route_temporary",
+        "持久" => "route_persistent",
+        "删除过滤器" => "delete_filter",
+        "友好名称" => "friendly_name",
+        "上下文" => "context",
+        "Filter Driver Block" => "filter_driver_block",
+        "Miniport Block" => "miniport_block",
+        "发送处理函数" => "send_handler",
+        "接收处理函数" => "receive_handler",
+        "禁用 Callout" => "disable_callout",
+        "启用 Callout" => "enable_callout",
+        "删除Callout" => "delete_callout",
+        "编辑防火墙规则" => "edit_firewall_rule",
+        "缺少 )" => "missing",
+        "缺少数据表" => "missing_table",
+        "缺少网格数据" => "missing_grid_data",
+        "网关" => "gateway",
+        "网关:" => "gateway_2",
+        "网络" => "network",
+        "网络掩码" => "netmask",
+        "网络掩码:" => "subnet_mask",
+        "网络目标" => "network_destination",
+        "网络目标:" => "destination",
+        "网络管理" => "network_manager",
+        "网络连接" => "network_connections",
+        "网络驱动器" => "network_drive",
+        "耗时" => "elapsed",
+        "自动检测" => "auto_detect",
+        "自定义目录" => "custom_folders",
+        "节" => "section",
+        "范围:" => "range",
+        "蓝屏" => "blue_screen",
+        "蓝屏日志" => "blue_screen_log",
+        "虚拟内存可用" => "virtual_memory_available",
+        "虚拟内存总量" => "virtual_memory_total",
+        "虚拟地址" => "virtual_address",
+        "虚拟地址:" => "virtual_address_2",
+        "虚拟地址转物理地址" => "virtual_to_physical",
+        "虚拟大小" => "virtual_size",
+        "表达式:" => "expression",
+        "表达式不完整" => "incomplete_expression",
+        "规则名称" => "rule_name",
+        "规则名称:" => "rule_name_2",
+        "规则管理" => "rules",
+        "视图" => "view",
+        "解析器无法处理此文件" => "parser_cannot_handle_this_file",
+        "解析结果:" => "parsed_result",
+        "解锁" => "unlock",
+        "解锁全部" => "unlock_all",
+        "计划任务" => "scheduled_tasks",
+        "计算器" => "calculator",
+        "计算机名" => "computer_name",
+        "记事本打开" => "open_in_notepad",
+        "记录工具运行次数" => "track_tool_launch_count",
+        "设备:" => "device",
+        "设备列表" => "device_list",
+        "设备句柄:" => "device_handle",
+        "设备名" => "device_name",
+        "设备对象" => "device_object",
+        "设备管理" => "device_manager",
+        "设备类型" => "device_type",
+        "设置" => "settings",
+        "访问" => "access",
+        "访问时间" => "accessed",
+        "访问权限" => "access_rights",
+        "访问权限:" => "access_2",
+        "证书管理" => "certificates",
+        "详情" => "details",
+        "详细" => "details_2",
+        "详细信息" => "details_3",
+        "详细：" => "details_4",
+        "语言" => "language",
+        "请先勾选要收集的数据类别" => "select_data_categories_first",
+        "请先在进程列表中选择一个进程，再打开地图" => {
+            "select_a_process_in_the_process_list_bef_81faf68c"
+        }
+        "请先开始收集" => "start_collection_first",
+        "请先扫描垃圾文件" => "scan_for_junk_files_first",
+        "请选择一个进程" => "select_a_process",
+        "请选择要扫描的文件" => "select_a_file_to_scan",
+        "读取" => "read",
+        "读取数据" => "read_data",
+        "调用" => "call",
+        "调用 IOCTL..." => "invoke_ioctl",
+        "调用成功" => "call_succeeded",
+        "调试器:" => "debugger",
+        "调试回调" => "debug_callbacks",
+        "调试目录" => "debug_directory",
+        "调试组件" => "debug_components",
+        "资源监视" => "resource_monitor",
+        "资源目录" => "resource_directory",
+        "起始地址" => "start_address",
+        "起始地址:" => "start_address_2",
+        "跃点数" => "metric",
+        "跃点数:" => "metric_2",
+        "跟随系统" => "system_2",
+        "路径" => "path",
+        "路径为空" => "path_is_empty",
+        "路由已更新" => "route_updated",
+        "路由表" => "route_table",
+        "转到进程" => "go_to_process",
+        "转到进程..." => "go_to_process_3",
+        "转存到文件" => "dump_to_file",
+        "转换" => "convert",
+        "输入 .help 查看帮助。" => "type_help_for_help",
+        "输入中文、英文或功能名称" => "enter_chinese_english_or_feature_name",
+        "输入命令..." => "enter_command",
+        "对应文本" => "corresponding_text",
+        "输入调试命令，例如 db 0x1000 L80" => "memrw_command_hint",
+        "未提交更改" => "memrw_uncommitted_changes",
+        "example: 90 90 90/u1(0x01)/u2(0x0102)/u4(0x123)/u8(...)" => "memrw_data_hint",
+        "输入命令:" => "command_2",
+        "输入命令后回车执行，输入 .help 查看帮助。" => {
+            "type_a_command_and_press_enter_type_help_46d746a6"
+        }
+        "输入或选择文件路径..." => "enter_or_select_a_file_path",
+        "输入数据:" => "input_data",
+        "输入机器码字节..." => "enter_machine_code_bytes",
+        "输入汇编指令，例如:\nmov rax, 0x1234\nret" => {
+            "enter_assembly_instructions_e_g_mov_rax_f7d59408"
+        }
+        "输入清理路径，每行一个..." => "enter_clean_paths_one_per_line",
+        "输入要写入的十六进制数据..." => "enter_hex_data_to_write",
+        "输入要过滤的文本..." => "enter_filter_text",
+        "输入过滤内容，按回车保存搜索记录..." => {
+            "enter_filter_text_press_enter_to_save_se_5c39372c"
+        }
+        "输入问题，按回车发送..." => "type_a_question_and_press_enter",
+        "输出长度:" => "output_length",
+        "过滤器:" => "filter_2",
+        "过滤规则" => "filter_rules",
+        "运行" => "run_2",
+        "冷月" => "theme_cold_moon",
+        "工装" => "theme_utility",
+        "极客" => "theme_geek",
+        "圣诞" => "theme_christmas",
+        "经典" => "theme_classic",
+        "强制运行" => "force_run",
+        "重置运行次数" => "reset_run_count",
+        "命令提示符" => "command_prompt_h",
+        "创建桌面快捷方式" => "create_desktop_shortcut_c",
+        "运行中" => "running",
+        "运行中..." => "running_2",
+        "运行时间" => "uptime",
+        "运行次数" => "run_count",
+        "返回字节数=" => "bytes_returned",
+        "还原" => "restore",
+        "还原窗口" => "restore_window",
+        "进程" => "process",
+        "进程 ID" => "process_id",
+        "进程ID" => "pid",
+        "进程ID,线程ID" => "pid_tid",
+        "进程ID:" => "pid_2",
+        "进程上下文" => "process_context",
+        "进程令牌" => "process_tokens",
+        "进程保护" => "process_protection",
+        "进程保护信息需要内核驱动支持" => {
+            "process_protection_information_requires_a8c72f36"
+        }
+        "进程保护需要内核驱动支持" => "process_protection_requires_the_kernel_driver",
+        "进程内存区域" => "process_memory_regions",
+        "进程内核" => "process_kernel",
+        "进程内核回调表" => "process_kernel_callbacks",
+        "进程列表" => "process_list",
+        "进程列表（平铺）" => "collection_process_list_flat",
+        "进程句柄" => "process_handles",
+        "进程名" => "process_name",
+        "进程名:" => "process_name_2",
+        "进程属性" => "process_properties",
+        "进程已重启" => "process_restarted_2",
+        "进程搜索" => "process_search",
+        "进程数" => "processes",
+        "进程数量" => "process_count",
+        "进程服务" => "process_services",
+        "进程树" => "process_tree",
+        "进程模块" => "process_modules",
+        "进程环境变量" => "process_environment",
+        "进程窗口" => "process_windows",
+        "进程线程" => "process_threads",
+        "进程路径" => "process_path",
+        "进程采集失败" => "process_collection_failed",
+        "远程地址" => "remote_address",
+        "远程端口" => "remote_port",
+        "远程端口:" => "remote_port_2",
+        "退出" => "exit_x",
+        "退出时间" => "exit_time",
+        "选中" => "selected_2",
+        "选择 WDM 驱动 INF 文件" => "select_wdm_driver_inf_file",
+        "选择 WDM 驱动 INF 文件..." => "select_wdm_driver_inf_file_2",
+        "选择图标" => "select_icon",
+        "选择文件夹" => "select_folder",
+        "选择文件夹..." => "select_folder_2",
+        "选择要扫描的文件" => "select_file_to_scan",
+        "选择要清理的文件夹" => "select_folder_to_clean",
+        "选择调试器程序" => "select_debugger_program",
+        "选择进程(PID)" => "select_process_pid",
+        "选择驱动文件" => "select_driver_file",
+        "选项" => "options",
+        "通配符" => "wildcard",
+        "逻辑处理器" => "logical_processors",
+        "部分完成（其余需要内核驱动支持）" => {
+            "partially_completed_rest_requires_kernel_driver"
+        }
+        "配置文件" => "profile",
+        "配置文件:" => "profile_2",
+        "重启失败" => "restart_failed",
+        "重启资源管理器" => "restart_explorer",
+        "重启进程" => "restart_process",
+        "重启进程失败" => "failed_to_restart_process",
+        "重定位偏移" => "relocation_offset",
+        "重定位表" => "relocation_table",
+        "重新启用（删除拦截规则）" => "re_enable_remove_block_rules",
+        "重置" => "reset",
+        "钩子" => "hook",
+        "链接" => "link",
+        "错误" => "error",
+        "错误消息:" => "error_message",
+        "镜像劫持" => "image_hijack",
+        "长度" => "length",
+        "长度:" => "length_2",
+        "间隔时间" => "interval",
+        "防火墙" => "firewall",
+        "防火墙规则已保存" => "firewall_rule_saved",
+        "附加信息" => "additional_info",
+        "附近 数据" => "nearby_data",
+        "除零" => "division_by_zero",
+        "需要内核驱动支持" => "requires_kernel_driver_support",
+        "非分页池" => "non_paged_pool",
+        "页帧地址" => "page_frame_address",
+        "页面大小" => "page_size",
+        "顶层" => "top",
+        "项" => "items_2",
+        "项大小" => "item_size",
+        "项目" => "item",
+        "预览..." => "preview",
+        "额外监控:" => "extra_monitoring",
+        "驱动信息" => "driver_information",
+        "驱动列表" => "driver_list",
+        "驱动器" => "drive",
+        "驱动对象" => "driver_object",
+        "驱动工具箱" => "driver_toolkit",
+        "驱动文件:" => "driver_file",
+        "驱动服务" => "driver_service",
+        "驱动管理" => "driver_manager",
+        "驱动路径" => "driver_path",
+        "高" => "high",
+        "高级设置" => "advanced_settings",
+        "默认" => "default",
+        "默认以浮动窗口显示控制台" => "show_console_as_floating_window_by_default",
+        "默认启用" => "enabled_by_default",
+        "默认编码:" => "default_encoding",
+        "线程栈" => "thread_stack",
+        "线程已挂起" => "thread_suspended",
+        "挂起线程失败" => "failed_to_suspend_thread",
+        "线程已恢复" => "thread_resumed",
+        "恢复线程失败" => "failed_to_resume_thread",
+        "线程已结束" => "thread_terminated",
+        "结束线程失败" => "failed_to_terminate_thread",
+        "线程ID不可用" => "thread_id_unavailable",
+        "移除钩子" => "gui_remove_hook",
+        "仅显示全局钩子" => "gui_global_hooks_only",
+        "扫描模块文件" => "gui_scan_module_file",
+        "扫描进程文件" => "gui_scan_process_file",
+        "查看物理内存" => "view_physical_memory",
+        "查看虚拟内存" => "view_virtual_memory",
+        "在范围内搜索内存" => "search_memory_in_range",
+        "查看进程" => "view_process_v",
+        "已隐藏系统模块" => "system_modules_hidden",
+        "已显示系统模块" => "system_modules_shown",
+        "The operation completed successfully." => "ntstatus_desc_success",
+        "The caller specified WaitAny for WaitType and one of the dispatcher objects became signaled." => {
+            "ntstatus_desc_wait_any"
+        }
+        "The file or directory is not a reparse point." => "ntstatus_desc_abandoned",
+        "A timeout status code." => "ntstatus_desc_timeout",
+        "The operation that was requested is pending completion." => "ntstatus_desc_pending",
+        "Access is denied." => "ntstatus_desc_access_denied",
+        "The operation was unsuccessful." => "ntstatus_desc_unsuccessful",
+        "The requested operation is not implemented." => "ntstatus_desc_not_implemented",
+        "The instruction at 0x%p referenced memory at 0x%p. The memory could not be %s." => {
+            "ntstatus_desc_access_violation"
+        }
+        "An invalid HANDLE was specified." => "ntstatus_desc_invalid_handle",
+        "An invalid parameter was passed to a service or function." => {
+            "ntstatus_desc_invalid_parameter"
+        }
+        "The file does not exist." => "ntstatus_desc_no_such_file",
+        "Not enough virtual memory or paging file quota is available to complete the specified operation." => {
+            "ntstatus_desc_no_memory"
+        }
+        "The object name is not found." => "ntstatus_desc_object_name_not_found",
+        "The object path is not found." => "ntstatus_desc_object_path_not_found",
+        "A file cannot be opened because the share access flags are incompatible." => {
+            "ntstatus_desc_sharing_violation"
+        }
+        "Insufficient system resources exist to complete the API." => {
+            "ntstatus_desc_insufficient_resources"
+        }
+        "The request is not supported." => "ntstatus_desc_not_supported",
+        "The I/O request was canceled." => "ntstatus_desc_cancelled",
+        "The program can't start because a required DLL is missing." => {
+            "ntstatus_desc_dll_not_found"
+        }
+        "The system detected an overrun of a stack-based buffer in this application." => {
+            "ntstatus_desc_stack_buffer_overrun"
+        }
+        "An assertion failure has occurred." => "ntstatus_desc_assertion_failure",
+        "A breakpoint has been reached." => "ntstatus_desc_breakpoint",
+        "Performs no operation." => "msgdesc_0000",
+        "Sent when an application requests that a window be created." => "msgdesc_0001",
+        "Sent when a window is being destroyed." => "msgdesc_0002",
+        "Sent after a window has been moved." => "msgdesc_0003",
+        "Sent after the size of a window has changed." => "msgdesc_0005",
+        "Sent when a window is being activated or deactivated." => "msgdesc_0006",
+        "Sent after a window gains the keyboard focus." => "msgdesc_0007",
+        "Sent immediately before a window loses the keyboard focus." => "msgdesc_0008",
+        "Sent when a window is enabled or disabled." => "msgdesc_000a",
+        "Sent to enable or disable redrawing of a window." => "msgdesc_000b",
+        "Sets the text of a window." => "msgdesc_000c",
+        "Copies the text of a window into a caller-supplied buffer." => "msgdesc_000d",
+        "Returns the length, in characters, of the text of a window." => "msgdesc_000e",
+        "Sent when the system or another application makes a request to paint part of a window." => {
+            "msgdesc_000f"
+        }
+        "Sent as a signal that a window or an application should terminate." => "msgdesc_0010",
+        "Sent when the user chooses to end the session or an application calls ExitWindows." => {
+            "msgdesc_0011"
+        }
+        "Indicates a request to terminate an application." => "msgdesc_0012",
+        "Sent when the user chooses to end the session while a window is minimized." => {
+            "msgdesc_0013"
+        }
+        "Sent when the window background must be erased." => "msgdesc_0014",
+        "Sent when the system color settings change." => "msgdesc_0015",
+        "Sent to an application when the system is ending the session." => "msgdesc_0016",
+        "Sent to a window when the window is about to be hidden or shown." => "msgdesc_0018",
+        "Sent to all top-level windows when the system configuration changes." => "msgdesc_001a",
+        "Sent to all top-level windows when a device mode setting changes." => "msgdesc_001b",
+        "Sent when a window belonging to a different application than the active window is about to be activated." => {
+            "msgdesc_001c"
+        }
+        "Sent to all top-level windows when the font resource pool changes." => "msgdesc_001d",
+        "Sent to all top-level windows when the system time changes." => "msgdesc_001e",
+        "Sent to cancel certain modes, such as mouse capture." => "msgdesc_001f",
+        "Sent if the mouse causes the cursor to move within a window and mouse input is not captured." => {
+            "msgdesc_0020"
+        }
+        "Sent when the cursor is in an inactive window and the user presses a mouse button." => {
+            "msgdesc_0021"
+        }
+        "Sent to a child window when the user clicks the window title bar or a control." => {
+            "msgdesc_0022"
+        }
+        "Sent by a CBT application to detect when the user moves through a dialog box." => {
+            "msgdesc_0023"
+        }
+        "Sent to a window when the size or position of the window is about to change." => {
+            "msgdesc_0024"
+        }
+        "Sent to a dialog box procedure to set the keyboard focus to a different control." => {
+            "msgdesc_0028"
+        }
+        "Sent to the parent window of an owner-drawn control when the control needs to be drawn." => {
+            "msgdesc_002b"
+        }
+        "Sent to the parent window of an owner-drawn control when it is first created." => {
+            "msgdesc_002c"
+        }
+        "Sent to the parent window of an owner-drawn control when the control is destroyed." => {
+            "msgdesc_002d"
+        }
+        "Sets the font that a control is to use when drawing text." => "msgdesc_0030",
+        "Retrieves the font with which the control is currently drawing its text." => {
+            "msgdesc_0031"
+        }
+        "Associates a hot key with a window." => "msgdesc_0032",
+        "Retrieves the hot key associated with a window." => "msgdesc_0033",
+        "Sent to a minimized window when the icon is to be drawn." => "msgdesc_0037",
+        "Sent to determine the relative position of a new item in a sorted owner-drawn list box." => {
+            "msgdesc_0039"
+        }
+        "Sent when the system is running low on memory." => "msgdesc_0041",
+        "Sent to a window whose size, position, or place in the Z order is about to change." => {
+            "msgdesc_0046"
+        }
+        "Sent to a window whose size, position, or place in the Z order has changed." => {
+            "msgdesc_0047"
+        }
+        "Sent when the system is about to enter a power-saving mode." => "msgdesc_0048",
+        "Sent when an application passes data to another application." => "msgdesc_004a",
+        "Notifies an application when the user cancels journaling." => "msgdesc_004b",
+        "Sent by a common control to its parent window when an event has occurred." => {
+            "msgdesc_004e"
+        }
+        "Posted when the user changes the input language." => "msgdesc_0050",
+        "Sent after the input language changes." => "msgdesc_0051",
+        "Sent when an application has initialized a cardfile." => "msgdesc_0052",
+        "Indicates that the user pressed the F1 key." => "msgdesc_0053",
+        "Sent after the user logs on or off." => "msgdesc_0054",
+        "Determines whether a common control should send WM_NOTIFY or WM_COMMAND messages." => {
+            "msgdesc_0055"
+        }
+        "Notifies a window that the user clicked the right mouse button." => "msgdesc_007b",
+        "Sent when the window style is about to change." => "msgdesc_007c",
+        "Sent after the window style has changed." => "msgdesc_007d",
+        "Sent when the display resolution has changed." => "msgdesc_007e",
+        "Retrieves the handle of the icon associated with a window." => "msgdesc_007f",
+        "Associates a new icon with a window." => "msgdesc_0080",
+        "Sent when a window is first created." => "msgdesc_0081",
+        "Notifies a window that its nonclient area is being destroyed." => "msgdesc_0082",
+        "Sent when the size and position of a window client area must be calculated." => {
+            "msgdesc_0083"
+        }
+        "Sent to a window to determine which part of the nonclient area contains the cursor." => {
+            "msgdesc_0084"
+        }
+        "Sent when the frame of a window must be painted." => "msgdesc_0085",
+        "Sent to a window to change its active state." => "msgdesc_0086",
+        "Sent to the dialog box procedure associated with a control." => "msgdesc_0087",
+        "Sent to a window to paint nonclient areas asynchronously." => "msgdesc_0088",
+        "Posted when the user moves the cursor within the nonclient area." => "msgdesc_00a0",
+        "Posted when the user presses the left mouse button in the nonclient area." => {
+            "msgdesc_00a1"
+        }
+        "Posted when the user releases the left mouse button in the nonclient area." => {
+            "msgdesc_00a2"
+        }
+        "Posted when the user double-clicks the left mouse button in the nonclient area." => {
+            "msgdesc_00a3"
+        }
+        "Posted when the user presses the right mouse button in the nonclient area." => {
+            "msgdesc_00a4"
+        }
+        "Posted when the user releases the right mouse button in the nonclient area." => {
+            "msgdesc_00a5"
+        }
+        "Posted when the user double-clicks the right mouse button in the nonclient area." => {
+            "msgdesc_00a6"
+        }
+        "Posted when the user presses the middle mouse button in the nonclient area." => {
+            "msgdesc_00a7"
+        }
+        "Posted when the user releases the middle mouse button in the nonclient area." => {
+            "msgdesc_00a8"
+        }
+        "Posted when the user double-clicks the middle mouse button in the nonclient area." => {
+            "msgdesc_00a9"
+        }
+        "Posted when the user presses an X button in the nonclient area." => "msgdesc_00ab",
+        "Posted when the user releases an X button in the nonclient area." => "msgdesc_00ac",
+        "Posted when the user double-clicks an X button in the nonclient area." => "msgdesc_00ad",
+        "Sent to a window when a raw input device is connected or disconnected." => "msgdesc_00ff",
+        "Posted when a non-system key is pressed." => "msgdesc_0100",
+        "Posted when a non-system key is released." => "msgdesc_0101",
+        "Posted when a WM_KEYDOWN message is translated by TranslateMessage." => "msgdesc_0102",
+        "Posted when a dead key is translated by TranslateMessage." => "msgdesc_0103",
+        "Posted when the user presses a system key." => "msgdesc_0104",
+        "Posted when the user releases a system key." => "msgdesc_0105",
+        "Posted when a WM_SYSKEYDOWN message is translated by TranslateMessage." => "msgdesc_0106",
+        "Posted when a dead key is translated while the ALT key is down." => "msgdesc_0107",
+        "Posted to a window to request a Unicode character." => "msgdesc_0109",
+        "Sent immediately before the IME generates a composition string." => "msgdesc_010d",
+        "Sent when the IME composition ends." => "msgdesc_010e",
+        "Sent when the IME changes the composition string." => "msgdesc_010f",
+        "Sent to a dialog box before the dialog box is displayed." => "msgdesc_0110",
+        "Sent when the user selects a command item from a menu or control." => "msgdesc_0111",
+        "Sent when the user chooses a command from the Window menu." => "msgdesc_0112",
+        "Posted when the system timer expires." => "msgdesc_0113",
+        "Sent when a horizontal scroll bar is clicked." => "msgdesc_0114",
+        "Sent when a vertical scroll bar is clicked." => "msgdesc_0115",
+        "Sent when a menu is about to become active." => "msgdesc_0116",
+        "Sent when a drop-down menu or submenu is about to become active." => "msgdesc_0117",
+        "Sent when a touch gesture is detected." => "msgdesc_0119",
+        "Sent when the window should configure gesture support." => "msgdesc_011a",
+        "Sent to the owner window of a menu when the user selects a menu item." => "msgdesc_011f",
+        "Sent when a menu is active and the user presses a key that does not match a mnemonic." => {
+            "msgdesc_0120"
+        }
+        "Sent to the owner window of a modal dialog or menu when it enters an idle state." => {
+            "msgdesc_0121"
+        }
+        "Informs a window that the user released the right mouse button on a menu item." => {
+            "msgdesc_0122"
+        }
+        "Sent when the user drags a menu item." => "msgdesc_0123",
+        "Sent to the owner of a drag-and-drop menu when the mouse cursor enters a menu item." => {
+            "msgdesc_0124"
+        }
+        "Sent when a drop-down menu or submenu has been destroyed." => "msgdesc_0125",
+        "Sent when the user makes a selection in a menu." => "msgdesc_0126",
+        "Indicates that the UI state should be changed." => "msgdesc_0127",
+        "Sent to change the UI state of a window and all its child windows." => "msgdesc_0128",
+        "Retrieves the UI state of a window." => "msgdesc_0129",
+        "Sent to the parent window of a message box before it is drawn." => "msgdesc_0132",
+        "Sent to the parent window of an edit control before it is drawn." => "msgdesc_0133",
+        "Sent to the parent window of a list box before it is drawn." => "msgdesc_0134",
+        "Sent to the parent window of a button before it is drawn." => "msgdesc_0135",
+        "Sent to a dialog box before the dialog box is drawn." => "msgdesc_0136",
+        "Sent to the parent window of a scroll bar before it is drawn." => "msgdesc_0137",
+        "Sent to the parent window of a static control before it is drawn." => "msgdesc_0138",
+        "Posted when the mouse cursor moves over a window." => "msgdesc_0200",
+        "Posted when the user presses the left mouse button." => "msgdesc_0201",
+        "Posted when the user releases the left mouse button." => "msgdesc_0202",
+        "Posted when the user double-clicks the left mouse button." => "msgdesc_0203",
+        "Posted when the user presses the right mouse button." => "msgdesc_0204",
+        "Posted when the user releases the right mouse button." => "msgdesc_0205",
+        "Posted when the user double-clicks the right mouse button." => "msgdesc_0206",
+        "Posted when the user presses the middle mouse button." => "msgdesc_0207",
+        "Posted when the user releases the middle mouse button." => "msgdesc_0208",
+        "Posted when the user double-clicks the middle mouse button." => "msgdesc_0209",
+        "Sent to the focus window when the mouse wheel is rotated." => "msgdesc_020a",
+        "Posted when the user presses an X button." => "msgdesc_020b",
+        "Posted when the user releases an X button." => "msgdesc_020c",
+        "Posted when the user double-clicks an X button." => "msgdesc_020d",
+        "Sent to the focus window when the horizontal mouse wheel is rotated." => "msgdesc_020e",
+        "Sent to a parent window when a child window is created or destroyed." => "msgdesc_0210",
+        "Informs the main window procedure that a menu modal loop has been entered." => {
+            "msgdesc_0211"
+        }
+        "Informs the main window procedure that a menu modal loop has been exited." => {
+            "msgdesc_0212"
+        }
+        "Sent to an application when the right or left arrow key is used to switch between menus." => {
+            "msgdesc_0213"
+        }
+        "Sent to a window that the user is resizing." => "msgdesc_0214",
+        "Sent to the window that is losing the mouse capture." => "msgdesc_0215",
+        "Sent to a window that the user is moving." => "msgdesc_0216",
+        "Notifies applications of power management events." => "msgdesc_0218",
+        "Notifies an application of a change to the hardware configuration." => "msgdesc_0219",
+        "Creates a multiple-document interface child window." => "msgdesc_0220",
+        "Closes an MDI child window." => "msgdesc_0221",
+        "Activates an MDI child window." => "msgdesc_0222",
+        "Restores an MDI child window from maximized or minimized size." => "msgdesc_0223",
+        "Activates the next or previous MDI child window." => "msgdesc_0224",
+        "Maximizes an MDI child window." => "msgdesc_0225",
+        "Arranges all MDI child windows in a tile format." => "msgdesc_0226",
+        "Arranges all MDI child windows in a cascade format." => "msgdesc_0227",
+        "Arranges all minimized MDI child windows." => "msgdesc_0228",
+        "Retrieves the handle of the active MDI child window." => "msgdesc_0229",
+        "Replaces the menu of an MDI frame window." => "msgdesc_0230",
+        "Sent to a window when the user begins to move or resize the window." => "msgdesc_0231",
+        "Sent to a window when the user finishes moving or resizing the window." => "msgdesc_0232",
+        "Sent when the user drops a file on the window of an application." => "msgdesc_0233",
+        "Refreshes the menu of an MDI frame window." => "msgdesc_0234",
+        "Notifies the window when one or more touch points are moved." => "msgdesc_0240",
+        "Sent to an application when the IME window is activated." => "msgdesc_0281",
+        "Sent to an application to notify it of changes to the IME window." => "msgdesc_0282",
+        "Sent to an IME window to carry out the requested command." => "msgdesc_0283",
+        "Sent to an application when the IME cannot extend the composition window." => {
+            "msgdesc_0284"
+        }
+        "Sent to an application when the system selects a different IME." => "msgdesc_0285",
+        "Sent to an application when the IME receives a double-byte character." => "msgdesc_0286",
+        "Sent to an application to request an IME operation." => "msgdesc_0290",
+        "Posted when the mouse hovers over the client area of a window." => "msgdesc_02a1",
+        "Posted when the mouse leaves the client area of a window." => "msgdesc_02a3",
+        "Sent to a window to paint itself into a specified device context." => "msgdesc_0317",
+        "Sent to a window to paint its client area into a specified device context." => {
+            "msgdesc_0318"
+        }
+        "Notifies a window that the user generated an application command event." => "msgdesc_0319",
+        "Broadcast when a theme change has occurred." => "msgdesc_0320",
+        "Base value for private window messages." => "msgdesc_0400",
+        "Base value for application-defined window messages." => "msgdesc_8000",
+        "Highest value for application-defined window messages." => "msgdesc_ffff",
+        "今日上传" => "today_upload",
+        "今日下载" => "today_download",
+        "未发现开放端口" => "no_open_ports_found",
+        "开放端口" => "open_ports",
+        "无效的端口范围" => "invalid_port_range",
+        "无效的目标或端口" => "invalid_target_or_port",
+        "起始端口" => "start_port",
+        "结束端口" => "end_port",
+        "最近 30 天流量统计" => "traffic_recent_title",
+        "排名" => "rank",
+        "日期" => "date",
+        "上传" => "upload",
+        "下载" => "download",
+        "图表类型" => "chart_type",
+        "统计周期" => "stats_period",
+        "柱状图" => "bar_chart",
+        "折线图" => "line_chart",
+        "按进程统计" => "by_process",
+        "按IP端口统计" => "by_ip_port",
+        "IP端口" => "ip_port",
+        "清空统计" => "clear_stats",
+        "本机IP" => "local_ip",
+        "未获取到本机 IP 地址" => "no_local_ip",
+        "IP / 域名:" => "ip_domain",
+        "本机网段:" => "local_subnet",
+        "选择本机局域网网段..." => "select_local_subnet",
+        "解析主机名" => "resolve_hostname",
+        "探测存活" => "probe_alive",
+        "超时:" => "timeout",
+        "按 IP 分组显示" => "group_by_ip",
+        "IP 地址" => "ip_address",
+        "主机名" => "hostname",
+        "Banner 信息" => "banner_info",
+        "开始扫描" => "start_scan",
+        "就绪" => "ready",
+        "筛选显示" => "filter_display",
+        "拦截此值" => "intercept_this_value",
+        "导入日志..." => "import_log",
+        "导出日志..." => "export_log",
+        "导入日志" => "import_log",
+        "导出日志" => "export_log",
+        "查看调用栈" => "view_call_stack",
+        "逻辑与" => "logic_and",
+        "逻辑或" => "logic_or",
+        "IPV4" => "ipv4",
+        "IPV6" => "ipv6",
+        "TCP监听" => "tcp_listen",
+        "TCP连接" => "tcp_connection",
+        "UDP监听" => "udp_listen",
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn translations_are_complete() {
+        assert_eq!(translations().check(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn catalog_placeholders_are_not_quoted_literals() {
+        for (lang, text) in [
+            (LANG_EN, include_str!("../locales/en-US/app.ftl")),
+            (LANG_ZH, include_str!("../locales/zh-CN/app.ftl")),
+        ] {
+            for (index, line) in text.lines().enumerate() {
+                if line.contains("= { \"") && line.contains('$') {
+                    panic!(
+                        "{lang} line {} quotes a Fluent pattern containing a variable; placeholders would render literally: {line}",
+                        index + 1
+                    );
+                }
+            }
+        }
+    }
+}

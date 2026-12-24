@@ -1,0 +1,288 @@
+# OpenSysView 集中默认值配置。
+# 加载配置时以本文件默认值为基础，合并 config.toml 中的用户覆盖项；
+# 保存配置时只写入相对默认值的差异项，因此修改本文件后未覆盖的字段会自动采用新默认值。
+# 修改默认值方案时递增 version，便于追踪默认值方案版本。
+
+# 集中默认值版本。
+version = 1
+
+# 外观默认值：配色、字体与窗口透明度。
+[appearance]
+# 0 = 冷月, 1 = 工装, 2 = 经典, 3 = 极客
+theme_style = 0
+# 界面缩放档位。
+appearance_scale = 0
+# 字体档位。
+appearance_font = 0
+# 空字符串表示跟随当前主题的默认字体颜色。
+font_color = ""
+# 窗口不透明度百分比。
+opacity = "100"
+# 系统配色（浅色模式），索引含义见设置页“系统颜色修改”。
+system_colors_light = [
+  "#F03842", # 已删除 / 文件缺失
+  "#00FF00", # 新增项目
+  "#CCFFE5", # 运行中 / 可执行
+  "#B4E6E6", # 当前进程 / 结构信息
+  "#FFFFAA", # 非微软模块
+  "#F0F0F0", # 进程名 / 未启用字段
+  "#828282", # 禁用 / 暂停
+  "#F5F5F5", # 浅灰背景
+  "#D0D0FF", # 紫色背景
+  "#FFFFFF", # 白色背景
+]
+# 系统配色（深色模式）。
+system_colors_dark = [
+  "#7A2B31", # 已删除 / 文件缺失
+  "#1F6535", # 新增项目
+  "#2B4B3E", # 运行中 / 可执行
+  "#284A54", # 当前进程 / 结构信息
+  "#5B5027", # 非微软模块
+  "#353538", # 进程名 / 未启用字段
+  "#4B4B4F", # 禁用 / 暂停
+  "#2D2D30", # 浅灰背景
+  "#433B5C", # 紫色背景
+  "#252528", # 白色背景
+]
+
+# 调试符号服务器地址。
+[symbols]
+# Microsoft 官方符号服务器。
+microsoft_server = "https://msdl.microsoft.com/download/symbols"
+# 国内镜像符号服务器。
+cn_mirror_server = "http://msdl.blackint3.com:88/download/symbols"
+
+# 目录路径默认值。
+[paths]
+# 配置与数据根目录。
+appdata_dir = "%APPDATA%\\OpenSysView"
+# 滚动日志目录。
+log_dir = "%APPDATA%\\OpenSysView\\logs"
+# PDB 符号缓存目录。
+symbol_cache_dir = "%APPDATA%\\OpenSysView\\symbols"
+# 工具库目录。
+repo_dir = "%APPDATA%\\OpenSysView\\files"
+
+# 设置页默认值。
+[settings]
+# 设置页默认标签页索引。
+tab = 0
+# 是否启用资源管理器右键菜单。
+ctx_menu = false
+# 关闭主窗口时最小化到托盘。
+close_to_tray = false
+# 启动时最小化到托盘。
+start_tray = false
+# 随 Windows 启动。
+autostart = false
+# 启动时以管理员身份运行。
+run_admin = false
+# 单实例模式。
+single_instance = false
+# 默认进入内核模式（当前预留）。
+default_kernel_mode = false
+# 控制台窗口浮动显示。
+console_float = true
+# 调试模式：空白处右键继续向下传递，并绕过动作参数预检查。
+debug_pass_blank_context = false
+# 带过滤列表获得焦点时直接输入会聚焦过滤框。
+table_typing_focus_filter = true
+# 控制台日志级别：0=Error, 1=Warn, 2=Info, 3=Debug, 4=Trace。
+console_log_level = 2
+# 文件日志级别：0=Error, 1=Warn, 2=Info, 3=Debug, 4=Trace。
+file_log_level = 3
+# 符号服务器源索引。
+symbol_repo = 0
+# 默认调试器索引。
+debugger = 0
+# 默认调试器路径。
+debugger_path = ""
+# 自定义清理目录列表。
+clean_paths = ""
+# 默认清理文件扩展名。
+clean_exts = "*.tmp;*.log;*.bak"
+# 工具库下载源。
+repo_url = "http://file.blackint3.com:88/openark/files/"
+# 统计工具运行次数。
+count_runs = true
+# 按运行次数排序工具。
+sort_runs = false
+# MCP 自动启动。
+mcp_auto = true
+# 本地 MCP 监听地址。
+mcp_addr = "127.0.0.1"
+# 本地 MCP 监听端口。
+mcp_port = "15334"
+# 是否允许 MCP 监听非回环地址。
+mcp_allow_remote = false
+# 可选：禁用个别 MCP 工具名。
+mcp_disabled_tools = []
+# MCP 认证 token（首次使用时生成，明文保存）。
+mcp_token = ""
+
+# 主配置默认值。
+[app]
+# 界面语言："zh" 或 "en"。
+language = "zh"
+# 浅深模式：0=跟随系统, 1=浅色, 2=深色。
+theme_mode = 0
+# 刷新周期：0=1秒, 1=2秒, 2=5秒, 3=暂停。
+refresh_cycle = 0
+# 显示已退出进程。
+show_exited_processes = false
+# 隐藏系统进程。
+hide_system_processes = false
+# 隐藏无名称句柄。
+handles_hide_unnamed = true
+# 暴力搜索进程 ID 模式。
+brute_force_pid = false
+# 主窗口默认尺寸；0 表示使用窗口系统默认尺寸。
+main_window_width = 0.0
+main_window_height = 0.0
+# 主窗口位置默认不固定（缺省即 None）。
+# main_window_x / main_window_y 可在用户保存后写入配置。
+
+# 各页面列表与筛选的默认勾选状态。
+[ui]
+# 进程列表使用通配符/正则过滤。
+process_regex = true
+# 进程列表默认显示进程树。
+process_tree = true
+# 进程过滤字段类型。
+process_filter_type = 0
+# 线程模块列表隐藏系统模块。
+thread_hide_system_module = false
+# 进程模块列表隐藏系统模块。
+module_hide_system_module = false
+# 内存列表默认隐藏未提交区域。
+memory_hide_uncommitted = true
+# 内存列表隐藏非可执行区域。
+memory_hide_non_exec = false
+# 内存列表隐藏非模块区域。
+memory_hide_non_module = false
+# 进程属性窗口默认标签页。
+last_property_tab = 0
+# 网络页自动刷新。
+network_auto_refresh = true
+# 字符串搜索默认使用正则。
+scan_strings_regex = true
+# 内核 Hosts 过滤使用正则。
+k_hosts_regex = true
+# 内核搜索默认使用通配符。
+k_search_wild = false
+# 内核搜索区分大小写。
+k_search_case = false
+# 内核页显示网络统计。
+k_net_stats = true
+# ETW 默认事件类别：进程、文件、注册表、网络。
+k_etw_cats = [true, true, true, true]
+# 标准内核回调默认显示项。
+k_cb_std = [true, true, true, true, true, true, true]
+# 扩展内核回调默认显示项。
+k_cb_extra = [false, false, false, false, false, false, false]
+# 机器码编辑器：填充前导零。
+mc_pad = false
+# 机器码编辑器：按有符号数显示。
+mc_signed = false
+# 机器码编辑器：格式化显示。
+mc_opt = false
+# 常量表搜索默认使用正则。
+const_nt_regex = true
+const_msg_regex = true
+# 垃圾清理默认勾选自定义目录/内置目录。
+clean_custom = true
+clean_builtin = true
+# 工具箱搜索默认使用正则。
+tool_regex = true
+# 工具箱过滤类型。
+tool_filter_type = 0
+
+# 系统信息收集项树与默认勾选。
+# checked 只决定默认勾选；用户手动修改后会按用户配置保存。
+[[collect_tree]]
+name = "系统"
+items = [
+  { name = "系统信息", checked = true },
+  { name = "内核状态", checked = true },
+  { name = "内存", checked = true },
+]
+
+[[collect_tree]]
+name = "进程"
+items = [
+  { name = "进程列表（平铺）", checked = true },
+  { name = "进程模块", checked = true },
+  { name = "进程线程", checked = false },
+  { name = "进程句柄", checked = false },
+  { name = "进程内存区域", checked = false },
+  { name = "进程窗口", checked = true },
+  { name = "进程令牌", checked = true },
+  { name = "进程环境变量", checked = false },
+  { name = "进程内核回调表", checked = false },
+  { name = "进程服务", checked = true },
+]
+
+[[collect_tree]]
+name = "内核"
+items = [
+  { name = "驱动列表", checked = true },
+  { name = "已卸载驱动", checked = false },
+  { name = "SSDT", checked = false },
+  { name = "ShadowSSDT", checked = false },
+  { name = "IDT", checked = false },
+  { name = "GDT", checked = false },
+  { name = "Callbacks", checked = false },
+  { name = "调试回调", checked = false },
+  { name = "异常回调", checked = false },
+  { name = "微过滤器", checked = false },
+  { name = "对象类型", checked = true },
+  { name = "对象区", checked = true },
+  { name = "内核定时器", checked = false },
+  { name = "系统线程", checked = true },
+  { name = "工作线程", checked = false },
+  { name = "内核模块", checked = true },
+  { name = "句柄表", checked = false },
+  { name = "内核热键", checked = false },
+]
+
+[[collect_tree]]
+name = "网络"
+items = [
+  { name = "端口", checked = true },
+  { name = "路由表", checked = true },
+  { name = "WFP过滤器", checked = true },
+  { name = "WFP回调", checked = false },
+  { name = "AFD", checked = false },
+  { name = "TCP/IP", checked = false },
+  { name = "NDIS", checked = false },
+  { name = "SPI", checked = true },
+]
+
+[[collect_tree]]
+name = "启动项"
+items = [
+  { name = "启动项", checked = true },
+  { name = "计划任务", checked = true },
+  { name = "服务", checked = true },
+  { name = "镜像劫持", checked = true },
+  { name = "驱动服务", checked = true },
+]
+
+[[collect_tree]]
+name = "安全"
+items = [
+  { name = "杀毒软件", checked = true },
+  { name = "防火墙", checked = true },
+  { name = "系统更新", checked = true },
+  { name = "Defender", checked = true },
+  { name = "Hyper-V", checked = true },
+]
+
+[[collect_tree]]
+name = "存储"
+items = [
+  { name = "磁盘", checked = true },
+  { name = "卷", checked = true },
+  { name = "分区", checked = true },
+  { name = "最近文件", checked = true },
+]

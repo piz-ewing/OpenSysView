@@ -1,0 +1,116 @@
+[package]
+name = "opensysview"
+version = "0.1.0"
+edition = "2024"
+license = "LicenseRef-MITNC-1.0"
+repository = "https://github.com/piz-ewing/OpenSysView"
+
+[features]
+default = ["flexi_logger"]
+
+[[bin]]
+name = "OpenSysView"
+path = "src/main.rs"
+
+[dependencies]
+cpui = { git = "https://github.com/piz-ewing/cpui", branch = "local/OpenSysView", features = ["i18n"] }
+arc-swap = "1.9.5"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+ico = "0.6"
+sha1 = "0.11"
+sha2 = "0.11"
+log = { version = "0.4.35", features = ["std"] }
+thiserror = "2"
+flexi_logger = { version = "0.31", default-features = false, optional = true }
+goblin = "0.10.7"
+etw-rs = "0.1"
+exec-pe-analysis = "0.2.1"
+exec-pe-core = "0.3.1"
+md-5 = "0.11"
+crc32fast = "1.5.6"
+toml = "1"
+csv = "1.4.0"
+iced-x86 = { version = "1.21", features = ["code_asm"] }
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
+    "Win32_Globalization",
+    "Win32_System_Registry",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Dwm",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_System_IO",
+    "Win32_System_Threading",
+    "Win32_System_Kernel",
+    "Win32_System_Time",
+    "Win32_System_Environment",
+    "Win32_System_EventLog",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Shutdown",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Diagnostics_Etw",
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_SystemInformation",
+    "Win32_System_WindowsProgramming",
+    "Win32_System_Memory",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Ole",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Services",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_Shell",
+    "Win32_UI_Controls",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Wdk_Foundation",
+    "Wdk_Storage_FileSystem",
+    "Wdk_System_Memory",
+    "Wdk_System_SystemInformation",
+    "Wdk_System_SystemServices",
+    "Wdk_System_Threading",
+] }
+windows-registry = "0.101"
+windows-version = "0.101"
+base64 = "0.23.1"
+percent-encoding = "2.3.2"
+html-escape = "0.3.1"
+sha3 = "0.12.0"
+aes = "0.9.4"
+des = "0.9.0"
+rc4 = "0.2.0"
+simplematch = "0.3.1"
+hex = "0.4"
+memchr = "2"
+semver = "1"
+memmap2 = "0.9"
+rayon = "1.12"
+tempfile = "3"
+zip = { version = "2.6.1", default-features = false, features = ["deflate"] }
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "native-tls", "system-proxy"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Rpc", "Win32_System_Variant", "Win32_System_TaskScheduler", "Win32_NetworkManagement", "Win32_NetworkManagement_WindowsFirewall", "Win32_NetworkManagement_WindowsFilteringPlatform", "Win32_Storage_FileSystem", "Win32_UI_Shell"] }
+wmi = { version = "0.18", default-features = false }
+forensic-rs = "0.13"
+frnsc-prefetch = "0.13"
+dll-syringe = { path = "crates/dll-syringe", default-features = false, features = ["into-x86-from-x64"] }
+rmcp = { version = "3.17", default-features = false, features = ["server", "macros", "transport-streamable-http-server"] }
+axum = "0.8"
+socket2 = "0.6"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "macros"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+
+[dev-dependencies]
+rmcp = { version = "3.17", features = ["client", "transport-streamable-http-client-reqwest"] }
+
+[build-dependencies]
+embed-resource = "3"

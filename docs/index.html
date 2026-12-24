@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="OpenSysView 是基于 Rust 与 CPUI 构建的 Windows 原生系统分析与反 Rootkit 工具。单文件原生 EXE，直调 Win32 / NT API，内置本地 MCP 服务。">
+  <meta name="color-scheme" content="light dark">
+  <title>OpenSysView — Windows 原生系统分析与反 Rootkit 工具</title>
+  <link rel="icon" href="./favicon.ico">
+  <script>
+    (function () {
+      var theme;
+      try { theme = localStorage.getItem('opensysview-site-theme'); } catch (_) {}
+      document.documentElement.dataset.theme = theme === 'light' || theme === 'dark'
+        ? theme
+        : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #fbfcfd;
+      --surface: #ffffff;
+      --surface-2: #f2f5f7;
+      --ink: #161f28;
+      --muted: #5c6875;
+      --line: #dce3e8;
+      --accent: #087f77;
+      --accent-strong: #05665f;
+      --accent-ink: #ffffff;
+      --accent-soft: #e6f4f1;
+      --ok: #0b7a57;
+      --ok-soft: #e7f6f0;
+      --warning: #8a5a10;
+      --warning-bg: #fff7e6;
+      --warning-line: #ead6ae;
+      --shadow: 0 24px 70px -34px rgba(24, 43, 58, .34);
+      color-scheme: light;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #121519;
+      --surface: #191d23;
+      --surface-2: #21272f;
+      --ink: #eef2f6;
+      --muted: #9aa5b1;
+      --line: #2d3540;
+      --accent: #56cbb8;
+      --accent-strong: #73dac9;
+      --accent-ink: #0b1b18;
+      --accent-soft: #1b3430;
+      --ok: #59d1a5;
+      --ok-soft: #183229;
+      --warning: #e5ba71;
+      --warning-bg: #2b2419;
+      --warning-line: #58462a;
+      --shadow: 0 24px 70px -34px rgba(0, 0, 0, .82);
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 15px;
+      line-height: 1.75;
+      -webkit-font-smoothing: antialiased;
+    }
+    img { max-width: 100%; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+    .container { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      border-bottom: 1px solid color-mix(in srgb, var(--line) 86%, transparent);
+      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      backdrop-filter: blur(14px);
+    }
+
+    .nav {
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -.01em;
+    }
+    .brand img { width: 26px; height: 26px; }
+
+    .nav-links {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .nav-links a:hover, footer a:hover { color: var(--accent); }
+
+    .theme-toggle {
+      width: 36px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--surface-2);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .theme-toggle:hover { color: var(--ink); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+    .theme-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; }
+    .moon, [data-theme="dark"] .sun { display: none; }
+    [data-theme="dark"] .moon { display: block; }
+
+    /* Hero */
+    .hero {
+      padding: 80px 0 64px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 30px;
+      padding: 4px 13px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .eyebrow::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+
+    h1 {
+      margin: 20px 0 0;
+      font-size: clamp(46px, 7.5vw, 80px);
+      line-height: 1.02;
+      letter-spacing: -.04em;
+    }
+
+    .tagline {
+      max-width: 820px;
+      margin: 18px auto 0;
+      font-size: clamp(22px, 3.2vw, 36px);
+      line-height: 1.3;
+      font-weight: 700;
+      letter-spacing: -.01em;
+    }
+
+    .intro {
+      max-width: 720px;
+      margin: 18px auto 0;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.85;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 28px;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 9px 22px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 600;
+      transition: transform .15s ease, background-color .15s ease, border-color .15s ease;
+    }
+    .button:hover {
+      transform: translateY(-1px);
+      background: var(--surface-2);
+      border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+    }
+    .button.primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+    .button.primary:hover {
+      border-color: var(--accent-strong);
+      background: var(--accent-strong);
+      color: var(--accent-ink);
+    }
+
+    .badges {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 22px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .badges span {
+      padding: 4px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-2);
+      font-family: Consolas, "SFMono-Regular", "Segoe UI", sans-serif;
+    }
+
+    /* Preview & Lightbox */
+    .preview {
+      margin: 34px auto 0;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .preview-trigger {
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      border-radius: 9px;
+      background: var(--surface-2);
+      overflow: hidden;
+      cursor: zoom-in;
+    }
+    .preview img {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      object-position: top;
+    }
+    .preview figcaption {
+      padding: 10px 8px 2px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .lightbox {
+      width: min(94vw, 1380px);
+      max-height: 92vh;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 32px 90px rgba(0, 0, 0, .55);
+    }
+    .lightbox::backdrop {
+      background: rgba(10, 14, 18, .78);
+      backdrop-filter: blur(6px);
+    }
+    .lightbox-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .lightbox-close {
+      padding: 4px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--ink);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .lightbox img {
+      display: block;
+      width: 100%;
+      max-height: calc(92vh - 68px);
+      object-fit: contain;
+      border-radius: 8px;
+    }
+
+    /* Sections */
+    .section {
+      padding: 64px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .section-head {
+      display: grid;
+      grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+      gap: 44px;
+      align-items: end;
+      margin-bottom: 28px;
+    }
+    .section-kicker {
+      margin: 0 0 8px;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .section h2 {
+      margin: 0;
+      font-size: clamp(26px, 3.6vw, 36px);
+      line-height: 1.28;
+      letter-spacing: -.01em;
+    }
+    .section-lead {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    /* Features */
+    .features {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .feature {
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+    }
+    .feature-number {
+      display: inline-block;
+      margin-bottom: 18px;
+      color: var(--accent);
+      font: 600 12px/1 Consolas, "SFMono-Regular", monospace;
+    }
+    .feature h3 { margin: 0 0 8px; font-size: 17px; }
+    .feature p { margin: 0; color: var(--muted); font-size: 14px; }
+
+    /* Capability Status Matrix */
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .status-card {
+      padding: 22px 24px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+    }
+    .status-card.wip {
+      border-color: var(--warning-line);
+      background: var(--warning-bg);
+    }
+    .status-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .status-tag.ready {
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+    .status-tag.wip {
+      background: color-mix(in srgb, var(--warning) 14%, transparent);
+      color: var(--warning);
+    }
+    .status-card h3 {
+      margin: 0 0 10px;
+      font-size: 16px;
+    }
+    .status-card.wip h3,
+    .status-card.wip li {
+      color: var(--warning);
+    }
+    .status-list {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .status-list li + li { margin-top: 4px; }
+
+    /* MCP */
+    .mcp-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .mcp-card {
+      padding: 22px 24px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface-2);
+    }
+    .mcp-card h3 { margin: 0 0 8px; font-size: 16px; }
+    .mcp-card p { margin: 0; color: var(--muted); font-size: 14px; }
+
+    /* Code & Example Cards */
+    .code-card {
+      overflow: hidden;
+      margin-top: 20px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .copy-btn {
+      padding: 3px 10px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { color: var(--ink); border-color: var(--accent); }
+    pre {
+      overflow-x: auto;
+      margin: 0;
+      padding: 18px 20px;
+      font: 13px/1.8 Consolas, "SFMono-Regular", monospace;
+    }
+    code { font-family: inherit; }
+
+    .notice {
+      margin: 20px 0 0;
+      padding: 16px 18px;
+      border: 1px solid var(--warning-line);
+      border-radius: 12px;
+      background: var(--warning-bg);
+      color: var(--warning);
+      font-size: 14px;
+    }
+    .notice strong { color: inherit; }
+
+    /* Credits */
+    .credits {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    .credit {
+      padding: 22px 24px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+    }
+    .credit strong { display: block; margin-bottom: 6px; }
+    .credit p { margin: 0; color: var(--muted); font-size: 14px; }
+    .credit a { color: var(--accent); }
+
+    footer {
+      padding: 32px 24px 44px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+    footer p { margin: 4px 0; }
+
+    @media (max-width: 820px) {
+      .section-head { grid-template-columns: 1fr; gap: 12px; }
+      .mcp-grid, .status-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 680px) {
+      .container { width: calc(100% - 32px); }
+      .hero { padding: 54px 0 48px; }
+      .nav-links { gap: 14px; }
+      .nav-links .optional { display: none; }
+      .features, .credits { grid-template-columns: 1fr; }
+      .section { padding: 48px 0; }
+      .preview { padding: 6px; border-radius: 12px; }
+    }
+
+    @media (max-width: 430px) {
+      .nav-links a:first-child { display: none; }
+      .intro { font-size: 15px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .button { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#top" aria-label="OpenSysView 首页">
+        <img src="./favicon.ico" alt="">
+        <span>OpenSysView</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#features">特性</a>
+        <a class="optional" href="#mcp">MCP</a>
+        <a class="optional" href="#build">构建</a>
+        <a href="https://github.com/piz-ewing/OpenSysView/releases/latest" target="_blank" rel="noopener noreferrer">下载</a>
+        <a href="https://github.com/piz-ewing/OpenSysView" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </nav>
+      <button class="theme-toggle" type="button" aria-label="切换到深色模式" aria-pressed="false">
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A8.6 8.6 0 0 1 10 3.5 8.6 8.6 0 1 0 20.5 14Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero container" aria-labelledby="hero-title">
+      <span class="eyebrow">Windows 10 / 11 · x64 · Native Win32 / NT API</span>
+      <h1 id="hero-title">OpenSysView</h1>
+      <p class="tagline">原生系统分析与反 Rootkit 工具</p>
+      <p class="intro">基于 Rust 与 CPUI 构建，直接调用 Win32 / NT API。将系统排查与逆向分析整合进一个轻量、透明、可审计的单文件原生工具，并内置本地 MCP 自动化能力。</p>
+
+      <div class="actions">
+        <a class="button primary" href="https://github.com/piz-ewing/OpenSysView/releases/latest" target="_blank" rel="noopener noreferrer">下载最新版本</a>
+        <a class="button" href="https://github.com/piz-ewing/OpenSysView" target="_blank" rel="noopener noreferrer">查看源码 ↗</a>
+        <a class="button" href="https://github.com/piz-ewing/OpenSysView/blob/main/docs/wiki/Home.md" target="_blank" rel="noopener noreferrer">Wiki ↗</a>
+      </div>
+
+      <div class="badges" aria-label="项目特性">
+        <span>Rust · Edition 2024</span>
+        <span>CPUI 纯 CPU 渲染</span>
+        <span>单文件 EXE</span>
+        <span>Streamable HTTP MCP</span>
+        <span>MITNC-1.0</span>
+      </div>
+
+      <figure class="preview">
+        <button class="preview-trigger" type="button" id="preview-open" aria-label="放大查看 OpenSysView 主界面截图">
+          <img src="./images/main-window.png" alt="OpenSysView 主界面截图" loading="eager">
+        </button>
+        <figcaption>OpenSysView 主界面（点击查看大图）</figcaption>
+      </figure>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Core</p>
+            <h2>为高频系统分析而设计</h2>
+          </div>
+          <p class="section-lead">围绕高频系统排查与逆向分析场景设计，将常用能力集中到统一工作台，并坚持源码公开、实现透明、构建可复现与持续维护。</p>
+        </div>
+
+        <div class="features">
+          <article class="feature">
+            <span class="feature-number">01</span>
+            <h3>原生轻量，零运行时负担</h3>
+            <p>Rust + CPUI 纯 CPU 即时模式渲染，单文件 EXE 直接运行，不依赖 Electron、WebView2 或外部运行库。</p>
+          </article>
+          <article class="feature">
+            <span class="feature-number">02</span>
+            <h3>直调底层，一站式排查</h3>
+            <p>直接通过 Win32 / NT API 获取系统状态，将进程排查、模块句柄检查与逆向分析整合进统一工作台。</p>
+          </article>
+          <article class="feature">
+            <span class="feature-number">03</span>
+            <h3>内置本地 MCP 引擎</h3>
+            <p>内置 Streamable HTTP MCP 服务，让 AI 与脚本直接复用底层查询与分析能力；耗时任务支持异步执行与随时取消。</p>
+          </article>
+          <article class="feature">
+            <span class="feature-number">04</span>
+            <h3>贴合实战的交互细节</h3>
+            <p>低延迟表格与快捷键操作，内置多套明暗主题与中英双语，支持权限切换与隐身模式等实战场景。</p>
+          </article>
+        </div>
+
+        <div class="status-grid" aria-label="当前版本能力范围">
+          <article class="status-card">
+            <span class="status-tag ready">当前可用 · 用户态</span>
+            <h3>开箱即用的用户态分析能力</h3>
+            <ul class="status-list">
+              <li>进程、线程、加载模块、句柄与内存视图枚举与检查</li>
+              <li>网络连接、系统状态与常见排查工作流整合</li>
+              <li>本地 Streamable HTTP MCP 服务与异步任务控制</li>
+              <li>权限切换、隐身模式、多主题与中英双语界面</li>
+            </ul>
+          </article>
+          <article class="status-card wip">
+            <span class="status-tag wip">开发中 · 内核驱动后端</span>
+            <h3>驱动相关功能暂不可用</h3>
+            <ul class="status-list">
+              <li>内核驱动后端仍在持续开发中，当前发行版仅包含用户态能力</li>
+              <li>内核表检查、系统回调 / 拦截检测暂未启用</li>
+              <li>内核内存与物理内存读写等 Ring 0 功能敬请期待</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="mcp">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Automation</p>
+            <h2>把原生系统能力直接交给 AI</h2>
+          </div>
+          <p class="section-lead">无需额外搭建代理或后台服务。在 OpenSysView 中打开“设置 → MCP”，复制包含当前访问 Token 的配置，即可接入任意标准 MCP 客户端。</p>
+        </div>
+
+        <div class="mcp-grid">
+          <article class="mcp-card">
+            <h3>零额外部署</h3>
+            <p>MCP 服务直接内嵌于主程序，开启后软件内一键复制连接配置，省去手动配置环境。</p>
+          </article>
+          <article class="mcp-card">
+            <h3>标准协议兼容</h3>
+            <p>遵循 Streamable HTTP MCP 规范，可接入 Codex CLI、Gemini CLI、Cursor、Cline 或自研 Agent Harness。</p>
+          </article>
+          <article class="mcp-card">
+            <h3>异步执行与可控取消</h3>
+            <p>扫描、枚举等耗时操作均支持异步任务状态查询与随时中断，不会阻塞主界面或 Agent 会话。</p>
+          </article>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <span>典型使用方式 · MCP 客户端接入</span>
+            <span>设置 → MCP 一键复制配置</span>
+          </div>
+          <pre><code>1. 在 OpenSysView 中开启「设置 → MCP」，复制带 Token 的 Streamable HTTP 配置
+2. 粘贴至 Codex CLI / Gemini CLI / Cursor 等 MCP 客户端配置中
+3. 直接用自然语言下发排查目标，例如：
+   > "帮我找出当前占用可疑外连端口的进程，检查它的父进程链、加载模块与数字签名。"</code></pre>
+        </div>
+
+        <div class="notice" role="note">
+          <strong>安全提示：</strong>MCP 工具具备真实的本地系统查询与控制能力，请妥善保管访问 Token，切勿泄露或将服务暴露至不可信网络。
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="build">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Build</p>
+            <h2>从源码构建</h2>
+          </div>
+          <p class="section-lead">环境要求：Windows 10 / 11 x64、Rust stable（Edition 2024）、Visual Studio Build Tools 与 Git。</p>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <span>PowerShell</span>
+            <button class="copy-btn" type="button" data-copy-target="build-command">复制</button>
+          </div>
+          <pre id="build-command"><code>git clone https://github.com/piz-ewing/OpenSysView.git
+cd OpenSysView
+
+# 开发模式运行
+cargo run
+
+# 编译 Release 版本
+cargo build --release
+
+# 可选：使用 UPX 压缩体积
+upx --best .\target\release\OpenSysView.exe</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="community">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Community</p>
+            <h2>开放、透明、可持续维护</h2>
+          </div>
+          <p class="section-lead">项目建立在优秀的开源生态之上。欢迎查看开发文档、提交 Issue，或直接参与 OpenSysView 的改进。</p>
+        </div>
+
+        <div class="credits">
+          <article class="credit">
+            <strong><a href="https://github.com/DEEIX-AI/cpui" target="_blank" rel="noopener noreferrer">CPUI · 原生即时模式 UI 框架 ↗</a></strong>
+            <p>OpenSysView 基于 CPUI 构建完整桌面界面。CPUI 面向 Windows 原生应用，采用纯 CPU 即时模式渲染，不依赖 Electron、WebView2 或浏览器运行时，在保持轻量部署的同时，为高密度表格、系统工具界面与高频交互提供直接、可控的原生渲染基础。</p>
+          </article>
+        </div>
+
+        <div class="actions">
+          <a class="button" href="https://github.com/piz-ewing/OpenSysView/blob/main/docs/wiki/%E6%9E%B6%E6%9E%84%E4%B8%8E%E5%BC%80%E5%8F%91%E5%AF%B9%E6%8E%A5%E6%8C%87%E5%8D%97.md" target="_blank" rel="noopener noreferrer">开发文档 ↗</a>
+          <a class="button" href="https://github.com/piz-ewing/OpenSysView/issues" target="_blank" rel="noopener noreferrer">问题反馈 ↗</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>OpenSysView · Windows 原生系统分析与反 Rootkit 工具</p>
+    <p>© 2026 ewing · <a href="https://github.com/piz-ewing/OpenSysView/blob/HEAD/LICENSE.txt" target="_blank" rel="noopener noreferrer">MITNC-1.0</a> · <a href="https://github.com/piz-ewing/OpenSysView" target="_blank" rel="noopener noreferrer">GitHub</a></p>
+  </footer>
+
+  <dialog class="lightbox" id="preview-lightbox" aria-label="OpenSysView 主界面大图">
+    <div class="lightbox-bar">
+      <span>OpenSysView 主界面</span>
+      <button class="lightbox-close" type="button" id="preview-close">关闭</button>
+    </div>
+    <img src="./images/main-window.png" alt="OpenSysView 主界面大图">
+  </dialog>
+
+  <script>
+    (function () {
+      var themeButton = document.querySelector('.theme-toggle');
+      var lightbox = document.getElementById('preview-lightbox');
+      var previewOpen = document.getElementById('preview-open');
+      var previewClose = document.getElementById('preview-close');
+
+      function updateThemeButton() {
+        var dark = document.documentElement.dataset.theme === 'dark';
+        themeButton.setAttribute('aria-pressed', String(dark));
+        themeButton.setAttribute('aria-label', dark ? '切换到浅色模式' : '切换到深色模式');
+        themeButton.title = themeButton.getAttribute('aria-label');
+      }
+
+      updateThemeButton();
+      themeButton.addEventListener('click', function () {
+        var theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = theme;
+        try { localStorage.setItem('opensysview-site-theme', theme); } catch (_) {}
+        updateThemeButton();
+      });
+
+      if (lightbox && typeof lightbox.showModal === 'function') {
+        previewOpen.addEventListener('click', function () { lightbox.showModal(); });
+        previewClose.addEventListener('click', function () { lightbox.close(); });
+        lightbox.addEventListener('click', function (event) {
+          if (event.target === lightbox) lightbox.close();
+        });
+      }
+
+      document.querySelectorAll('[data-copy-target]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          var target = document.getElementById(button.dataset.copyTarget);
+          if (!target || !navigator.clipboard) return;
+          navigator.clipboard.writeText(target.innerText).then(function () {
+            var original = button.textContent;
+            button.textContent = '已复制';
+            setTimeout(function () { button.textContent = original; }, 1200);
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

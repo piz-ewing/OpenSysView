@@ -1,0 +1,19 @@
+//! 应用层：统一错误分类、presenter 和轻量 OperationRequest 入口。
+pub mod check;
+pub mod checker;
+pub mod error;
+pub mod files;
+pub mod handle;
+pub mod kernel;
+pub mod mcp;
+pub mod memory;
+pub mod network;
+pub mod operation;
+pub mod presenter;
+pub mod process;
+pub mod security;
+pub mod shell;
+pub mod stealth;
+pub mod storage;
+pub mod update;
+pub mod window;

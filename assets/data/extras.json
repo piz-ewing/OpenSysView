@@ -1,0 +1,8834 @@
+{
+  "reverse_grids": {
+    "revWinGrid": {
+      "rows": [
+        [
+          [
+            "ProcessHacker",
+            "revtools/processhacker.ico",
+            "processhacker64"
+          ],
+          [
+            "Windbg *32",
+            "revtools/windbg.ico",
+            "windbg32"
+          ],
+          [
+            "DIE",
+            "revtools/die.ico",
+            "die"
+          ],
+          [
+            "DiskGenius",
+            "revtools/diskgenius.ico",
+            "diskgenius"
+          ],
+          [
+            "nc",
+            "revtools/default.ico",
+            "nc"
+          ],
+          [
+            "RustDesk",
+            "revtools/rustdesk.ico",
+            "rustdesk"
+          ]
+        ],
+        [
+          [
+            "Procexp",
+            "revtools/procexp.ico",
+            "procexp"
+          ],
+          [
+            "Windbg *64",
+            "revtools/windbg.ico",
+            "windbg64"
+          ],
+          [
+            "ExeinfoPe",
+            "revtools/exeinfope.ico",
+            "exeinfope"
+          ],
+          [
+            "HxD",
+            "revtools/hxd.ico",
+            "hxd"
+          ],
+          [
+            "curl",
+            "revtools/curl.ico",
+            "curl"
+          ],
+          [
+            "ToDesk",
+            "revtools/todesk.ico",
+            "todesk"
+          ]
+        ],
+        [
+          [
+            "Procmon",
+            "revtools/procmon.ico",
+            "procmon"
+          ],
+          [
+            "x64dbg *32",
+            "revtools/x64dbg.ico",
+            "x64dbg32"
+          ],
+          [
+            "HCD",
+            "revtools/hcd.ico",
+            "hcd"
+          ],
+          [
+            "Winhex",
+            "revtools/winhex.ico",
+            "winhex"
+          ],
+          [
+            "nmap",
+            "revtools/nmap.ico",
+            "nmap"
+          ],
+          [
+            "AnyDesk",
+            "revtools/anydesk.ico",
+            "anydesk"
+          ]
+        ],
+        [
+          [
+            "Dbgview",
+            "revtools/dbgview.ico",
+            "dbgview"
+          ],
+          [
+            "x64dbg *64",
+            "revtools/x64dbg.ico",
+            "x64dbg64"
+          ],
+          [
+            "ResHacker",
+            "revtools/reshacker.ico",
+            "reshacker"
+          ],
+          [
+            "010Editor",
+            "revtools/editor010.ico",
+            "editor010"
+          ],
+          [
+            "tcping",
+            "revtools/default.ico",
+            "tcping"
+          ],
+          [
+            "Everything",
+            "revtools/everything.ico",
+            "everything"
+          ]
+        ],
+        [
+          [
+            "NirSoft",
+            "revtools/nirsoft.ico",
+            "nirsoft"
+          ],
+          [
+            "IDA *32",
+            "revtools/ida32.ico",
+            "ida32"
+          ],
+          [
+            "Dependencies",
+            "revtools/dependencies.ico",
+            "dependencies"
+          ],
+          [
+            "Notepad++",
+            "revtools/notepadxx.ico",
+            "notepadxx"
+          ],
+          [
+            "tcpdump",
+            "revtools/default.ico",
+            "tcpdump"
+          ],
+          [
+            "7-Zip",
+            "revtools/7z.ico",
+            "x7z"
+          ]
+        ],
+        [
+          [
+            "APIMonitor32",
+            "revtools/apimon32.ico",
+            "apimonitor32"
+          ],
+          [
+            "IDA *64",
+            "revtools/ida64.ico",
+            "ida64"
+          ],
+          [
+            "CFF Explorer",
+            "revtools/cffexplorer.ico",
+            "cffexplorer"
+          ],
+          [
+            "Notepad2",
+            "revtools/notepad2.ico",
+            "notepad2"
+          ],
+          [
+            "Fiddler2",
+            "revtools/fiddler.ico",
+            "fiddler2"
+          ],
+          [
+            "WinRAR",
+            "revtools/winrar.ico",
+            "winrar"
+          ]
+        ],
+        [
+          [
+            "APIMonitor64",
+            "revtools/apimon64.ico",
+            "apimonitor64"
+          ],
+          [
+            "Ghidra",
+            "revtools/ghidra.ico",
+            "ghidra"
+          ],
+          [
+            "PeBear",
+            "revtools/pebear.ico",
+            "pebear"
+          ],
+          [
+            "VSCode",
+            "revtools/vscode.ico",
+            "vscode"
+          ],
+          [
+            "Fiddler4",
+            "revtools/fiddler.ico",
+            "fiddler4"
+          ],
+          [
+            "Chrome49 XP",
+            "revtools/chrome.ico",
+            "chrome49"
+          ]
+        ],
+        [
+          [
+            "Sysinternals",
+            "revtools/sysinternals.ico",
+            "sysinternals"
+          ],
+          [
+            "OllyDBG",
+            "revtools/ollydbg.ico",
+            "ollydbg"
+          ],
+          [
+            "InstDrv",
+            "revtools/instdrv.ico",
+            "instdrv"
+          ],
+          [
+            "WinSpy",
+            "revtools/winspy.ico",
+            "winspy"
+          ],
+          [
+            "Charles",
+            "revtools/charles.ico",
+            "charles"
+          ],
+          [
+            "ChromeSetup",
+            "revtools/chromesetup.ico",
+            "chromesetup"
+          ]
+        ],
+        [
+          [
+            "Autoruns",
+            "revtools/autoruns.ico",
+            "autoruns"
+          ],
+          [
+            "OllyICE",
+            "revtools/ollyice.ico",
+            "ollyice"
+          ],
+          [
+            "PDBRipper",
+            "revtools/pdbripper.ico",
+            "pdbripper"
+          ],
+          [
+            "Window",
+            "revtools/window.ico",
+            "window"
+          ],
+          [
+            "Wireshark1",
+            "revtools/wireshark.ico",
+            "wiresharkv1"
+          ],
+          [
+            "Firefox",
+            "revtools/firefox.ico",
+            "firefox"
+          ]
+        ],
+        [
+          [
+            "BinaryNinja",
+            "revtools/binaryninja.ico",
+            "binaryninja"
+          ],
+          [
+            "Radare",
+            "revtools/default.ico",
+            "radare"
+          ],
+          [
+            "PoolMonX",
+            "revtools/poolmonx.ico",
+            "poolmonx"
+          ],
+          [
+            "Spy++ *32",
+            "revtools/spyxx.ico",
+            "spyxx32"
+          ],
+          [
+            "Wireshark3",
+            "revtools/wireshark.ico",
+            "wiresharkv3"
+          ],
+          [
+            "CPU-Z",
+            "revtools/cpuz.ico",
+            "cpuz"
+          ]
+        ],
+        [
+          [
+            "WKE",
+            "revtools/wke.ico",
+            "wke64"
+          ],
+          [
+            "DnSpy",
+            "revtools/dnspy.ico",
+            "dnspy"
+          ],
+          [
+            "Keygener",
+            "revtools/keygener.ico",
+            "keygener"
+          ],
+          [
+            "Spy++ *64",
+            "revtools/spyxx.ico",
+            "spyxx64"
+          ],
+          [
+            "WizTree",
+            "revtools/wiztree.ico",
+            "wiztree"
+          ],
+          [
+            "HDDog",
+            "revtools/hddog.ico",
+            "hddog"
+          ]
+        ],
+        [
+          [
+            "Cheat Engine",
+            "revtools/cheatengine.ico",
+            "cheatengine"
+          ],
+          [
+            "Winobj",
+            "revtools/winobj.ico",
+            "winobj"
+          ],
+          [
+            "CryptoTester",
+            "revtools/cryptotester.ico",
+            "cryptotester"
+          ],
+          [
+            "Calc",
+            "revtools/calc.ico",
+            "calc"
+          ],
+          [
+            "Rapidee",
+            "revtools/rapidee.ico",
+            "rapidee"
+          ],
+          [
+            "AIDA64",
+            "revtools/aida64.ico",
+            "aida64"
+          ]
+        ],
+        [
+          [
+            "WinobjEx64",
+            "revtools/winobjex64.ico",
+            "winobjex64"
+          ],
+          [
+            "RPCMon",
+            "revtools/default.ico",
+            "rpcmon"
+          ],
+          [
+            "PYGTools",
+            "revtools/pygtools.ico",
+            "pygtools"
+          ],
+          [
+            "CalcFPU",
+            "revtools/calcfpu.ico",
+            "calcfpu"
+          ],
+          [
+            "grepWin",
+            "revtools/grepwin.ico",
+            "grepwin"
+          ],
+          [
+            "DNSLookupView",
+            "revtools/dnslookupview.ico",
+            "dnslookupview"
+          ]
+        ],
+        [
+          [
+            "Sandboxie",
+            "revtools/sandboxie.ico",
+            "sandboxie"
+          ],
+          [
+            "OleView",
+            "revtools/oleview.ico",
+            "oleview"
+          ],
+          [
+            "FileTest *32",
+            "revtools/filetest.ico",
+            "filetest32"
+          ],
+          [
+            "HashMyFiles",
+            "revtools/hashmyfiles.ico",
+            "hashmyfiles"
+          ],
+          [
+            "ContextMenu",
+            "revtools/contextmenu.ico",
+            "contextmenumanager"
+          ],
+          [
+            "LastActView",
+            "revtools/lastactivityview.ico",
+            "lastactivityview"
+          ]
+        ],
+        [
+          [
+            "USBDeview",
+            "revtools/usbdeview.ico",
+            "usbdeview"
+          ],
+          [
+            "LoadTest",
+            "revtools/loadtest.ico",
+            "loadtest"
+          ],
+          [
+            "FileTest *64",
+            "revtools/filetest.ico",
+            "filetest64"
+          ],
+          [
+            "BlueView",
+            "revtools/bluescreenview.ico",
+            "bluescreenview"
+          ],
+          [
+            "TrunedOnTime",
+            "revtools/turnontime.ico",
+            "turnedontimesview"
+          ],
+          [
+            "UninstView",
+            "revtools/uninstallview.ico",
+            "uninstallview"
+          ]
+        ]
+      ],
+      "note": null
+    },
+    "revLinuxGrid": {
+      "rows": [
+        [
+          [
+            "Cygwin64",
+            "revtools/cygwin64.ico",
+            "cygwin64"
+          ],
+          [
+            "MinGW64",
+            "revtools/mingw64.ico",
+            "mingw64"
+          ],
+          [
+            "TDM64-GCC",
+            "revtools/tdm64gcc.ico",
+            "tdm64gcc"
+          ],
+          [
+            "BusyBox",
+            "revtools/busybox.ico",
+            "busybox"
+          ]
+        ],
+        [
+          [
+            "MobaXterm",
+            "revtools/mobaxterm.ico",
+            "mobaxterm"
+          ],
+          [
+            "Robo3T",
+            "revtools/robo3t.ico",
+            "robo3t"
+          ],
+          [
+            "HeidiSQL",
+            "revtools/heidisql.ico",
+            "heidisql"
+          ]
+        ],
+        [
+          [
+            "PuTTY",
+            "revtools/putty.ico",
+            "putty"
+          ],
+          [
+            "RedisTool",
+            "revtools/redistool.ico",
+            "redistool"
+          ],
+          [
+            "OSSBrowser",
+            "revtools/ossbrowser.ico",
+            "ossbrowser"
+          ]
+        ],
+        [
+          [
+            "ssh-win",
+            "revtools/default.ico",
+            "ssh_win"
+          ],
+          [
+            "SQLiteStudio",
+            "revtools/sqlitestudio.ico",
+            "sqlitestudio"
+          ],
+          [
+            "S3Browser",
+            "revtools/s3browser.ico",
+            "s3browser"
+          ]
+        ]
+      ],
+      "note": null
+    },
+    "revAndroidGrid": {
+      "rows": [
+        [
+          [
+            "ADB",
+            "revtools/default.ico",
+            "adb"
+          ],
+          [
+            "Scrcpy",
+            "revtools/default.ico",
+            "scrcpy"
+          ]
+        ],
+        [
+          [
+            "AAPT",
+            "revtools/default.ico",
+            "aapt"
+          ],
+          [
+            "XELFViewer",
+            "revtools/xelfviewer.ico",
+            "xelfviewer"
+          ]
+        ],
+        [
+          [
+            "Jadx",
+            "revtools/jadx.ico",
+            "jadx"
+          ],
+          [
+            "ULEB128",
+            "revtools/uleb128.ico",
+            "uleb128"
+          ]
+        ],
+        [
+          [
+            "JEB",
+            "revtools/default.ico",
+            "jeb"
+          ],
+          [
+            "ApkStudio",
+            "revtools/apkstudio.ico",
+            "apkstudio"
+          ]
+        ],
+        [
+          [
+            "GDA",
+            "revtools/gda.ico",
+            "gda"
+          ],
+          [
+            "AndroidKiller",
+            "revtools/androidkiller.ico",
+            "androidkiller"
+          ]
+        ],
+        [
+          [
+            "jd-gui",
+            "revtools/jdgui.ico",
+            "jd_gui"
+          ],
+          [
+            "JDK 8",
+            "devkits/jdk.ico",
+            "jdk8"
+          ]
+        ]
+      ],
+      "note": "N.B: You need to install JDK8 before using some tools!"
+    },
+    "revDevkitsGrid": {
+      "rows": [
+        [
+          [
+            "JDK Page",
+            "devkits/jdk.ico",
+            "jdk"
+          ],
+          [
+            "JDK8",
+            "devkits/jdk.ico",
+            "jdk8"
+          ],
+          [
+            "JDK11",
+            "devkits/jdk.ico",
+            "jdk11"
+          ],
+          [
+            "JDK EnvSet",
+            "devkits/jdk.ico",
+            "jdkenvset"
+          ]
+        ],
+        [
+          [
+            "Python Page",
+            "devkits/python.ico",
+            "python"
+          ],
+          [
+            "Python2",
+            "devkits/python.ico",
+            "python2"
+          ],
+          [
+            "Python3",
+            "devkits/python.ico",
+            "python3"
+          ]
+        ],
+        [
+          [
+            "Go Page",
+            "devkits/golang.ico",
+            "golang"
+          ],
+          [
+            "Go1.18.5",
+            "devkits/golang.ico",
+            "golang118"
+          ]
+        ],
+        [
+          [
+            "VisualStudio",
+            "devkits/vs.ico",
+            "visualstudio"
+          ],
+          [
+            "AndroidStudio",
+            "devkits/androidstudio.ico",
+            "androidstudio"
+          ]
+        ],
+        [
+          [
+            "Git",
+            "devkits/git.ico",
+            "git64"
+          ],
+          [
+            "TortoiseGit",
+            "devkits/tortoisegit.ico",
+            "torgit64"
+          ],
+          [
+            "TortoiseSVN",
+            "devkits/tortoisesvn.ico",
+            "torsvn64"
+          ]
+        ],
+        [
+          [
+            "vcredist15-22_x86",
+            "devkits/vcredist.ico",
+            "vcallx86"
+          ],
+          [
+            "vcredist15-22_x64",
+            "devkits/vcredist.ico",
+            "vcallx64"
+          ],
+          [
+            ".NetFramework4.0",
+            "revtools/default.ico",
+            "dotnet40"
+          ]
+        ],
+        [
+          [
+            "vcredist_2013_x86",
+            "devkits/vcredist.ico",
+            "vc2013x86"
+          ],
+          [
+            "vcredist_2013_x64",
+            "devkits/vcredist.ico",
+            "vc2013x64"
+          ],
+          [
+            ".NetFramework4.5",
+            "revtools/default.ico",
+            "dotnet45"
+          ]
+        ],
+        [
+          [
+            "vcredist_2012_x86",
+            "devkits/vcredist.ico",
+            "vc2012x86"
+          ],
+          [
+            "vcredist_2012_x64",
+            "devkits/vcredist.ico",
+            "vc2012x64"
+          ],
+          [
+            ".NetFramework4.8",
+            "revtools/default.ico",
+            "dotnet48"
+          ]
+        ],
+        [
+          [
+            "vcredist_2010_x86",
+            "devkits/vcredist.ico",
+            "vc2010x86"
+          ],
+          [
+            "vcredist_2010_x64",
+            "devkits/vcredist.ico",
+            "vc2010x64"
+          ]
+        ],
+        [
+          [
+            "vcredist_2008_x86",
+            "devkits/vcredist.ico",
+            "vc2008x86"
+          ],
+          [
+            "vcredist_2008_x64",
+            "devkits/vcredist.ico",
+            "vc2008x64"
+          ]
+        ],
+        [
+          [
+            "vcredist_2005_x86",
+            "devkits/vcredist.ico",
+            "vc2005x86"
+          ],
+          [
+            "vcredist_2005_x64",
+            "devkits/vcredist.ico",
+            "vc2005x64"
+          ]
+        ],
+        [
+          [
+            "msvsmon_10_x86",
+            "revtools/msvsmon10.ico",
+            "msvsmon10x86"
+          ],
+          [
+            "msvsmon_10_x64",
+            "revtools/msvsmon10.ico",
+            "msvsmon10x64"
+          ]
+        ],
+        [
+          [
+            "msvsmon_15_x86",
+            "revtools/msvsmon15.ico",
+            "msvsmon15x86"
+          ],
+          [
+            "msvsmon_15_x64",
+            "revtools/msvsmon15.ico",
+            "msvsmon15x64"
+          ]
+        ],
+        [
+          [
+            "msvsmon_19_x86",
+            "revtools/msvsmon15.ico",
+            "msvsmon19x86"
+          ],
+          [
+            "msvsmon_19_x64",
+            "revtools/msvsmon15.ico",
+            "msvsmon19x64"
+          ]
+        ],
+        [
+          [
+            "msvsmon_22_x86",
+            "revtools/msvsmon15.ico",
+            "msvsmon22x86"
+          ],
+          [
+            "msvsmon_22_x64",
+            "revtools/msvsmon15.ico",
+            "msvsmon22x64"
+          ]
+        ]
+      ],
+      "note": null
+    },
+    "revSysToolsGrid": {
+      "rows": [
+        [
+          [
+            "CMD",
+            "systools/cmd.ico",
+            "cmd"
+          ],
+          [
+            "SystemCMD",
+            "systools/cmd.ico",
+            "systemcmd"
+          ],
+          [
+            "计算机名",
+            "systools/pcname.ico",
+            "pcname"
+          ],
+          [
+            "关闭显示器",
+            "systools/closemon.ico",
+            "closemon"
+          ],
+          [
+            "结束资源管理器",
+            "systools/killexplorer.ico",
+            "killexplorer"
+          ]
+        ],
+        [
+          [
+            "WSL",
+            "systools/wsl.ico",
+            "wsl"
+          ],
+          [
+            "任务管理器",
+            "systools/taskmgr.ico",
+            "taskmgr"
+          ],
+          [
+            "环境变量",
+            "systools/env.ico",
+            "env"
+          ],
+          [
+            "快速重启",
+            "systools/reboot.ico",
+            "fastreboot"
+          ],
+          [
+            "重启资源管理器",
+            "systools/resetexplorer.ico",
+            "resetexplorer"
+          ]
+        ],
+        [
+          [
+            "PowerShell",
+            "systools/powershell.ico",
+            "powershell"
+          ],
+          [
+            "注册表",
+            "systools/regedit.ico",
+            "regedit"
+          ],
+          [
+            "程序管理",
+            "systools/program.ico",
+            "programs"
+          ],
+          [
+            "快速关机",
+            "systools/poweroff.ico",
+            "fastpoweroff"
+          ],
+          [
+            "系统锁定",
+            "main/admin.ico",
+            "lock"
+          ]
+        ],
+        [
+          [
+            "系统信息",
+            "systools/systeminfo.ico",
+            "sysinfo"
+          ],
+          [
+            "服务管理",
+            "systools/services.ico",
+            "services"
+          ],
+          [
+            "时间日期",
+            "systools/datetime.ico",
+            "datetime"
+          ],
+          [
+            "凭据管理",
+            "systools/credential.ico",
+            "cred"
+          ],
+          [
+            "注销登录",
+            "exit.ico"
+          ]
+        ],
+        [
+          [
+            "系统版本",
+            "systools/version.ico",
+            "version"
+          ],
+          [
+            "计划任务",
+            "systools/tasksch.ico",
+            "tasks"
+          ],
+          [
+            "壁纸",
+            "systools/wallpaper.ico",
+            "wallpaper"
+          ],
+          [
+            "UAC设置",
+            "systools/uac.ico",
+            "uac"
+          ],
+          [
+            "组策略",
+            "systools/gpedit.ico",
+            "gpo"
+          ]
+        ],
+        [
+          [
+            "桌面图标",
+            "systools/deskicon.ico",
+            "deskicons"
+          ],
+          [
+            "设备管理",
+            "systools/devmgr.ico",
+            "devmgr"
+          ],
+          [
+            "Hosts文件",
+            "systools/hosts.ico",
+            "hosts"
+          ],
+          [
+            "用户管理",
+            "systools/users.ico",
+            "users"
+          ],
+          [
+            "事件查看",
+            "systools/eventlog.ico",
+            "evt"
+          ]
+        ],
+        [
+          [
+            "性能监视",
+            "systools/performance.ico",
+            "perf"
+          ],
+          [
+            "磁盘管理",
+            "systools/disks.ico",
+            "diskmgr"
+          ],
+          [
+            "代理设置",
+            "systools/proxy.ico",
+            "proxy"
+          ],
+          [
+            "IPv4",
+            "systools/ipv4.ico",
+            "ipv4"
+          ],
+          [
+            "网络连接",
+            "systools/netconnections.ico",
+            "netconn"
+          ]
+        ],
+        [
+          [
+            "性能设置",
+            "systools/perfsettings.ico",
+            "perfset"
+          ],
+          [
+            "电源设置",
+            "systools/powercfg.ico",
+            "power"
+          ],
+          [
+            "防火墙",
+            "systools/firewall.ico",
+            "firewall"
+          ],
+          [
+            "IPv6",
+            "systools/ipv6.ico",
+            "ipv6"
+          ],
+          [
+            "共享文件夹",
+            "systools/share.ico",
+            "shared"
+          ]
+        ],
+        [
+          [
+            "资源监视",
+            "systools/resmon.ico",
+            "resmon"
+          ],
+          [
+            "证书管理",
+            "systools/certmgr.ico",
+            "cert"
+          ],
+          [
+            "计算器",
+            "systools/calc.ico",
+            "calc"
+          ],
+          [
+            "路由表",
+            "systools/route.ico",
+            "route"
+          ],
+          [
+            "安全策略",
+            "systools/secpolicy.ico",
+            "secpol"
+          ]
+        ]
+      ],
+      "note": null
+    },
+    "revOthersGrid": {
+      "rows": [
+        [
+          [
+            "AS_SSD",
+            "revtools/as_ssd.ico",
+            "as_ssd"
+          ],
+          [
+            "RpcViewer",
+            "revtools/rpcview.ico",
+            "rpcview"
+          ],
+          [
+            "QuickAsm",
+            "revtools/quickasm.ico",
+            "quickasm"
+          ]
+        ],
+        [
+          [
+            "XDown",
+            "revtools/xdown.ico",
+            "xdown"
+          ],
+          [
+            "RegWorkshop",
+            "revtools/regworkshop.ico",
+            "regworkshop64"
+          ],
+          [
+            "DebugView++",
+            "revtools/debugviewpp.ico",
+            "debugviewpp"
+          ]
+        ],
+        [
+          [
+            "WebPassView",
+            "revtools/webbrowserpassview.ico",
+            "webbrowserpassview"
+          ],
+          [
+            "AsteriskPassword",
+            "revtools/asteriskpassword.ico",
+            "asteriskpassword"
+          ],
+          [
+            "HopToDesk",
+            "revtools/hoptodesk.ico",
+            "hoptodesk"
+          ]
+        ]
+      ],
+      "note": null
+    }
+  },
+  "CK_NTSTATUS": [
+    [
+      "0x00000000",
+      "STATUS_SUCCESS",
+      "The operation completed successfully."
+    ],
+    [
+      "0x00000001",
+      "STATUS_WAIT_1",
+      "The caller specified WaitAny for WaitType and one of the dispatcher objects became signaled."
+    ],
+    [
+      "0x00000002",
+      "STATUS_WAIT_2",
+      "The caller specified WaitAny for WaitType and one of the dispatcher objects became signaled."
+    ],
+    [
+      "0x00000080",
+      "STATUS_ABANDONED",
+      "The file or directory is not a reparse point."
+    ],
+    [
+      "0x00000102",
+      "STATUS_TIMEOUT",
+      "A timeout status code."
+    ],
+    [
+      "0x00000103",
+      "STATUS_PENDING",
+      "The operation that was requested is pending completion."
+    ],
+    [
+      "0x4000001C",
+      "STATUS_ACCESS_DENIED",
+      "Access is denied."
+    ],
+    [
+      "0xC0000001",
+      "STATUS_UNSUCCESSFUL",
+      "The operation was unsuccessful."
+    ],
+    [
+      "0xC0000002",
+      "STATUS_NOT_IMPLEMENTED",
+      "The requested operation is not implemented."
+    ],
+    [
+      "0xC0000005",
+      "STATUS_ACCESS_VIOLATION",
+      "The instruction at 0x%p referenced memory at 0x%p. The memory could not be %s."
+    ],
+    [
+      "0xC0000008",
+      "STATUS_INVALID_HANDLE",
+      "An invalid HANDLE was specified."
+    ],
+    [
+      "0xC000000D",
+      "STATUS_INVALID_PARAMETER",
+      "An invalid parameter was passed to a service or function."
+    ],
+    [
+      "0xC000000F",
+      "STATUS_NO_SUCH_FILE",
+      "The file does not exist."
+    ],
+    [
+      "0xC0000017",
+      "STATUS_NO_MEMORY",
+      "Not enough virtual memory or paging file quota is available to complete the specified operation."
+    ],
+    [
+      "0xC0000022",
+      "STATUS_ACCESS_DENIED",
+      "Access is denied."
+    ],
+    [
+      "0xC0000034",
+      "STATUS_OBJECT_NAME_NOT_FOUND",
+      "The object name is not found."
+    ],
+    [
+      "0xC000003A",
+      "STATUS_OBJECT_PATH_NOT_FOUND",
+      "The object path is not found."
+    ],
+    [
+      "0xC0000043",
+      "STATUS_SHARING_VIOLATION",
+      "A file cannot be opened because the share access flags are incompatible."
+    ],
+    [
+      "0xC000009A",
+      "STATUS_INSUFFICIENT_RESOURCES",
+      "Insufficient system resources exist to complete the API."
+    ],
+    [
+      "0xC00000BB",
+      "STATUS_NOT_SUPPORTED",
+      "The request is not supported."
+    ],
+    [
+      "0xC0000120",
+      "STATUS_CANCELLED",
+      "The I/O request was canceled."
+    ],
+    [
+      "0xC0000135",
+      "STATUS_DLL_NOT_FOUND",
+      "The program can't start because a required DLL is missing."
+    ],
+    [
+      "0xC0000409",
+      "STATUS_STACK_BUFFER_OVERRUN",
+      "The system detected an overrun of a stack-based buffer in this application."
+    ],
+    [
+      "0xC0000420",
+      "STATUS_ASSERTION_FAILURE",
+      "An assertion failure has occurred."
+    ],
+    [
+      "0x80000003",
+      "STATUS_BREAKPOINT",
+      "A breakpoint has been reached."
+    ]
+  ],
+  "CK_MSGID": [
+    [
+      "0x0000",
+      "WM_NULL",
+      "Performs no operation."
+    ],
+    [
+      "0x0001",
+      "WM_CREATE",
+      "Sent when an application requests that a window be created."
+    ],
+    [
+      "0x0002",
+      "WM_DESTROY",
+      "Sent when a window is being destroyed."
+    ],
+    [
+      "0x0003",
+      "WM_MOVE",
+      "Sent after a window has been moved."
+    ],
+    [
+      "0x0005",
+      "WM_SIZE",
+      "Sent after the size of a window has changed."
+    ],
+    [
+      "0x0006",
+      "WM_ACTIVATE",
+      "Sent when a window is being activated or deactivated."
+    ],
+    [
+      "0x0007",
+      "WM_SETFOCUS",
+      "Sent after a window gains the keyboard focus."
+    ],
+    [
+      "0x0008",
+      "WM_KILLFOCUS",
+      "Sent immediately before a window loses the keyboard focus."
+    ],
+    [
+      "0x000A",
+      "WM_ENABLE",
+      "Sent when a window is enabled or disabled."
+    ],
+    [
+      "0x000B",
+      "WM_SETREDRAW",
+      "Sent to enable or disable redrawing of a window."
+    ],
+    [
+      "0x000C",
+      "WM_SETTEXT",
+      "Sets the text of a window."
+    ],
+    [
+      "0x000D",
+      "WM_GETTEXT",
+      "Copies the text of a window into a caller-supplied buffer."
+    ],
+    [
+      "0x000E",
+      "WM_GETTEXTLENGTH",
+      "Returns the length, in characters, of the text of a window."
+    ],
+    [
+      "0x000F",
+      "WM_PAINT",
+      "Sent when the system or another application makes a request to paint part of a window."
+    ],
+    [
+      "0x0010",
+      "WM_CLOSE",
+      "Sent as a signal that a window or an application should terminate."
+    ],
+    [
+      "0x0011",
+      "WM_QUERYENDSESSION",
+      "Sent when the user chooses to end the session or an application calls ExitWindows."
+    ],
+    [
+      "0x0012",
+      "WM_QUIT",
+      "Indicates a request to terminate an application."
+    ],
+    [
+      "0x0013",
+      "WM_QUERYOPEN",
+      "Sent when the user chooses to end the session while a window is minimized."
+    ],
+    [
+      "0x0014",
+      "WM_ERASEBKGND",
+      "Sent when the window background must be erased."
+    ],
+    [
+      "0x0015",
+      "WM_SYSCOLORCHANGE",
+      "Sent when the system color settings change."
+    ],
+    [
+      "0x0016",
+      "WM_ENDSESSION",
+      "Sent to an application when the system is ending the session."
+    ],
+    [
+      "0x0018",
+      "WM_SHOWWINDOW",
+      "Sent to a window when the window is about to be hidden or shown."
+    ],
+    [
+      "0x001A",
+      "WM_SETTINGCHANGE",
+      "Sent to all top-level windows when the system configuration changes."
+    ],
+    [
+      "0x001B",
+      "WM_DEVMODECHANGE",
+      "Sent to all top-level windows when a device mode setting changes."
+    ],
+    [
+      "0x001C",
+      "WM_ACTIVATEAPP",
+      "Sent when a window belonging to a different application than the active window is about to be activated."
+    ],
+    [
+      "0x001D",
+      "WM_FONTCHANGE",
+      "Sent to all top-level windows when the font resource pool changes."
+    ],
+    [
+      "0x001E",
+      "WM_TIMECHANGE",
+      "Sent to all top-level windows when the system time changes."
+    ],
+    [
+      "0x001F",
+      "WM_CANCELMODE",
+      "Sent to cancel certain modes, such as mouse capture."
+    ],
+    [
+      "0x0020",
+      "WM_SETCURSOR",
+      "Sent if the mouse causes the cursor to move within a window and mouse input is not captured."
+    ],
+    [
+      "0x0021",
+      "WM_MOUSEACTIVATE",
+      "Sent when the cursor is in an inactive window and the user presses a mouse button."
+    ],
+    [
+      "0x0022",
+      "WM_CHILDACTIVATE",
+      "Sent to a child window when the user clicks the window title bar or a control."
+    ],
+    [
+      "0x0023",
+      "WM_QUEUESYNC",
+      "Sent by a CBT application to detect when the user moves through a dialog box."
+    ],
+    [
+      "0x0024",
+      "WM_GETMINMAXINFO",
+      "Sent to a window when the size or position of the window is about to change."
+    ],
+    [
+      "0x0028",
+      "WM_NEXTDLGCTL",
+      "Sent to a dialog box procedure to set the keyboard focus to a different control."
+    ],
+    [
+      "0x002B",
+      "WM_DRAWITEM",
+      "Sent to the parent window of an owner-drawn control when the control needs to be drawn."
+    ],
+    [
+      "0x002C",
+      "WM_MEASUREITEM",
+      "Sent to the parent window of an owner-drawn control when it is first created."
+    ],
+    [
+      "0x002D",
+      "WM_DELETEITEM",
+      "Sent to the parent window of an owner-drawn control when the control is destroyed."
+    ],
+    [
+      "0x0030",
+      "WM_SETFONT",
+      "Sets the font that a control is to use when drawing text."
+    ],
+    [
+      "0x0031",
+      "WM_GETFONT",
+      "Retrieves the font with which the control is currently drawing its text."
+    ],
+    [
+      "0x0032",
+      "WM_SETHOTKEY",
+      "Associates a hot key with a window."
+    ],
+    [
+      "0x0033",
+      "WM_GETHOTKEY",
+      "Retrieves the hot key associated with a window."
+    ],
+    [
+      "0x0037",
+      "WM_QUERYDRAGICON",
+      "Sent to a minimized window when the icon is to be drawn."
+    ],
+    [
+      "0x0039",
+      "WM_COMPAREITEM",
+      "Sent to determine the relative position of a new item in a sorted owner-drawn list box."
+    ],
+    [
+      "0x0041",
+      "WM_COMPACTING",
+      "Sent when the system is running low on memory."
+    ],
+    [
+      "0x0046",
+      "WM_WINDOWPOSCHANGING",
+      "Sent to a window whose size, position, or place in the Z order is about to change."
+    ],
+    [
+      "0x0047",
+      "WM_WINDOWPOSCHANGED",
+      "Sent to a window whose size, position, or place in the Z order has changed."
+    ],
+    [
+      "0x0048",
+      "WM_POWER",
+      "Sent when the system is about to enter a power-saving mode."
+    ],
+    [
+      "0x004A",
+      "WM_COPYDATA",
+      "Sent when an application passes data to another application."
+    ],
+    [
+      "0x004B",
+      "WM_CANCELJOURNAL",
+      "Notifies an application when the user cancels journaling."
+    ],
+    [
+      "0x004E",
+      "WM_NOTIFY",
+      "Sent by a common control to its parent window when an event has occurred."
+    ],
+    [
+      "0x0050",
+      "WM_INPUTLANGCHANGEREQUEST",
+      "Posted when the user changes the input language."
+    ],
+    [
+      "0x0051",
+      "WM_INPUTLANGCHANGE",
+      "Sent after the input language changes."
+    ],
+    [
+      "0x0052",
+      "WM_TCARD",
+      "Sent when an application has initialized a cardfile."
+    ],
+    [
+      "0x0053",
+      "WM_HELP",
+      "Indicates that the user pressed the F1 key."
+    ],
+    [
+      "0x0054",
+      "WM_USERCHANGED",
+      "Sent after the user logs on or off."
+    ],
+    [
+      "0x0055",
+      "WM_NOTIFYFORMAT",
+      "Determines whether a common control should send WM_NOTIFY or WM_COMMAND messages."
+    ],
+    [
+      "0x007B",
+      "WM_CONTEXTMENU",
+      "Notifies a window that the user clicked the right mouse button."
+    ],
+    [
+      "0x007C",
+      "WM_STYLECHANGING",
+      "Sent when the window style is about to change."
+    ],
+    [
+      "0x007D",
+      "WM_STYLECHANGED",
+      "Sent after the window style has changed."
+    ],
+    [
+      "0x007E",
+      "WM_DISPLAYCHANGE",
+      "Sent when the display resolution has changed."
+    ],
+    [
+      "0x007F",
+      "WM_GETICON",
+      "Retrieves the handle of the icon associated with a window."
+    ],
+    [
+      "0x0080",
+      "WM_SETICON",
+      "Associates a new icon with a window."
+    ],
+    [
+      "0x0081",
+      "WM_NCCREATE",
+      "Sent when a window is first created."
+    ],
+    [
+      "0x0082",
+      "WM_NCDESTROY",
+      "Notifies a window that its nonclient area is being destroyed."
+    ],
+    [
+      "0x0083",
+      "WM_NCCALCSIZE",
+      "Sent when the size and position of a window client area must be calculated."
+    ],
+    [
+      "0x0084",
+      "WM_NCHITTEST",
+      "Sent to a window to determine which part of the nonclient area contains the cursor."
+    ],
+    [
+      "0x0085",
+      "WM_NCPAINT",
+      "Sent when the frame of a window must be painted."
+    ],
+    [
+      "0x0086",
+      "WM_NCACTIVATE",
+      "Sent to a window to change its active state."
+    ],
+    [
+      "0x0087",
+      "WM_GETDLGCODE",
+      "Sent to the dialog box procedure associated with a control."
+    ],
+    [
+      "0x0088",
+      "WM_SYNCPAINT",
+      "Sent to a window to paint nonclient areas asynchronously."
+    ],
+    [
+      "0x00A0",
+      "WM_NCMOUSEMOVE",
+      "Posted when the user moves the cursor within the nonclient area."
+    ],
+    [
+      "0x00A1",
+      "WM_NCLBUTTONDOWN",
+      "Posted when the user presses the left mouse button in the nonclient area."
+    ],
+    [
+      "0x00A2",
+      "WM_NCLBUTTONUP",
+      "Posted when the user releases the left mouse button in the nonclient area."
+    ],
+    [
+      "0x00A3",
+      "WM_NCLBUTTONDBLCLK",
+      "Posted when the user double-clicks the left mouse button in the nonclient area."
+    ],
+    [
+      "0x00A4",
+      "WM_NCRBUTTONDOWN",
+      "Posted when the user presses the right mouse button in the nonclient area."
+    ],
+    [
+      "0x00A5",
+      "WM_NCRBUTTONUP",
+      "Posted when the user releases the right mouse button in the nonclient area."
+    ],
+    [
+      "0x00A6",
+      "WM_NCRBUTTONDBLCLK",
+      "Posted when the user double-clicks the right mouse button in the nonclient area."
+    ],
+    [
+      "0x00A7",
+      "WM_NCMBUTTONDOWN",
+      "Posted when the user presses the middle mouse button in the nonclient area."
+    ],
+    [
+      "0x00A8",
+      "WM_NCMBUTTONUP",
+      "Posted when the user releases the middle mouse button in the nonclient area."
+    ],
+    [
+      "0x00A9",
+      "WM_NCMBUTTONDBLCLK",
+      "Posted when the user double-clicks the middle mouse button in the nonclient area."
+    ],
+    [
+      "0x00AB",
+      "WM_NCXBUTTONDOWN",
+      "Posted when the user presses an X button in the nonclient area."
+    ],
+    [
+      "0x00AC",
+      "WM_NCXBUTTONUP",
+      "Posted when the user releases an X button in the nonclient area."
+    ],
+    [
+      "0x00AD",
+      "WM_NCXBUTTONDBLCLK",
+      "Posted when the user double-clicks an X button in the nonclient area."
+    ],
+    [
+      "0x00FF",
+      "WM_INPUT_DEVICE_CHANGE",
+      "Sent to a window when a raw input device is connected or disconnected."
+    ],
+    [
+      "0x0100",
+      "WM_KEYDOWN",
+      "Posted when a non-system key is pressed."
+    ],
+    [
+      "0x0101",
+      "WM_KEYUP",
+      "Posted when a non-system key is released."
+    ],
+    [
+      "0x0102",
+      "WM_CHAR",
+      "Posted when a WM_KEYDOWN message is translated by TranslateMessage."
+    ],
+    [
+      "0x0103",
+      "WM_DEADCHAR",
+      "Posted when a dead key is translated by TranslateMessage."
+    ],
+    [
+      "0x0104",
+      "WM_SYSKEYDOWN",
+      "Posted when the user presses a system key."
+    ],
+    [
+      "0x0105",
+      "WM_SYSKEYUP",
+      "Posted when the user releases a system key."
+    ],
+    [
+      "0x0106",
+      "WM_SYSCHAR",
+      "Posted when a WM_SYSKEYDOWN message is translated by TranslateMessage."
+    ],
+    [
+      "0x0107",
+      "WM_SYSDEADCHAR",
+      "Posted when a dead key is translated while the ALT key is down."
+    ],
+    [
+      "0x0109",
+      "WM_UNICHAR",
+      "Posted to a window to request a Unicode character."
+    ],
+    [
+      "0x010D",
+      "WM_IME_STARTCOMPOSITION",
+      "Sent immediately before the IME generates a composition string."
+    ],
+    [
+      "0x010E",
+      "WM_IME_ENDCOMPOSITION",
+      "Sent when the IME composition ends."
+    ],
+    [
+      "0x010F",
+      "WM_IME_COMPOSITION",
+      "Sent when the IME changes the composition string."
+    ],
+    [
+      "0x0110",
+      "WM_INITDIALOG",
+      "Sent to a dialog box before the dialog box is displayed."
+    ],
+    [
+      "0x0111",
+      "WM_COMMAND",
+      "Sent when the user selects a command item from a menu or control."
+    ],
+    [
+      "0x0112",
+      "WM_SYSCOMMAND",
+      "Sent when the user chooses a command from the Window menu."
+    ],
+    [
+      "0x0113",
+      "WM_TIMER",
+      "Posted when the system timer expires."
+    ],
+    [
+      "0x0114",
+      "WM_HSCROLL",
+      "Sent when a horizontal scroll bar is clicked."
+    ],
+    [
+      "0x0115",
+      "WM_VSCROLL",
+      "Sent when a vertical scroll bar is clicked."
+    ],
+    [
+      "0x0116",
+      "WM_INITMENU",
+      "Sent when a menu is about to become active."
+    ],
+    [
+      "0x0117",
+      "WM_INITMENUPOPUP",
+      "Sent when a drop-down menu or submenu is about to become active."
+    ],
+    [
+      "0x0119",
+      "WM_GESTURE",
+      "Sent when a touch gesture is detected."
+    ],
+    [
+      "0x011A",
+      "WM_GESTURENOTIFY",
+      "Sent when the window should configure gesture support."
+    ],
+    [
+      "0x011F",
+      "WM_MENUSELECT",
+      "Sent to the owner window of a menu when the user selects a menu item."
+    ],
+    [
+      "0x0120",
+      "WM_MENUCHAR",
+      "Sent when a menu is active and the user presses a key that does not match a mnemonic."
+    ],
+    [
+      "0x0121",
+      "WM_ENTERIDLE",
+      "Sent to the owner window of a modal dialog or menu when it enters an idle state."
+    ],
+    [
+      "0x0122",
+      "WM_MENURBUTTONUP",
+      "Informs a window that the user released the right mouse button on a menu item."
+    ],
+    [
+      "0x0123",
+      "WM_MENUDRAG",
+      "Sent when the user drags a menu item."
+    ],
+    [
+      "0x0124",
+      "WM_MENUGETOBJECT",
+      "Sent to the owner of a drag-and-drop menu when the mouse cursor enters a menu item."
+    ],
+    [
+      "0x0125",
+      "WM_UNINITMENUPOPUP",
+      "Sent when a drop-down menu or submenu has been destroyed."
+    ],
+    [
+      "0x0126",
+      "WM_MENUCOMMAND",
+      "Sent when the user makes a selection in a menu."
+    ],
+    [
+      "0x0127",
+      "WM_CHANGEUISTATE",
+      "Indicates that the UI state should be changed."
+    ],
+    [
+      "0x0128",
+      "WM_UPDATEUISTATE",
+      "Sent to change the UI state of a window and all its child windows."
+    ],
+    [
+      "0x0129",
+      "WM_QUERYUISTATE",
+      "Retrieves the UI state of a window."
+    ],
+    [
+      "0x0132",
+      "WM_CTLCOLORMSGBOX",
+      "Sent to the parent window of a message box before it is drawn."
+    ],
+    [
+      "0x0133",
+      "WM_CTLCOLOREDIT",
+      "Sent to the parent window of an edit control before it is drawn."
+    ],
+    [
+      "0x0134",
+      "WM_CTLCOLORLISTBOX",
+      "Sent to the parent window of a list box before it is drawn."
+    ],
+    [
+      "0x0135",
+      "WM_CTLCOLORBTN",
+      "Sent to the parent window of a button before it is drawn."
+    ],
+    [
+      "0x0136",
+      "WM_CTLCOLORDLG",
+      "Sent to a dialog box before the dialog box is drawn."
+    ],
+    [
+      "0x0137",
+      "WM_CTLCOLORSCROLLBAR",
+      "Sent to the parent window of a scroll bar before it is drawn."
+    ],
+    [
+      "0x0138",
+      "WM_CTLCOLORSTATIC",
+      "Sent to the parent window of a static control before it is drawn."
+    ],
+    [
+      "0x0200",
+      "WM_MOUSEMOVE",
+      "Posted when the mouse cursor moves over a window."
+    ],
+    [
+      "0x0201",
+      "WM_LBUTTONDOWN",
+      "Posted when the user presses the left mouse button."
+    ],
+    [
+      "0x0202",
+      "WM_LBUTTONUP",
+      "Posted when the user releases the left mouse button."
+    ],
+    [
+      "0x0203",
+      "WM_LBUTTONDBLCLK",
+      "Posted when the user double-clicks the left mouse button."
+    ],
+    [
+      "0x0204",
+      "WM_RBUTTONDOWN",
+      "Posted when the user presses the right mouse button."
+    ],
+    [
+      "0x0205",
+      "WM_RBUTTONUP",
+      "Posted when the user releases the right mouse button."
+    ],
+    [
+      "0x0206",
+      "WM_RBUTTONDBLCLK",
+      "Posted when the user double-clicks the right mouse button."
+    ],
+    [
+      "0x0207",
+      "WM_MBUTTONDOWN",
+      "Posted when the user presses the middle mouse button."
+    ],
+    [
+      "0x0208",
+      "WM_MBUTTONUP",
+      "Posted when the user releases the middle mouse button."
+    ],
+    [
+      "0x0209",
+      "WM_MBUTTONDBLCLK",
+      "Posted when the user double-clicks the middle mouse button."
+    ],
+    [
+      "0x020A",
+      "WM_MOUSEWHEEL",
+      "Sent to the focus window when the mouse wheel is rotated."
+    ],
+    [
+      "0x020B",
+      "WM_XBUTTONDOWN",
+      "Posted when the user presses an X button."
+    ],
+    [
+      "0x020C",
+      "WM_XBUTTONUP",
+      "Posted when the user releases an X button."
+    ],
+    [
+      "0x020D",
+      "WM_XBUTTONDBLCLK",
+      "Posted when the user double-clicks an X button."
+    ],
+    [
+      "0x020E",
+      "WM_MOUSEHWHEEL",
+      "Sent to the focus window when the horizontal mouse wheel is rotated."
+    ],
+    [
+      "0x0210",
+      "WM_PARENTNOTIFY",
+      "Sent to a parent window when a child window is created or destroyed."
+    ],
+    [
+      "0x0211",
+      "WM_ENTERMENULOOP",
+      "Informs the main window procedure that a menu modal loop has been entered."
+    ],
+    [
+      "0x0212",
+      "WM_EXITMENULOOP",
+      "Informs the main window procedure that a menu modal loop has been exited."
+    ],
+    [
+      "0x0213",
+      "WM_NEXTMENU",
+      "Sent to an application when the right or left arrow key is used to switch between menus."
+    ],
+    [
+      "0x0214",
+      "WM_SIZING",
+      "Sent to a window that the user is resizing."
+    ],
+    [
+      "0x0215",
+      "WM_CAPTURECHANGED",
+      "Sent to the window that is losing the mouse capture."
+    ],
+    [
+      "0x0216",
+      "WM_MOVING",
+      "Sent to a window that the user is moving."
+    ],
+    [
+      "0x0218",
+      "WM_POWERBROADCAST",
+      "Notifies applications of power management events."
+    ],
+    [
+      "0x0219",
+      "WM_DEVICECHANGE",
+      "Notifies an application of a change to the hardware configuration."
+    ],
+    [
+      "0x0220",
+      "WM_MDICREATE",
+      "Creates a multiple-document interface child window."
+    ],
+    [
+      "0x0221",
+      "WM_MDIDESTROY",
+      "Closes an MDI child window."
+    ],
+    [
+      "0x0222",
+      "WM_MDIACTIVATE",
+      "Activates an MDI child window."
+    ],
+    [
+      "0x0223",
+      "WM_MDIRESTORE",
+      "Restores an MDI child window from maximized or minimized size."
+    ],
+    [
+      "0x0224",
+      "WM_MDINEXT",
+      "Activates the next or previous MDI child window."
+    ],
+    [
+      "0x0225",
+      "WM_MDIMAXIMIZE",
+      "Maximizes an MDI child window."
+    ],
+    [
+      "0x0226",
+      "WM_MDITILE",
+      "Arranges all MDI child windows in a tile format."
+    ],
+    [
+      "0x0227",
+      "WM_MDICASCADE",
+      "Arranges all MDI child windows in a cascade format."
+    ],
+    [
+      "0x0228",
+      "WM_MDIICONARRANGE",
+      "Arranges all minimized MDI child windows."
+    ],
+    [
+      "0x0229",
+      "WM_MDIGETACTIVE",
+      "Retrieves the handle of the active MDI child window."
+    ],
+    [
+      "0x0230",
+      "WM_MDISETMENU",
+      "Replaces the menu of an MDI frame window."
+    ],
+    [
+      "0x0231",
+      "WM_ENTERSIZEMOVE",
+      "Sent to a window when the user begins to move or resize the window."
+    ],
+    [
+      "0x0232",
+      "WM_EXITSIZEMOVE",
+      "Sent to a window when the user finishes moving or resizing the window."
+    ],
+    [
+      "0x0233",
+      "WM_DROPFILES",
+      "Sent when the user drops a file on the window of an application."
+    ],
+    [
+      "0x0234",
+      "WM_MDIREFRESHMENU",
+      "Refreshes the menu of an MDI frame window."
+    ],
+    [
+      "0x0240",
+      "WM_TOUCH",
+      "Notifies the window when one or more touch points are moved."
+    ],
+    [
+      "0x0281",
+      "WM_IME_SETCONTEXT",
+      "Sent to an application when the IME window is activated."
+    ],
+    [
+      "0x0282",
+      "WM_IME_NOTIFY",
+      "Sent to an application to notify it of changes to the IME window."
+    ],
+    [
+      "0x0283",
+      "WM_IME_CONTROL",
+      "Sent to an IME window to carry out the requested command."
+    ],
+    [
+      "0x0284",
+      "WM_IME_COMPOSITIONFULL",
+      "Sent to an application when the IME cannot extend the composition window."
+    ],
+    [
+      "0x0285",
+      "WM_IME_SELECT",
+      "Sent to an application when the system selects a different IME."
+    ],
+    [
+      "0x0286",
+      "WM_IME_CHAR",
+      "Sent to an application when the IME receives a double-byte character."
+    ],
+    [
+      "0x0290",
+      "WM_IME_REQUEST",
+      "Sent to an application to request an IME operation."
+    ],
+    [
+      "0x02A1",
+      "WM_MOUSEHOVER",
+      "Posted when the mouse hovers over the client area of a window."
+    ],
+    [
+      "0x02A3",
+      "WM_MOUSELEAVE",
+      "Posted when the mouse leaves the client area of a window."
+    ],
+    [
+      "0x0317",
+      "WM_PRINT",
+      "Sent to a window to paint itself into a specified device context."
+    ],
+    [
+      "0x0318",
+      "WM_PRINTCLIENT",
+      "Sent to a window to paint its client area into a specified device context."
+    ],
+    [
+      "0x0319",
+      "WM_APPCOMMAND",
+      "Notifies a window that the user generated an application command event."
+    ],
+    [
+      "0x0320",
+      "WM_THEMECHANGED",
+      "Broadcast when a theme change has occurred."
+    ],
+    [
+      "0x0400",
+      "WM_USER",
+      "Base value for private window messages."
+    ],
+    [
+      "0x8000",
+      "WM_APP",
+      "Base value for application-defined window messages."
+    ],
+    [
+      "0xFFFF",
+      "WM_APP + 0x7FFF",
+      "Highest value for application-defined window messages."
+    ]
+  ],
+  "CK_ACCESS_FLAGS": {
+    "process": [
+      [
+        "PROCESS_TERMINATE",
+        1
+      ],
+      [
+        "PROCESS_CREATE_THREAD",
+        2
+      ],
+      [
+        "PROCESS_SET_SESSIONID",
+        4
+      ],
+      [
+        "PROCESS_VM_OPERATION",
+        8
+      ],
+      [
+        "PROCESS_VM_READ",
+        16
+      ],
+      [
+        "PROCESS_VM_WRITE",
+        32
+      ],
+      [
+        "PROCESS_DUP_HANDLE",
+        64
+      ],
+      [
+        "PROCESS_CREATE_PROCESS",
+        128
+      ],
+      [
+        "PROCESS_SET_QUOTA",
+        256
+      ],
+      [
+        "PROCESS_SET_INFORMATION",
+        512
+      ],
+      [
+        "PROCESS_QUERY_INFORMATION",
+        1024
+      ],
+      [
+        "PROCESS_SUSPEND_RESUME",
+        2048
+      ],
+      [
+        "PROCESS_QUERY_LIMITED_INFORMATION",
+        4096
+      ],
+      [
+        "PROCESS_SET_LIMITED_INFORMATION",
+        8192
+      ],
+      [
+        "DELETE",
+        65536
+      ],
+      [
+        "READ_CONTROL",
+        131072
+      ],
+      [
+        "WRITE_DAC",
+        262144
+      ],
+      [
+        "WRITE_OWNER",
+        524288
+      ],
+      [
+        "SYNCHRONIZE",
+        1048576
+      ],
+      [
+        "PROCESS_ALL_ACCESS",
+        2035711
+      ]
+    ],
+    "thread": [
+      [
+        "THREAD_TERMINATE",
+        1
+      ],
+      [
+        "THREAD_SUSPEND_RESUME",
+        2
+      ],
+      [
+        "THREAD_ALERT",
+        4
+      ],
+      [
+        "THREAD_GET_CONTEXT",
+        8
+      ],
+      [
+        "THREAD_SET_CONTEXT",
+        16
+      ],
+      [
+        "THREAD_SET_INFORMATION",
+        32
+      ],
+      [
+        "THREAD_QUERY_INFORMATION",
+        64
+      ],
+      [
+        "THREAD_SET_THREAD_TOKEN",
+        128
+      ],
+      [
+        "THREAD_IMPERSONATE",
+        256
+      ],
+      [
+        "THREAD_DIRECT_IMPERSONATION",
+        512
+      ],
+      [
+        "THREAD_SET_LIMITED_INFORMATION",
+        1024
+      ],
+      [
+        "THREAD_QUERY_LIMITED_INFORMATION",
+        2048
+      ],
+      [
+        "DELETE",
+        65536
+      ],
+      [
+        "READ_CONTROL",
+        131072
+      ],
+      [
+        "WRITE_DAC",
+        262144
+      ],
+      [
+        "WRITE_OWNER",
+        524288
+      ],
+      [
+        "SYNCHRONIZE",
+        1048576
+      ],
+      [
+        "THREAD_ALL_ACCESS",
+        2032639
+      ]
+    ],
+    "file": [
+      [
+        "FILE_READ_DATA",
+        1
+      ],
+      [
+        "FILE_WRITE_DATA",
+        2
+      ],
+      [
+        "FILE_APPEND_DATA",
+        4
+      ],
+      [
+        "FILE_READ_EA",
+        8
+      ],
+      [
+        "FILE_WRITE_EA",
+        16
+      ],
+      [
+        "FILE_EXECUTE",
+        32
+      ],
+      [
+        "FILE_DELETE_CHILD",
+        64
+      ],
+      [
+        "FILE_READ_ATTRIBUTES",
+        128
+      ],
+      [
+        "FILE_WRITE_ATTRIBUTES",
+        256
+      ],
+      [
+        "DELETE",
+        65536
+      ],
+      [
+        "READ_CONTROL",
+        131072
+      ],
+      [
+        "WRITE_DAC",
+        262144
+      ],
+      [
+        "WRITE_OWNER",
+        524288
+      ],
+      [
+        "SYNCHRONIZE",
+        1048576
+      ],
+      [
+        "GENERIC_READ",
+        2147483648
+      ],
+      [
+        "GENERIC_WRITE",
+        1073741824
+      ],
+      [
+        "GENERIC_EXECUTE",
+        536870912
+      ],
+      [
+        "GENERIC_ALL",
+        268435456
+      ]
+    ],
+    "key": [
+      [
+        "KEY_QUERY_VALUE",
+        1
+      ],
+      [
+        "KEY_SET_VALUE",
+        2
+      ],
+      [
+        "KEY_CREATE_SUB_KEY",
+        4
+      ],
+      [
+        "KEY_ENUMERATE_SUB_KEYS",
+        8
+      ],
+      [
+        "KEY_NOTIFY",
+        16
+      ],
+      [
+        "KEY_CREATE_LINK",
+        32
+      ],
+      [
+        "KEY_WOW64_64KEY",
+        256
+      ],
+      [
+        "KEY_WOW64_32KEY",
+        512
+      ],
+      [
+        "DELETE",
+        65536
+      ],
+      [
+        "READ_CONTROL",
+        131072
+      ],
+      [
+        "WRITE_DAC",
+        262144
+      ],
+      [
+        "WRITE_OWNER",
+        524288
+      ],
+      [
+        "KEY_ALL_ACCESS",
+        983103
+      ],
+      [
+        "KEY_READ",
+        131097
+      ],
+      [
+        "KEY_WRITE",
+        131078
+      ]
+    ],
+    "directory": [
+      [
+        "DIRECTORY_QUERY",
+        1
+      ],
+      [
+        "DIRECTORY_TRAVERSE",
+        2
+      ],
+      [
+        "DIRECTORY_CREATE_OBJECT",
+        4
+      ],
+      [
+        "DIRECTORY_CREATE_SUBDIRECTORY",
+        8
+      ],
+      [
+        "DELETE",
+        65536
+      ],
+      [
+        "READ_CONTROL",
+        131072
+      ],
+      [
+        "WRITE_DAC",
+        262144
+      ],
+      [
+        "WRITE_OWNER",
+        524288
+      ],
+      [
+        "SYNCHRONIZE",
+        1048576
+      ],
+      [
+        "DIRECTORY_ALL_ACCESS",
+        983055
+      ]
+    ],
+    "section": [
+      [
+        "SECTION_QUERY",
+        1
+      ],
+      [
+        "SECTION_MAP_WRITE",
+        2
+      ],
+      [
+        "SECTION_MAP_READ",
+        4
+      ],
+      [
+        "SECTION_MAP_EXECUTE",
+        8
+      ],
+      [
+        "SECTION_EXTEND_SIZE",
+        16
+      ],
+      [
+        "SECTION_MAP_EXECUTE_EXPLICIT",
+        32
+      ],
+      [
+        "DELETE",
+        65536
+      ],
+      [
+        "READ_CONTROL",
+        131072
+      ],
+      [
+        "WRITE_DAC",
+        262144
+      ],
+      [
+        "WRITE_OWNER",
+        524288
+      ],
+      [
+        "SYNCHRONIZE",
+        1048576
+      ],
+      [
+        "SECTION_ALL_ACCESS",
+        983071
+      ]
+    ],
+    "event": [
+      [
+        "EVENT_QUERY_STATE",
+        1
+      ],
+      [
+        "EVENT_MODIFY_STATE",
+        2
+      ],
+      [
+        "DELETE",
+        65536
+      ],
+      [
+        "READ_CONTROL",
+        131072
+      ],
+      [
+        "WRITE_DAC",
+        262144
+      ],
+      [
+        "WRITE_OWNER",
+        524288
+      ],
+      [
+        "SYNCHRONIZE",
+        1048576
+      ],
+      [
+        "EVENT_ALL_ACCESS",
+        2031619
+      ]
+    ],
+    "mutant": [
+      [
+        "MUTANT_QUERY_STATE",
+        1
+      ],
+      [
+        "DELETE",
+        65536
+      ],
+      [
+        "READ_CONTROL",
+        131072
+      ],
+      [
+        "WRITE_DAC",
+        262144
+      ],
+      [
+        "WRITE_OWNER",
+        524288
+      ],
+      [
+        "SYNCHRONIZE",
+        1048576
+      ],
+      [
+        "MUTANT_ALL_ACCESS",
+        2031617
+      ]
+    ],
+    "semaphore": [
+      [
+        "SEMAPHORE_QUERY_STATE",
+        1
+      ],
+      [
+        "SEMAPHORE_MODIFY_STATE",
+        2
+      ],
+      [
+        "DELETE",
+        65536
+      ],
+      [
+        "READ_CONTROL",
+        131072
+      ],
+      [
+        "WRITE_DAC",
+        262144
+      ],
+      [
+        "WRITE_OWNER",
+        524288
+      ],
+      [
+        "SYNCHRONIZE",
+        1048576
+      ],
+      [
+        "SEMAPHORE_ALL_ACCESS",
+        2031619
+      ]
+    ],
+    "token": [
+      [
+        "TOKEN_ASSIGN_PRIMARY",
+        1
+      ],
+      [
+        "TOKEN_DUPLICATE",
+        2
+      ],
+      [
+        "TOKEN_IMPERSONATE",
+        4
+      ],
+      [
+        "TOKEN_QUERY",
+        8
+      ],
+      [
+        "TOKEN_QUERY_SOURCE",
+        16
+      ],
+      [
+        "TOKEN_ADJUST_PRIVILEGES",
+        32
+      ],
+      [
+        "TOKEN_ADJUST_GROUPS",
+        64
+      ],
+      [
+        "TOKEN_ADJUST_DEFAULT",
+        128
+      ],
+      [
+        "TOKEN_ADJUST_SESSIONID",
+        256
+      ],
+      [
+        "DELETE",
+        65536
+      ],
+      [
+        "READ_CONTROL",
+        131072
+      ],
+      [
+        "WRITE_DAC",
+        262144
+      ],
+      [
+        "WRITE_OWNER",
+        524288
+      ],
+      [
+        "TOKEN_ALL_ACCESS",
+        983551
+      ]
+    ],
+    "job": [
+      [
+        "JOB_OBJECT_ASSIGN_PROCESS",
+        1
+      ],
+      [
+        "JOB_OBJECT_SET_ATTRIBUTES",
+        2
+      ],
+      [
+        "JOB_OBJECT_QUERY",
+        4
+      ],
+      [
+        "JOB_OBJECT_TERMINATE",
+        8
+      ],
+      [
+        "JOB_OBJECT_SET_SECURITY_ATTRIBUTES",
+        16
+      ],
+      [
+        "DELETE",
+        65536
+      ],
+      [
+        "READ_CONTROL",
+        131072
+      ],
+      [
+        "WRITE_DAC",
+        262144
+      ],
+      [
+        "WRITE_OWNER",
+        524288
+      ],
+      [
+        "SYNCHRONIZE",
+        1048576
+      ],
+      [
+        "JOB_OBJECT_ALL_ACCESS",
+        2031647
+      ]
+    ],
+    "desktop": [
+      [
+        "DESKTOP_READOBJECTS",
+        1
+      ],
+      [
+        "DESKTOP_CREATEWINDOW",
+        2
+      ],
+      [
+        "DESKTOP_CREATEMENU",
+        4
+      ],
+      [
+        "DESKTOP_HOOKCONTROL",
+        8
+      ],
+      [
+        "DESKTOP_JOURNALRECORD",
+        16
+      ],
+      [
+        "DESKTOP_JOURNALPLAYBACK",
+        32
+      ],
+      [
+        "DESKTOP_ENUMERATE",
+        64
+      ],
+      [
+        "DESKTOP_WRITEOBJECTS",
+        128
+      ],
+      [
+        "DESKTOP_SWITCHDESKTOP",
+        256
+      ],
+      [
+        "DELETE",
+        65536
+      ],
+      [
+        "READ_CONTROL",
+        131072
+      ],
+      [
+        "WRITE_DAC",
+        262144
+      ],
+      [
+        "WRITE_OWNER",
+        524288
+      ],
+      [
+        "DESKTOP_ALL_ACCESS",
+        983551
+      ]
+    ],
+    "windowstation": [
+      [
+        "WINSTA_ENUMDESKTOPS",
+        1
+      ],
+      [
+        "WINSTA_READATTRIBUTES",
+        2
+      ],
+      [
+        "WINSTA_ACCESSCLIPBOARD",
+        4
+      ],
+      [
+        "WINSTA_CREATEDESKTOP",
+        8
+      ],
+      [
+        "WINSTA_WRITEATTRIBUTES",
+        16
+      ],
+      [
+        "WINSTA_ACCESSGLOBALATOMS",
+        32
+      ],
+      [
+        "WINSTA_EXITWINDOWS",
+        64
+      ],
+      [
+        "WINSTA_ENUMERATE",
+        256
+      ],
+      [
+        "WINSTA_READSCREEN",
+        512
+      ],
+      [
+        "DELETE",
+        65536
+      ],
+      [
+        "READ_CONTROL",
+        131072
+      ],
+      [
+        "WRITE_DAC",
+        262144
+      ],
+      [
+        "WRITE_OWNER",
+        524288
+      ],
+      [
+        "WINSTA_ALL_ACCESS",
+        983935
+      ]
+    ],
+    "alpc": [
+      [
+        "ALPC_QUERY_STATE",
+        1
+      ],
+      [
+        "ALPC_SEND_MESSAGE",
+        2
+      ],
+      [
+        "ALPC_RECEIVE_MESSAGE",
+        4
+      ],
+      [
+        "ALPC_IMPERSONATE",
+        8
+      ],
+      [
+        "DELETE",
+        65536
+      ],
+      [
+        "READ_CONTROL",
+        131072
+      ],
+      [
+        "WRITE_DAC",
+        262144
+      ],
+      [
+        "WRITE_OWNER",
+        524288
+      ],
+      [
+        "SYNCHRONIZE",
+        1048576
+      ]
+    ]
+  },
+  "UTIL_GROUPS": [
+    {
+      "legend": "Common",
+      "cols": [
+        [
+          [
+            "LinuxShell",
+            "wsl.ico"
+          ],
+          [
+            "PowerShell",
+            "powershell.ico"
+          ],
+          [
+            "Command",
+            "cmd.ico"
+          ]
+        ],
+        [
+          [
+            "Taskmgr",
+            "taskmgr.ico"
+          ],
+          [
+            "Regedit",
+            "regedit.ico"
+          ],
+          [
+            "Services",
+            "services.ico"
+          ]
+        ],
+        [
+          [
+            "ComputerName",
+            "pcname.ico"
+          ],
+          [
+            "EnvVariable",
+            "env.ico"
+          ],
+          [
+            "Programs",
+            "program.ico"
+          ]
+        ],
+        [
+          [
+            "Calculator",
+            "calc.ico"
+          ],
+          [
+            "FastPoweroff",
+            "poweroff.ico"
+          ],
+          [
+            "FastReboot",
+            "reboot.ico"
+          ]
+        ],
+        [
+          [
+            "ResetExplorer",
+            "resetexplorer.ico"
+          ],
+          [
+            "KillExplorer",
+            "killexplorer.ico"
+          ]
+        ]
+      ]
+    },
+    {
+      "legend": "Configuration",
+      "cols": [
+        [
+          [
+            "SystemInfo",
+            "systeminfo.ico"
+          ],
+          [
+            "OS Version",
+            "version.ico"
+          ],
+          [
+            "DeskIcon",
+            "deskicon.ico"
+          ]
+        ],
+        [
+          [
+            "Tasks",
+            "tasksch.ico"
+          ],
+          [
+            "Devices",
+            "devmgr.ico"
+          ],
+          [
+            "Diskmgr",
+            "disks.ico"
+          ]
+        ],
+        [
+          [
+            "DateTime",
+            "datetime.ico"
+          ],
+          [
+            "Wallpaper",
+            "wallpaper.ico"
+          ]
+        ]
+      ]
+    },
+    {
+      "legend": "Performance && Security",
+      "cols": [
+        [
+          [
+            "UserGroups",
+            "users.ico"
+          ],
+          [
+            "UAC Settings",
+            "uac.ico"
+          ],
+          [
+            "Credential",
+            "credential.ico"
+          ]
+        ],
+        [
+          [
+            "Event Viewer",
+            "eventlog.ico"
+          ],
+          [
+            "Group Policy",
+            "gpedit.ico"
+          ],
+          [
+            "Secur Policy",
+            "secpolicy.ico"
+          ]
+        ],
+        [
+          [
+            "ResourceMon",
+            "resmon.ico"
+          ],
+          [
+            "PerfConfig",
+            "perfsettings.ico"
+          ],
+          [
+            "Performance",
+            "performance.ico"
+          ]
+        ],
+        [
+          [
+            "Powers",
+            "powercfg.ico"
+          ],
+          [
+            "Certificate",
+            "certmgr.ico"
+          ]
+        ]
+      ]
+    },
+    {
+      "legend": "Network",
+      "cols": [
+        [
+          [
+            "Firewall",
+            "firewall.ico"
+          ],
+          [
+            "Proxy",
+            "proxy.ico"
+          ],
+          [
+            "Hosts",
+            "hosts.ico"
+          ]
+        ],
+        [
+          [
+            "Route",
+            "route.ico"
+          ],
+          [
+            "IP v4",
+            "ipv4.ico"
+          ],
+          [
+            "IP v6",
+            "ipv6.ico"
+          ]
+        ],
+        [
+          [
+            "Shared Folders",
+            "share.ico"
+          ],
+          [
+            "NetConnections",
+            "netconnections.ico"
+          ]
+        ]
+      ]
+    }
+  ],
+  "CTX": {
+    "etw_detail": [
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "proc": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      {
+        "label": "结束进程",
+        "shortcut": "Del"
+      },
+      {
+        "label": "结束进程树",
+        "shortcut": "Shift+Del"
+      },
+      "挂起进程",
+      "恢复进程",
+      "重启进程",
+      "-",
+      "查看线程",
+      "查看模块",
+      "查看句柄",
+      {
+        "label": "查看其它信息",
+        "sub": [
+          "查看PEB",
+          "查看环境变量",
+          "查看安全",
+          "查看网络连接",
+          "查看窗口列表",
+          "查看服务",
+          "查看内核回调表",
+          "查看内存"
+        ]
+      },
+      "-",
+      "搜索内存",
+      {
+        "label": "搜索模块/句柄",
+        "shortcut": "Ctrl+D"
+      },
+      "-",
+      "内存扫描",
+      "保护进程",
+      {
+        "label": "注入DLL",
+        "sub": [
+          "远程线程注入"
+        ]
+      },
+      {
+        "label": "高级功能",
+        "sub": [
+          {
+            "label": "暴力搜索进程ID",
+            "checked": false
+          },
+          "-",
+          "禁用网络访问（WFP）",
+          "恢复网络访问（WFP）",
+          "禁用网络访问（防火墙）",
+          "恢复网络访问（防火墙）"
+        ]
+      },
+      "-",
+      {
+        "label": "创建Dump文件",
+        "sub": [
+          "创建 MiniDump...",
+          "创建 FullDump..."
+        ]
+      },
+      {
+        "label": "不显示系统进程",
+        "checked": false
+      },
+      {
+        "label": "选择进程(PID)",
+        "shortcut": "Ctrl+G"
+      },
+      "扫描文件",
+      "定位到文件管理",
+      {
+        "label": "定位到资源管理器",
+        "shortcut": "Ctrl+L"
+      },
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      {
+        "label": "属性",
+        "shortcut": "Ctrl+P"
+      }
+    ],
+    "module": [
+      "Refresh",
+      "Explore File",
+      "Sendto Scanner",
+      "Verify Signature",
+      "Verify All Signature",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      {
+        "label": "Properties...",
+        "shortcut": "Ctrl+P"
+      }
+    ],
+    "handle": [
+      "Close Handle",
+      {
+        "label": "Hide Unnamed Handles",
+        "checked": true
+      },
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "memory": [
+      "Hide Uncommited Memory",
+      "Hide NonExecute Memory",
+      "Hide Image Memory",
+      "-",
+      "Dump Memory",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "hosts": [
+      "Mark as Main",
+      "Rename",
+      "Backup",
+      "Refresh",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      {
+        "label": "Delete",
+        "shortcut": "Del"
+      },
+      "Delete Non-Main"
+    ],
+    "headers": [
+      "编辑文件",
+      "转储 PE...",
+      "-",
+      "全部展开",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "scan_edit": [
+      "编辑文件",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "scan_import": [
+      "Demangle",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "scan_export": [
+      "Demangle",
+      "反汇编地址",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "scan_res": [
+      "预览资源",
+      "编辑文件",
+      "-",
+      "导出资源...",
+      "删除资源...",
+      "-",
+      "导出 PE 图标...",
+      "修改 PE 图标...",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "log_bsod": [
+      "刷新",
+      "查看详情",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "log_system": [
+      "刷新",
+      "查看详情",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "log_security": [
+      "刷新",
+      "查看详情",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "log_program": [
+      "刷新",
+      "查看详情",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "Open File Location"
+    ],
+    "mod_search": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "转到进程...",
+      "-",
+      "关闭句柄",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "定位到资源管理器",
+      "属性"
+    ],
+    "files": [
+      "Use the ICON",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "p_thread": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      "挂起线程",
+      "恢复线程",
+      "结束线程",
+      "-",
+      "查看基本信息",
+      "查看TEB",
+      "查看ETHREAD",
+      "查看线程栈",
+      "反汇编地址",
+      "-",
+      {
+        "label": "不显示系统模块",
+        "checked": false
+      },
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      {
+        "label": "属性"
+      }
+    ],
+    "p_module": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      {
+        "label": "内存操作",
+        "sub": [
+          "查看内存",
+          "搜索模块内存",
+          "扫描模块映像"
+        ]
+      },
+      "转储模块 PE...",
+      "卸载模块",
+      "注入DLL",
+      "-",
+      "校验签名",
+      "校验所有签名",
+      "-",
+      {
+        "label": "不显示系统模块",
+        "checked": false
+      },
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      {
+        "label": "属性"
+      }
+    ],
+    "p_handle": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      "关闭句柄",
+      "复制句柄",
+      "修改句柄访问",
+      "修改句柄权限",
+      "转存文件",
+      {
+        "label": "隐藏无名称",
+        "checked": true
+      },
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "p_memory": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      "查看内存",
+      "查看进程页表",
+      "Dump内存",
+      "扫描模块内存",
+      "修改内存属性",
+      {
+        "label": "定位内存",
+        "shortcut": "Ctrl+G"
+      },
+      "-",
+      "隐藏未提交内存",
+      "隐藏不可执行内存",
+      "隐藏非模块内存",
+      {
+        "label": "不显示系统模块",
+        "checked": false
+      },
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      {
+        "label": "属性"
+      }
+    ],
+    "p_network": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      {
+        "label": "动态刷新（1秒）",
+        "checked": true
+      },
+      "-",
+      "结束进程",
+      "关闭连接",
+      "转到进程",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      {
+        "label": "属性"
+      }
+    ],
+    "p_window": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      "显示窗口",
+      "隐藏窗口",
+      "关闭窗口",
+      "闪烁窗口",
+      {
+        "label": "窗口其它操作",
+        "sub": [
+          "激活窗口",
+          "冻结窗口",
+          "最大化窗口",
+          "最小化窗口"
+        ]
+      },
+      "-",
+      "窗口置顶",
+      "取消置顶",
+      "移动到屏幕外",
+      "移回到屏幕内",
+      "查看窗口信息",
+      "反汇编地址",
+      "转到进程",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      {
+        "label": "属性"
+      }
+    ],
+    "p_security": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      "启用权限",
+      "禁用权限",
+      "移除权限",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "p_securityGroups": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "p_env": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      {
+        "label": "新增环境变量",
+        "shortcut": "Ins"
+      },
+      {
+        "label": "修改环境变量",
+        "shortcut": "F2"
+      },
+      {
+        "label": "删除环境变量",
+        "shortcut": "Del"
+      },
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "p_kcb": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      "加载符号",
+      "查看内存",
+      "反汇编地址",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      {
+        "label": "属性"
+      }
+    ],
+    "p_peb": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      "编辑内存",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "p_memscan": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      "移除Hook",
+      "Dump内存PE/Shellcode",
+      "反汇编地址",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "p_eprocess": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      "编辑内存",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_sysinfo": [
+      "刷新",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_driver": [
+      "刷新",
+      "-",
+      {
+        "label": "内存操作",
+        "sub": [
+          "查看内存",
+          "Dump内存",
+          "扫描模块内存"
+        ]
+      },
+      "转储驱动 PE...",
+      "查看设备列表",
+      "查看IO派遣函数",
+      "-",
+      "卸载驱动",
+      "删除驱动",
+      "-",
+      {
+        "label": "定位内存",
+        "shortcut": "Ctrl+G"
+      },
+      "转到注册表",
+      "-",
+      {
+        "label": "不显示系统模块",
+        "checked": false
+      },
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_unloaded": [
+      "刷新",
+      "-",
+      "查看内存",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_callback": [
+      "刷新",
+      "-",
+      "移除回调",
+      "禁用回调",
+      "启用回调",
+      "-",
+      "反汇编地址",
+      "加载符号",
+      "-",
+      {
+        "label": "不显示系统模块",
+        "checked": false
+      },
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_filter": [
+      "刷新",
+      "-",
+      "删除过滤器",
+      "-",
+      "查看设备列表",
+      "查看IO派遣函数",
+      "-",
+      {
+        "label": "不显示系统模块",
+        "checked": false
+      },
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_minifilter": [
+      "刷新",
+      "-",
+      "禁用过滤器",
+      "启用过滤器",
+      "-",
+      "反汇编地址",
+      "-",
+      {
+        "label": "不显示系统模块",
+        "checked": false
+      },
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_timer": [
+      "刷新",
+      "-",
+      "移除定时器",
+      "-",
+      "反汇编地址",
+      "加载符号",
+      "-",
+      {
+        "label": "不显示系统模块",
+        "checked": false
+      },
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_thread": [
+      "刷新",
+      "-",
+      "挂起线程",
+      "恢复线程",
+      "-",
+      "查看基本信息",
+      "查看线程栈",
+      "反汇编地址",
+      "加载符号",
+      "-",
+      {
+        "label": "不显示系统模块",
+        "checked": false
+      },
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_hotkey": [
+      "刷新",
+      "-",
+      "删除热键",
+      "转到进程",
+      "-",
+      {
+        "label": "不显示系统模块",
+        "checked": false
+      },
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_ssdt": [
+      "刷新",
+      "-",
+      "反汇编地址",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_idt": [
+      "刷新",
+      "-",
+      "反汇编地址",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_gdt": [
+      "刷新",
+      "-",
+      "反汇编地址",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_objtypes": [
+      "刷新",
+      "-",
+      "查看类型方法",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_objsections": [
+      "刷新",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "转存到文件",
+      "内存编辑"
+    ],
+    "k_guihook": [
+      "刷新",
+      "-",
+      "移除钩子",
+      "-",
+      "反汇编地址",
+      "-",
+      "仅显示全局钩子",
+      "-",
+      "扫描模块文件",
+      "扫描进程文件",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_guiwindow": [
+      "刷新",
+      "-",
+      "显示窗口",
+      "隐藏窗口",
+      "关闭窗口",
+      "闪烁窗口",
+      {
+        "label": "其他窗口操作",
+        "sub": [
+          "最小化",
+          "最大化",
+          "还原"
+        ]
+      },
+      "-",
+      "窗口置顶",
+      "取消置顶",
+      "移动到屏幕外",
+      "移回到屏幕内",
+      "-",
+      "查看窗口信息",
+      "反汇编地址",
+      "转到进程",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_guihandle": [
+      "刷新",
+      "-",
+      "查看内存",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_atom": [
+      "刷新",
+      "-",
+      "添加原子...",
+      "删除原子",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_memstats": [
+      "刷新",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_memlayout": [
+      "刷新",
+      "-",
+      "在范围内搜索内存",
+      "编辑内存",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_addrtrans": [
+      "刷新",
+      "-",
+      "查看物理内存",
+      "查看虚拟内存",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_memsearch": [
+      "刷新",
+      "-",
+      "查看内存",
+      "查看进程",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_fstree": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      "打开目录",
+      "解锁占用",
+      "-",
+      "命令提示符",
+      "-",
+      "定位到资源管理器",
+      "属性"
+    ],
+    "k_fsfiles": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "新建文件夹",
+      "-",
+      {
+        "label": "查看文件",
+        "shortcut": "Ctrl+E"
+      },
+      "打开文件",
+      "扫描文件",
+      "-",
+      "解锁占用",
+      "常规删除",
+      "强制删除",
+      "-",
+      "设置拒绝访问",
+      "设置允许访问",
+      "设置 RHS 属性",
+      "移除 RHS 属性",
+      "-",
+      "命令提示符",
+      {
+        "label": "定位文件",
+        "shortcut": "Ctrl+G"
+      },
+      {
+        "label": "重命名",
+        "shortcut": "F2"
+      },
+      "复制到...",
+      "复制文件名",
+      "复制文件路径",
+      "-",
+      "定位到资源管理器",
+      "属性"
+    ],
+    "k_regtree": [
+      "刷新",
+      "-",
+      "新建",
+      "-",
+      "跳转到注册表编辑器...",
+      {
+        "label": "常规删除",
+        "shortcut": "Del"
+      },
+      {
+        "label": "重命名",
+        "shortcut": "F2"
+      },
+      "复制完整路径",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_regvalues": [
+      "刷新",
+      "-",
+      "新建",
+      {
+        "label": "查看注册表",
+        "shortcut": "Ctrl+E"
+      },
+      "跳转到注册表编辑器...",
+      {
+        "label": "常规删除",
+        "shortcut": "Del"
+      },
+      {
+        "label": "重命名",
+        "shortcut": "F2"
+      },
+      "复制完整路径",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_unlock": [
+      "刷新",
+      "-",
+      "全部解锁",
+      "-",
+      "扫描文件",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_pending": [
+      "刷新",
+      "-",
+      "打开源位置",
+      "打开目标位置",
+      "跳转到注册表",
+      {
+        "label": "删除所选挂起操作",
+        "shortcut": "Del"
+      },
+      "清空所有挂起操作",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_port": [
+      "刷新",
+      {
+        "label": "动态刷新（1秒）",
+        "checked": true
+      },
+      "-",
+      "结束进程",
+      "关闭连接",
+      "-",
+      "-",
+      "转到进程",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_route": [
+      "刷新",
+      "-",
+      "添加路由",
+      "复制路由",
+      "编辑路由",
+      "-",
+      "禁用路由",
+      "恢复路由",
+      "-",
+      "删除路由",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_wfpfilters": [
+      "刷新",
+      "-",
+      "删除过滤器",
+      "-",
+      "清除全部 WFP 网络阻断",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_wfpCallouts": [
+      "刷新",
+      "-",
+      "禁用 Callout",
+      "启用 Callout",
+      "-",
+      "删除Callout",
+      "-",
+      "加载符号",
+      "反汇编地址",
+      {
+        "label": "不显示系统模块",
+        "checked": false
+      },
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_netdispatch": [
+      "刷新",
+      "-",
+      "禁用派遣函数",
+      "启用派遣函数",
+      "反汇编地址",
+      "加载符号",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_ndis": [
+      "刷新",
+      "-",
+      "查看派遣函数",
+      "-",
+      "加载符号",
+      "反汇编地址",
+      {
+        "label": "不显示系统模块",
+        "checked": false
+      },
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性",
+      "NDIS 属性"
+    ],
+    "k_spi": [
+      "刷新",
+      "-",
+      "移除SPI",
+      "-",
+      "备份所有SPI",
+      "恢复所有SPI",
+      "-",
+      "转到注册表",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_firewall": [
+      "刷新",
+      "-",
+      "添加规则",
+      "编辑规则",
+      "删除规则",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_symbol_repo": [
+      "刷新",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_av": [
+      "刷新",
+      "-",
+      "启用",
+      "禁用",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_update": [
+      "刷新",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_defender": [
+      "刷新",
+      "-",
+      "转到服务",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_defender_excl": [
+      "刷新",
+      "-",
+      "添加目录...",
+      "排除所有固定磁盘",
+      "删除所选",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_hv": [
+      "刷新",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_kdebugcb": [
+      "刷新",
+      "-",
+      "移除回调",
+      "反汇编地址",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_kplugins": [
+      "刷新",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_startup": [
+      "刷新",
+      "-",
+      "删除启动项",
+      "转到启动项",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_task": [
+      "刷新",
+      "-",
+      "运行任务",
+      "停止任务",
+      "重启任务",
+      "-",
+      "启用任务",
+      "禁用任务",
+      "删除任务",
+      "-",
+      "转到计划任务",
+      "-",
+      {
+        "label": "不显示系统模块",
+        "checked": false
+      },
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_service": [
+      "刷新",
+      "-",
+      "启动服务",
+      "停止服务",
+      "重启服务",
+      "-",
+      "设置为Auto",
+      "设置为Demand",
+      "禁用服务",
+      "删除服务",
+      "-",
+      "转到进程",
+      "转到注册表",
+      "转到服务管理",
+      "-",
+      {
+        "label": "不显示系统模块",
+        "checked": false
+      },
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_hijack": [
+      "刷新",
+      "-",
+      "删除劫持项",
+      "转到劫持项",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_monitor": [
+      "刷新",
+      "筛选显示",
+      "拦截此值",
+      "-",
+      "导入日志...",
+      "导出日志...",
+      "-",
+      "查看详情",
+      "查看调用栈",
+      "查看进程",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_drvdevices": [
+      "刷新",
+      "-",
+      "查看内存",
+      "调用 IOCTL...",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_drvdispatch": [
+      "刷新",
+      "-",
+      "禁用派遣函数",
+      "启用派遣函数",
+      "反汇编地址",
+      "加载符号",
+      "-",
+      "扫描文件",
+      "定位到文件管理",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "k_objinfo": [
+      "刷新",
+      "-",
+      "反汇编地址",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "k_list": [
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "mod_search_module": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "转到进程...",
+      "-",
+      "卸载模块",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "定位到资源管理器",
+      {
+        "label": "属性"
+      }
+    ],
+    "thread_basic": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "thread_teb": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      "编辑内存",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ],
+    "thread_stack": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      "反汇编地址",
+      "加载符号",
+      "-",
+      {
+        "label": "不显示系统模块",
+        "checked": false
+      },
+      "-",
+      "扫描文件",
+      "定位到文件管理器",
+      "定位到资源管理器",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      {
+        "label": "属性"
+      }
+    ],
+    "tool_list": [
+      {
+        "label": "刷新",
+        "shortcut": "F5"
+      },
+      "-",
+      "运行",
+      "强制运行",
+      "重置运行次数",
+      "-",
+      "命令提示符",
+      "打开目录",
+      "创建桌面快捷方式",
+      "-",
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      },
+      "-",
+      "属性"
+    ],
+    "scan_copy": [
+      {
+        "label": "复制",
+        "sub": [
+          "复制单格",
+          "复制选中行",
+          "复制全部数据"
+        ]
+      },
+      {
+        "label": "导出数据",
+        "sub": [
+          "导出json",
+          "导出txt",
+          "导出html"
+        ]
+      }
+    ]
+  },
+  "MOD_SEARCH_ROWS": [
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x1C0",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x1C8",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x1D0",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x830",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x83C",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x850",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x854",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x24C",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x250",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x85C",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x860",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x258",
+      "Access:0x120196 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x86C",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x870",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x878",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x87C",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x274",
+      "Access:0x120196 Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x278",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x27C",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x280",
+      "Access:0x120196 Obj:0x0000000000000000"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFC53E90000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "WebView2Standalone.dll",
+      "0x7FFC539D0000",
+      "C:\\Windows\\SystemApps\\Shared\\WebView2SDK\\WebView2Standalone.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFC514A0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "WebView2Loader.dll",
+      "0x7FFC54150000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\WebView2Loader.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFC514A0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFC3C590000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFC50D50000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x2B8",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x2C0",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x2C4",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x2C8",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x2CC",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x1E0",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x1E7",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x1EE",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x1F5",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFC3FCD0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFCDE040000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFC7C3C0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFC1A730000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFCB8AB0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFC56E20000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFCF5190000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFC93510000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFC31880000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x22D",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x22E",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x22F",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x230",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x231",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x25E",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x265",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x26C",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x273",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFC5FB30000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFCFDEB0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFC9C220000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFC3A5A0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFCD8910000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFC76C90000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFC15000000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFCB3370000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFC516F0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x23F",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x240",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x241",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x242",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x243",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x2DC",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x2E3",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x2EA",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x2F1",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFC7F9A0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFC1DD10000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFCBC090000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFC5A400000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFCF8780000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFC96AF0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFC34E70000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFCD31E0000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFC71560000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x251",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x252",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x253",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x254",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x255",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x35A",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x361",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x368",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x36F",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFC9F800000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFC3DB80000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFCDBEF0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFC7A270000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFC185E0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFCB6960000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFC54CD0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFCF3050000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFC913C0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x263",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x264",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x265",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x266",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x267",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x3D8",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x3DF",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x3E6",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x3ED",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFCBF670000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFC5D9E0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFCFBD60000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFC9A0D0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFC38450000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFCD67C0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFC74B40000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFC12EB0000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFCB1230000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x275",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x276",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x277",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x278",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x279",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x456",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x45D",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x464",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x46B",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFCDF4D0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFC7D850000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFC1BBC0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFCB9F40000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFC582B0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFCF6630000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFC949A0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFC32D20000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFCD1090000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x287",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x288",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x289",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x28A",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x28B",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x4D4",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x4DB",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x4E2",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x4E9",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFCFF340000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFC9D6B0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFC3BA30000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFCD9DA0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFC78120000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFC16490000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFCB4810000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFC52B80000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFCF0F00000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x299",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x29A",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x29B",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x29C",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x29D",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x552",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x559",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x560",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x567",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFC1F1B0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFCBD520000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFC5B890000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFCF9C10000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFC97F80000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFC36300000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFCD4670000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFC729F0000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFC10D60000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x2AB",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x2AC",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x2AD",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x2AE",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x2AF",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x5D0",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x5D7",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x5DE",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x5E5",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFC3F010000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFCDD390000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFC7B700000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFC19A70000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFCB7DF0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFC56160000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFCF44E0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFC92850000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFC30BD0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x2BD",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x2BE",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x2BF",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x2C0",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x2C1",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x64E",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x655",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x65C",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x663",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFC5EE80000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFCFD1F0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFC9B570000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFC398E0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFCD7C60000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFC75FD0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFC14340000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFCB26C0000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFC50A30000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x2CF",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x2D0",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x2D1",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x2D2",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x2D3",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x6CC",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x6D3",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x6DA",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x6E1",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFC7ECE0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFC1D060000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFCBB3D0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFC59750000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFCF7AC0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFC95E40000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFC341B0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFCD2530000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFC708A0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x2E1",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x2E2",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x2E3",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x2E4",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x2E5",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x74A",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x751",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x758",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x75F",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFC9EB50000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFC3CEC0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFCDB240000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFC795B0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFC17930000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFCB5CA0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFC54020000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFCF2390000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFC90710000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x2F3",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x2F4",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x2F5",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x2F6",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x2F7",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x7C8",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x7CF",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x7D6",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x7DD",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFCBE9B0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFC5CD30000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFCFB0A0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFC99420000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFC37790000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFCD5B10000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFC73E80000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFC12200000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFCB0570000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x305",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x306",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x307",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x308",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x309",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x146",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x14D",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x154",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x15B",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFCDE820000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFC7CB90000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFC1AF10000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFCB9280000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFC57600000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFCF5970000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFC93CF0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFC32060000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFCD03E0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x317",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x318",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x319",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x31A",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x31B",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x1C4",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x1CB",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x1D2",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x1D9",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFCFE680000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFC9CA00000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFC3AD70000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFCD90F0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFC77460000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFC157E0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFCB3B50000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFC51ED0000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFCF0240000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x329",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x32A",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x32B",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x32C",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x32D",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x242",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x249",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x250",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x257",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFC1E4F0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFCBC860000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFC5ABE0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFCF8F50000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFC972D0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFC35640000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFCD39C0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFC71D30000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFC100B0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x33B",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x33C",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x33D",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x33E",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x33F",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x2C0",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x2C7",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x2CE",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x2D5",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFC3E360000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFCDC6D0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFC7AA40000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFC18DC0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFCB7130000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFC554B0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFCF3820000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFC91BA0000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFC2FF10000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x34D",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x34E",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x34F",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x350",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x351",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x33E",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x345",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x34C",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x353",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFC5E1C0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFCFC540000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFC9A8B0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFC38C20000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFCD6FA0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFC75310000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFC13690000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFCB1A00000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFC4FD80000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x35F",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x360",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x361",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x362",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x363",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x3BC",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x3C3",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\AC\\INetCache\\EBWebView",
+      "0x3CA",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Users\\Example\\AppData\\Local\\Microsoft\\EdgeWebView\\EBWebView",
+      "0x3D1",
+      "Access:0x100084 Obj:0x0000000000000000"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge.dll",
+      "0x7FFC7E030000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "msedge_elf.dll",
+      "0x7FFC1C3A0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\msedge_elf.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libEGL.dll",
+      "0x7FFCBA720000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libEGL.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "libGLESv2.dll",
+      "0x7FFC58A90000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\libGLESv2.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "ffmpeg.dll",
+      "0x7FFCF6E10000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\ffmpeg.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "vk_swiftshader.dll",
+      "0x7FFC95180000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\vk_swiftshader.dll"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Module",
+      "d3dcompiler_47.dll",
+      "0x7FFC334F0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\d3dcompiler_47.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Module",
+      "Microsoft.Web.WebView2.Core.dll",
+      "0x7FFCD1870000",
+      "C:\\WINDOWS\\SystemApps\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Microsoft.Web.WebView2.Core.dll"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Module",
+      "EmbeddedBrowserWebView.dll",
+      "0x7FFC6FBE0000",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EmbeddedBrowserWebView.dll"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "{eee8242-153b-2677-7c1a-9f0b8e5d4a31}",
+      "0x371",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{eee8242-153b-2677-7c1a-9f0b8e5d4a31}"
+    ],
+    [
+      "6032",
+      "SearchHost.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2",
+      "0x372",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\WebView2"
+    ],
+    [
+      "6236",
+      "Widgets.exe",
+      "Key",
+      "{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}",
+      "0x373",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{8f5a2c11-4d7e-4b3a-9c6f-1e2d3c4b5a69}"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "Key",
+      "{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}",
+      "0x374",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Extensions\\{c1d2e3f4-a5b6-47c8-9d0e-1f2a3b4c5d6e}"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "Key",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser",
+      "0x375",
+      "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\EdgeWebView\\Browser"
+    ],
+    [
+      "6664",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x43A",
+      "Access:0x13019F Obj:0x0000000000000000"
+    ],
+    [
+      "7532",
+      "msedgewebview2.exe",
+      "File",
+      "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\131.0.2903.112\\EBWebView",
+      "0x441",
+      "Access:0x120089 Obj:0x0000000000000000"
+    ]
+  ]
+}
