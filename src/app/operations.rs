@@ -623,10 +623,10 @@ impl App {
     }
 
     /// 动作参数预检查：正常模式拦截不合法/缺失的必需参数；调试模式放行给目标方法。
-    pub(crate) fn present_app_error(&mut self, error: crate::application::error::AppError) {
+    pub(crate) fn present_app_error(&mut self, error: &crate::application::error::AppError) {
         use crate::application::presenter::{ToastLevel as PLevel, present_error};
-        let text = Self::app_error_text(&error);
-        let presented = present_error(&error);
+        let text = Self::app_error_text(error);
+        let presented = present_error(error);
         match presented.level {
             PLevel::Info => log::info!("{text}"),
             PLevel::Warn => log::warn!("{text}"),
@@ -655,11 +655,21 @@ impl App {
         error: crate::application::error::AppError,
         invocation: crate::application::operation::Invocation,
     ) {
+        self.handle_app_error_shared(&error, &invocation);
+    }
+
+    /// Like [`Self::handle_app_error`], for callers that still need to inspect the error after
+    /// routing it (for example a background result that also updates a table).
+    pub(crate) fn handle_app_error_shared(
+        &mut self,
+        error: &crate::application::error::AppError,
+        invocation: &crate::application::operation::Invocation,
+    ) {
         if !error.requires_elevation() {
             self.present_app_error(error);
             return;
         }
-        self.handle_app_error_ref(&error, &invocation);
+        self.handle_app_error_ref(error, invocation);
     }
 
     pub(crate) fn handle_app_error_ref(
@@ -732,7 +742,7 @@ impl App {
         }
     }
 
-    pub(super) fn current_invocation(&self) -> crate::application::operation::Invocation {
+    pub(crate) fn current_invocation(&self) -> crate::application::operation::Invocation {
         self.active_invocation
             .clone()
             .unwrap_or(crate::application::operation::Invocation::User {

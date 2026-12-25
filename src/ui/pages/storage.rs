@@ -44,8 +44,11 @@ impl App {
         }
         if let Some(poll) = crate::services::background::poll_slot(&mut self.k_fs_right_job) {
             match poll {
-                OneShotPoll::Ready((dir, result)) => {
+                OneShotPoll::Ready((dir, result, invocation)) => {
                     if dir == self.k_fs_dir {
+                        if let Err(error) = &result {
+                            self.handle_app_error_shared(error, &invocation);
+                        }
                         self.apply_fs_files_result(result);
                     }
                 }
@@ -66,8 +69,11 @@ impl App {
         }
         if let Some(poll) = crate::services::background::poll_slot(&mut self.k_reg_values_job) {
             match poll {
-                OneShotPoll::Ready((path, result)) => {
+                OneShotPoll::Ready((path, result, invocation)) => {
                     if path == self.k_reg_path {
+                        if let Err(error) = &result {
+                            self.handle_app_error_shared(error, &invocation);
+                        }
                         self.apply_reg_values_result(result);
                     }
                 }
@@ -79,13 +85,13 @@ impl App {
         }
         if let Some(poll) = crate::services::background::poll_slot(&mut self.k_pending_job) {
             match poll {
-                OneShotPoll::Ready(Ok(rows)) => {
+                OneShotPoll::Ready((Ok(rows), _)) => {
                     if let Some(def) = self.data.table_mut("filePending") {
                         def.rows = rows;
                     }
                 }
-                OneShotPoll::Ready(Err(error)) => {
-                    log::warn!("无法读取挂起文件操作：{error}；挂起操作列表将显示为空");
+                OneShotPoll::Ready((Err(error), invocation)) => {
+                    self.handle_app_error_shared(&error, &invocation);
                     if let Some(def) = self.data.table_mut("filePending") {
                         def.rows.clear();
                     }
@@ -613,12 +619,13 @@ impl App {
         }
         let dir = self.k_fs_dir.clone();
         let job_dir = dir.clone();
+        let invocation = self.current_invocation();
         let wake = self.background_wake();
         self.k_fs_right_job = Some(crate::services::background::OneShot::spawn_wake_optional(
             move || {
                 let result = crate::windows::storage::storage::directory_entries(&job_dir)
                     .map_err(crate::application::error::AppError::from);
-                (job_dir, result)
+                (job_dir, result, invocation)
             },
             wake,
         ));
@@ -868,12 +875,13 @@ impl App {
         }
         let path = self.k_reg_path.clone();
         let job_path = path.clone();
+        let invocation = self.current_invocation();
         let wake = self.background_wake();
         self.k_reg_values_job = Some(crate::services::background::OneShot::spawn_wake_optional(
             move || {
                 let result = crate::windows::storage::storage::list_registry_values(&job_path)
                     .map_err(crate::application::error::AppError::from);
-                (job_path, result)
+                (job_path, result, invocation)
             },
             wake,
         ));
@@ -917,11 +925,13 @@ impl App {
     }
 
     pub(crate) fn refresh_storage_pending_job(&mut self) {
+        let invocation = self.current_invocation();
         let wake = self.background_wake();
         self.k_pending_job = Some(crate::services::background::OneShot::spawn_wake_optional(
             move || {
-                crate::windows::storage::storage::pending_file_operations()
-                    .map_err(crate::application::error::AppError::from)
+                let result = crate::windows::storage::storage::pending_file_operations()
+                    .map_err(crate::application::error::AppError::from);
+                (result, invocation)
             },
             wake,
         ));
@@ -2171,6 +2181,84 @@ mod tests {
             app.k_reg_open
                 .contains("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft")
         );
+    }
+
+    fn assert_storage_error_pulses_admin_hint(mut app: App) {
+        for _ in 0..200 {
+            app.poll_storage_jobs();
+            if app.admin_hint.tick(std::time::Instant::now()).is_some() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        panic!("storage passive permission error did not trigger the admin hint pulse");
+    }
+
+    #[test]
+    fn storage_directory_error_routes_to_admin_hint() {
+        use crate::application::error::{AppError, PreconditionError};
+        use crate::application::operation::{Invocation, PassiveOrigin};
+        let mut app = App::default();
+        app.elevated = false;
+        app.k_fs_dir = "C:\\Denied".to_owned();
+        let invocation = Invocation::Passive(PassiveOrigin::AutoRefresh {
+            scope: "storage_fs_select".to_owned(),
+        });
+        app.k_fs_right_job = Some(crate::services::background::OneShot::spawn({
+            let invocation = invocation.clone();
+            move || {
+                (
+                    "C:\\Denied".to_owned(),
+                    Err(AppError::Precondition(PreconditionError::AdminRequired)),
+                    invocation,
+                )
+            }
+        }));
+        assert_storage_error_pulses_admin_hint(app);
+    }
+
+    #[test]
+    fn storage_registry_values_error_routes_to_admin_hint() {
+        use crate::application::error::{AppError, PreconditionError};
+        use crate::application::operation::{Invocation, PassiveOrigin};
+        let mut app = App::default();
+        app.elevated = false;
+        app.k_reg_path = "HKEY_LOCAL_MACHINE\\SECURITY".to_owned();
+        let invocation = Invocation::Passive(PassiveOrigin::AutoRefresh {
+            scope: "storage_reg_select".to_owned(),
+        });
+        app.k_reg_values_job = Some(crate::services::background::OneShot::spawn({
+            let invocation = invocation.clone();
+            move || {
+                (
+                    "HKEY_LOCAL_MACHINE\\SECURITY".to_owned(),
+                    Err(AppError::Precondition(PreconditionError::AdminRequired)),
+                    invocation,
+                )
+            }
+        }));
+        assert_storage_error_pulses_admin_hint(app);
+    }
+
+    #[test]
+    fn storage_pending_error_routes_to_admin_hint() {
+        use crate::application::error::{AppError, PreconditionError};
+        use crate::application::operation::{Invocation, PassiveOrigin};
+        let mut app = App::default();
+        app.elevated = false;
+        let invocation = Invocation::Passive(PassiveOrigin::AutoRefresh {
+            scope: "storage_pending".to_owned(),
+        });
+        app.k_pending_job = Some(crate::services::background::OneShot::spawn({
+            let invocation = invocation.clone();
+            move || {
+                (
+                    Err(AppError::Precondition(PreconditionError::AdminRequired)),
+                    invocation,
+                )
+            }
+        }));
+        assert_storage_error_pulses_admin_hint(app);
     }
 
     #[test]

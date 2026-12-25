@@ -776,6 +776,7 @@ pub struct App {
         crate::services::background::OneShot<(
             String,
             Result<Vec<Vec<String>>, crate::application::error::AppError>,
+            crate::application::operation::Invocation,
         )>,
     >,
     pub k_reg_tree_job:
@@ -784,12 +785,14 @@ pub struct App {
         crate::services::background::OneShot<(
             String,
             Result<Vec<Vec<String>>, crate::application::error::AppError>,
+            crate::application::operation::Invocation,
         )>,
     >,
     pub k_pending_job: Option<
-        crate::services::background::OneShot<
+        crate::services::background::OneShot<(
             Result<Vec<Vec<String>>, crate::application::error::AppError>,
-        >,
+            crate::application::operation::Invocation,
+        )>,
     >,
     pub table_responses: HashMap<String, cpui::Response>,
     pub filter_responses: HashMap<String, cpui::Response>,
