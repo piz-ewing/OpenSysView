@@ -211,7 +211,14 @@ mod tests {
 
     #[test]
     fn handle_search_reports_progress_for_current_process() {
-        let processes = vec![(std::process::id(), "self".to_owned())];
+        // Keep a deterministic Process handle to this process open: test binaries do not
+        // always carry one, and the search below asserts that a Process-kind handle is found.
+        use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_DUP_HANDLE};
+        let pid = std::process::id();
+        let self_process =
+            crate::windows::Handle::new(unsafe { OpenProcess(PROCESS_DUP_HANDLE, 0, pid) })
+                .expect("open current process handle");
+        let processes = vec![(pid, "self".to_owned())];
         let processed = AtomicUsize::new(0);
         let cancelled = AtomicBool::new(false);
         let rows = crate::windows::process::process_handles::search_handles(
@@ -226,5 +233,6 @@ mod tests {
         .unwrap();
         assert_eq!(processed.load(Ordering::Relaxed), 1);
         assert!(rows.iter().any(|row| row.kind == "Process"));
+        drop(self_process);
     }
 }
