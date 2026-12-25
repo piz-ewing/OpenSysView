@@ -20,6 +20,7 @@
 - [ ] 异步目录/值列表结果到达时才原子替换右表数据和选择；加载期间不能先清空选中造成闪烁。
 - [ ] 注册表树按层加载：展开一个键只枚举该键的直接子键；折叠节点只放占位，不为判断是否有子项而预先遍历下一层。
 - [ ] 文件管理双击右侧文件夹必须进入该目录（双击文件仍交给系统打开）；左侧切换目录时右侧列表原子替换，选中底色与文字始终同步。
+- [ ] 程序化定位路径展开左侧文件/注册表树时，必须同步更新 `table_collapsed`；树构建完成前不能被展开状态同步逻辑反向折叠，定位后选中应落到目标节点。
 - [ ] 主题/装饰不得引入每帧全窗口重绘、不稳定 Bitmap key 或独立动画定时器；CPU 占用保持与普通主题同量级。
 
 ## 已修复 / 持续守护项
@@ -32,6 +33,7 @@
 | BL-004 | 文件管理导航 / 列表切换 | 右侧双击文件夹走 `navigate_fs_dir` 后，左侧树仍保留旧目录选中 key，`apply_fs_tree_selection` 把它当作用户选择，把 `k_fs_dir` 改回旧目录；右侧列表切换原先也会先清选择再等异步结果。用户看到的“左侧切换目录闪烁”实际是 BL-006 的选中底色/文字不同步，本项修复导航回退并保留原子切换。 | 程序化导航期间不采信过期树选中；右侧选择只在对应新目录结果到达时原子清理，新列表加载中保留旧选中直到替换。 | `ui::pages::storage::tests::stale_tree_selection_cannot_override_pending_navigation`、`left_tree_selection_keeps_the_right_selection_until_new_rows_arrive`、`user_tree_selection_still_navigates` | 已修复（`1f5c2af`） |
 | BL-005 | 注册表树懒加载 | `build_registry_node` 对每个子键调用 `registry_has_subkeys` 判断展开箭头，展开一层会打开遍历下一层所有键（HKCR 等巨大节点极慢）。 | 折叠节点只给空 children 占位；仅对 `open` 中的节点调用一次子键枚举，按层展开。 | `ui::pages::storage::tests::registry_tree_lists_only_opened_layers` | 已修复（`1f5c2af`） |
 | BL-006 | 通用表格选中样式（4 个存储列表及所有 `table_pane`） | 按下新行时手动更新了 `row_selection`，但主 `selected` 索引要等释放/抬起事件才更新；行文字高亮却用 `selected_before || rendered_row_sel`，而 CPUI 底框只看 selection set，导致旧行先失去底框只剩白字，下一帧才变黑。 | 按下帧同时更新主选中索引与选择集合；行文字选中色只跟随 CPUI 绘制底框所用的同一选择集合。 | `ui::controls::table::system_filter_tests::pressing_a_row_updates_selected_index_with_the_selection_set`（去掉同步时失败 `Some(0) != Some(1)`） | 已修复（`c5ad1d3`） |
+| BL-007 | 文件/注册表树定位路径 | `expand_fs_tree_for_path` / `expand_registry_tree_for_path` 只写 `k_fs_open` / `k_reg_open`，没有同步 `table_collapsed`；下一帧 `sync_fs_tree_expansion` / `sync_registry_tree_expansion` 把仍折叠的父节点判成“用户折叠”并从 open 集合移除，路径树无法展开，pending 选中等不到目标行，左右视图分离，只能点多次上一层直到命中已有节点才恢复。 | 程序化展开路径时同步从对应 `table_collapsed` 移除各层节点，使可见折叠状态与 open 集合一致再触发树重建。 | `ui::pages::storage::tests::programmatic_path_expansion_is_not_collapsed_by_tree_sync` | 已修复（`64786a7`） |
 
 ## 复发记录
 
