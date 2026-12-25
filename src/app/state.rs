@@ -683,6 +683,9 @@ impl App {
                 self.traffic_save_deadline = Some(now + Duration::from_secs(10));
             }
         }
+        let refresh = Self::cycle_interval(self.proc_cycle).unwrap_or(Duration::from_secs(1));
+        let hold = (refresh * 2).max(Duration::from_secs(3));
+        self.proc_lifecycle.set_hold_times(hold, hold);
         self.proc_lifecycle.set_keep_exited(self.proc_exited, now);
         self.proc_lifecycle.observe(&snapshot.processes, now);
         let mut expanded_changed = false;
@@ -1693,6 +1696,7 @@ impl Default for App {
             proc_view_cache: crate::services::cache::DerivedCache::default(),
             proc_selected_info: None,
             proc_scroll_pid: None,
+            proc_view_anchor: None,
             processes: Vec::new(),
             proc_seen_parents: HashSet::new(),
             proc_lifecycle: ProcessLifecycle::new(),

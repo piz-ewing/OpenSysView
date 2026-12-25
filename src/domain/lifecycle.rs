@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 
 use crate::domain::process::{ProcessNode, RowHighlight};
 
-pub const NEW_HIGHLIGHT_DURATION: Duration = Duration::from_secs(1);
-pub const EXIT_HIGHLIGHT_DURATION: Duration = Duration::from_secs(1);
+pub const NEW_HIGHLIGHT_DURATION: Duration = Duration::from_secs(3);
+pub const EXIT_HIGHLIGHT_DURATION: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Copy)]
 enum Phase {
@@ -27,6 +27,8 @@ impl Entry {
 pub struct ProcessLifecycle {
     baseline_done: bool,
     keep_exited: bool,
+    new_hold: Duration,
+    exit_hold: Duration,
     entries: HashMap<String, Entry>,
 }
 
@@ -41,11 +43,20 @@ impl ProcessLifecycle {
         Self {
             baseline_done: false,
             keep_exited: false,
+            new_hold: NEW_HIGHLIGHT_DURATION,
+            exit_hold: EXIT_HIGHLIGHT_DURATION,
             entries: HashMap::new(),
         }
     }
 
-    /// 同步“显示已退出进程”开关；关闭时从当前时刻起给保留的退出记录 1 秒移除倒计时。
+    /// Adjusts how long newly seen and exited rows stay highlighted. The app keeps both at
+    /// least a couple of refresh cycles so fast churn does not strobe.
+    pub fn set_hold_times(&mut self, new_hold: Duration, exit_hold: Duration) {
+        self.new_hold = new_hold;
+        self.exit_hold = exit_hold;
+    }
+
+    /// 同步“显示已退出进程”开关；关闭时从当前时刻起给保留的退出记录一段移除倒计时。
     pub fn set_keep_exited(&mut self, keep: bool, now: Instant) {
         if self.keep_exited == keep {
             return;
@@ -56,7 +67,7 @@ impl ProcessLifecycle {
                 if keep {
                     *remove_at = None;
                 } else if remove_at.is_none() {
-                    *remove_at = Some(now + EXIT_HIGHLIGHT_DURATION);
+                    *remove_at = Some(now + self.exit_hold);
                 }
             }
         }
@@ -87,7 +98,7 @@ impl ProcessLifecycle {
                     remove_at: if self.keep_exited {
                         None
                     } else {
-                        Some(now + EXIT_HIGHLIGHT_DURATION)
+                        Some(now + self.exit_hold)
                     },
                 };
             }
@@ -101,7 +112,7 @@ impl ProcessLifecycle {
                     // 同一实例标识再次出现：按新进程重新高亮。
                     entry.node = node;
                     entry.phase = Phase::Active {
-                        new_until: Some(now + NEW_HIGHLIGHT_DURATION),
+                        new_until: Some(now + self.new_hold),
                     };
                 }
                 None => {
@@ -110,7 +121,7 @@ impl ProcessLifecycle {
                         Entry {
                             node,
                             phase: Phase::Active {
-                                new_until: Some(now + NEW_HIGHLIGHT_DURATION),
+                                new_until: Some(now + self.new_hold),
                             },
                         },
                     );
@@ -413,7 +424,7 @@ mod tests {
             lifecycle.highlight(&child.id(), t1),
             Some(RowHighlight::New)
         );
-        lifecycle.tick(t1 + Duration::from_secs(1));
+        lifecycle.tick(t1 + NEW_HIGHLIGHT_DURATION);
         assert_eq!(lifecycle.highlight(&child.id(), t1), None);
     }
 
@@ -428,9 +439,9 @@ mod tests {
         let t1 = t0 + Duration::from_millis(200);
         lifecycle.observe(&[a.clone()], t1);
         assert_eq!(lifecycle.highlight(&b.id(), t1), Some(RowHighlight::Exited));
-        lifecycle.tick(t1 + Duration::from_millis(999));
+        lifecycle.tick(t1 + EXIT_HIGHLIGHT_DURATION - Duration::from_millis(1));
         assert_eq!(lifecycle.highlight(&b.id(), t1), Some(RowHighlight::Exited));
-        lifecycle.tick(t1 + Duration::from_secs(1));
+        lifecycle.tick(t1 + EXIT_HIGHLIGHT_DURATION);
         assert_eq!(lifecycle.highlight(&b.id(), t1), None);
 
         lifecycle.set_keep_exited(true, t1);
@@ -443,9 +454,9 @@ mod tests {
 
         let t3 = t2 + Duration::from_secs(40);
         lifecycle.set_keep_exited(false, t3);
-        lifecycle.tick(t3 + Duration::from_millis(900));
+        lifecycle.tick(t3 + EXIT_HIGHLIGHT_DURATION - Duration::from_millis(100));
         assert_eq!(lifecycle.highlight(&c.id(), t3), Some(RowHighlight::Exited));
-        lifecycle.tick(t3 + Duration::from_secs(1));
+        lifecycle.tick(t3 + EXIT_HIGHLIGHT_DURATION);
         assert_eq!(lifecycle.highlight(&c.id(), t3), None);
     }
 

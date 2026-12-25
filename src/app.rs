@@ -521,6 +521,8 @@ pub struct App {
     pub proc_view_cache: crate::services::cache::DerivedCache<ProcessViewKey, ProcessView>,
     pub proc_selected_info: Option<(u32, String)>,
     pub proc_scroll_pid: Option<u32>,
+    /// Stable key and previous visible row index kept at the same screen position across updates.
+    pub proc_view_anchor: Option<(String, usize)>,
     pub processes: Vec<ProcessNode>,
     pub proc_seen_parents: HashSet<String>,
     pub proc_lifecycle: ProcessLifecycle,

@@ -629,14 +629,35 @@ impl App {
             row.highlight = self.proc_lifecycle.highlight(&row.id, now).unwrap_or(*base);
         }
         let rows = &view.rows;
-        let selected = self
+        let mut selected = self
             .proc_selected_id
             .as_ref()
             .and_then(|id| rows.iter().position(|row| &row.id == id));
         if selected.is_none() && self.proc_selected_id.is_some() {
-            self.proc_selected_id = None;
-            self.proc_selected = None;
-            self.proc_selected_info = None;
+            // A selected process can disappear between refreshes. Keep the eye position by
+            // moving the selection to the row now occupying that slot (or its neighbour).
+            let replacement = if self.proc_filter.trim().is_empty() {
+                let old_index = self.proc_selected.unwrap_or(0);
+                rows.get(old_index)
+                    .map(|_| old_index)
+                    .or_else(|| old_index.checked_sub(1).filter(|index| *index < rows.len()))
+                    .or_else(|| (!rows.is_empty()).then_some(0))
+            } else {
+                None
+            };
+            if let Some(index) = replacement {
+                let row = &rows[index];
+                self.proc_selected_id = Some(row.id.clone());
+                self.proc_selected = Some(index);
+                self.proc_selected_info = Some((row.pid, row.name.clone()));
+                self.proc_selection_ids.clear();
+                self.proc_selection_ids.insert(row.id.clone());
+                selected = Some(index);
+            } else {
+                self.proc_selected_id = None;
+                self.proc_selected = None;
+                self.proc_selected_info = None;
+            }
         }
         let count = rows.len();
 
@@ -749,6 +770,19 @@ impl App {
                     table_colors.map_or(ui.theme().accent.alpha(0.12), |colors| colors.hover_bg);
                 let selection_overlay = ui.theme().accent.alpha(0.14);
                 let row_h = proc_row_height(ui);
+                let pending_return_active = pending_filter_return.is_some();
+                let anchor_scroll = if self.proc_scroll_pid.is_none() && !pending_return_active {
+                    self.proc_view_anchor
+                        .as_ref()
+                        .and_then(|(anchor_id, old_index)| {
+                            rows.iter()
+                                .position(|row| &row.id == anchor_id)
+                                .map(|new_index| (new_index as f32 - *old_index as f32) * row_h)
+                        })
+                        .unwrap_or(0.0)
+                } else {
+                    0.0
+                };
                 let table_width = ui.available_width();
                 let strip_width =
                     table_content_width(cols.iter().map(|col| col.w.max(30.0)), &widths)
@@ -796,6 +830,9 @@ impl App {
                         .header_divider(colors.header_divider)
                         .selected_bg(colors.selected_bg)
                         .selected_text_color(colors.selected_fg);
+                }
+                if anchor_scroll != 0.0 {
+                    table_builder = table_builder.scroll_by(anchor_scroll);
                 }
                 let row_icons = &mut self.icons;
                 let table = table_builder.show(|row, index| {
@@ -922,6 +959,7 @@ impl App {
                     &table.response(),
                     self.proc_scroll_pid.is_none(),
                 );
+                let locating = self.proc_scroll_pid.is_some();
                 if let Some(pid) = self.proc_scroll_pid {
                     let target = rows.iter().position(|row| row.pid == pid);
                     let metrics = ui.scroll_metrics(&table.response());
@@ -940,6 +978,32 @@ impl App {
                             self.proc_scroll_pid = None;
                         }
                     }
+                }
+                let sort_changed_now = table.sort_changed();
+                if sort_changed_now || pending_return_active || locating {
+                    self.proc_view_anchor = None;
+                } else if let Some(metrics) = ui.scroll_metrics(&table.response())
+                    && metrics.viewport > 0.0
+                    && !rows.is_empty()
+                {
+                    let offset = ui.scroll_offset(&table.response());
+                    let top_index = ((offset / row_h).floor() as usize).min(rows.len() - 1);
+                    let visible_rows = ((metrics.viewport / row_h).ceil() as usize + 2).max(1);
+                    let in_view =
+                        |index: usize| index >= top_index && index < top_index + visible_rows;
+                    let hovered_index = table.hovered().filter(|index| in_view(*index));
+                    let next = if let Some(index) = hovered_index {
+                        Some((rows[index].id.clone(), index))
+                    } else if let Some(index) = selected.filter(|index| in_view(*index)) {
+                        Some((rows[index].id.clone(), index))
+                    } else if offset > 0.5 {
+                        Some((rows[top_index].id.clone(), top_index))
+                    } else {
+                        None
+                    };
+                    self.proc_view_anchor = next;
+                } else {
+                    self.proc_view_anchor = None;
                 }
                 self.update_table_gutter(ui, "process", &table.response());
                 let pointer_in_table = ui.input().pointer.is_some_and(|(px, py)| {
