@@ -65,7 +65,8 @@ fn main() -> Result<(), Error> {
         .iter()
         .any(|arg| arg == crate::windows::system::stealth::HIDDEN_INSTANCE_MARKER);
     let elevated = crate::windows::system::desktop::elevated().unwrap_or(false);
-    if cli_action.is_some() && !elevated && !replacement {
+    let needs_elevation = matches!(cli_action, Some(app::CliAction::Unlock(_)));
+    if needs_elevation && !elevated && !replacement {
         match crate::windows::system::desktop::Restart::start(true) {
             Ok(_) => return Ok(()),
             Err(error) => {

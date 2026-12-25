@@ -123,6 +123,7 @@ pub fn set_context_menu(enabled: bool) -> Result<(), BackendError> {
         &unlock_label,
         &unlock_command,
     )?;
+    write_context_menu_item(CONTEXT_MENU_DIR_SUBKEY, "scan", &scan_label, &scan_command)?;
     write_context_menu_item(
         CONTEXT_MENU_DIR_SUBKEY,
         "unlock",
