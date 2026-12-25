@@ -103,6 +103,11 @@ Markers `[OpenSysView cpui extension]` indicate app-level behavior on top of the
 
 Search all markers and regress them before upgrading cpui or changing table selection/rendering. `cpui` is a git dependency on branch `local/OpenSysView`.
 
+## Regression discipline and bug ledger
+
+- **Every user-visible bug fix ships with a regression test that fails on the pre-fix behavior and passes after the fix.** Tests must exercise the user-visible path or invariant, not only an internal helper or a "does not panic" call. For UI hit-testing, overlays, focus, selection, async refresh, trees and tables, include layering/occlusion/empty/loading cases where the old bug lived. State in the handoff how the test was verified red before the fix.
+- **Maintain `buglist.md` as the baseline-drift ledger.** Before touching lists, trees, tables, overlays, async refresh or collection code, read the relevant entries and invariants. When fixing or discovering a foundational drift issue, add/update its entry with root cause, invariant, guard test(s), commit and status. Never silently delete a fixed entry; if it recurs, append a recurrence record explaining why the previous test missed it and add the missing guard. Run the guard tests for the touched area before pushing.
+
 ## Change checklist
 
 - [ ] Typed request (or allowed read-only display helper); backend typed errors only, no `anyhow`.
@@ -110,6 +115,7 @@ Search all markers and regress them before upgrading cpui or changing table sele
 - [ ] App-level async updates `DataJobKey/Value`, `*_job`, `poll_data_jobs`; window async uses `SubmittedWith`.
 - [ ] Cancellation/staleness/error path preserves existing data and clears loading correctly.
 - [ ] Presenter + en-US/zh-CN Fluent + `messages::tr` mapping updated/tests when error/text semantics change.
+- [ ] Regression test fails on old behavior and passes on the fix; `buglist.md` updated for baseline-drift issues.
 - [ ] No per-frame deep clone/blocking IO; atomic writes for durable files.
 - [ ] No real local paths or private data in source/assets/tests; neutral placeholders only.
 - [ ] `cargo check` warning-free; `cargo test --bin OpenSysView -- --test-threads=1` passes.
