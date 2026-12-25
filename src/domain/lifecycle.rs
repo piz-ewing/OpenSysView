@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 
 use crate::domain::process::{ProcessNode, RowHighlight};
 
-pub const NEW_HIGHLIGHT_DURATION: Duration = Duration::from_secs(3);
-pub const EXIT_HIGHLIGHT_DURATION: Duration = Duration::from_secs(3);
+pub const NEW_HIGHLIGHT_DURATION: Duration = Duration::from_secs(1);
+pub const EXIT_HIGHLIGHT_DURATION: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy)]
 enum Phase {
