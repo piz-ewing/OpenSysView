@@ -647,7 +647,9 @@ impl App {
                         })
                     })
                 };
-                let hover_overlay = ui.theme().accent.alpha(0.12);
+                let table_colors = crate::ui::theme::table_colors();
+                let hover_overlay =
+                    table_colors.map_or(ui.theme().accent.alpha(0.12), |colors| colors.hover_bg);
                 let selection_overlay = ui.theme().accent.alpha(0.14);
                 let row_h = table_row_height(ui, 23.0);
                 let selected_before = selected;
@@ -738,6 +740,7 @@ impl App {
                 let child_pressed = Cell::new(false);
                 let selected_fg = ui.theme().accent_foreground;
                 let foreground = ui.theme().foreground;
+                let row_selected_fg = table_colors.map(|colors| colors.selected_fg);
                 let mut table_builder = ui
                     .table(&columns, rows.len())
                     .h_fill()
@@ -749,6 +752,14 @@ impl App {
                     table_builder = table_builder.selection(&mut row_selection);
                 } else {
                     table_builder = table_builder.cell_selection(&mut cell_selection);
+                }
+                if let Some(colors) = table_colors {
+                    table_builder = table_builder
+                        .header_bg(colors.header_bg)
+                        .header_text_color(colors.header_fg)
+                        .header_divider(colors.header_divider)
+                        .selected_bg(colors.selected_bg)
+                        .selected_text_color(colors.selected_fg);
                 }
                 if gutter {
                     table_builder = table_builder.scrollbar_gutter();
@@ -776,10 +787,15 @@ impl App {
                     let row_hovered = row.response().hovered();
                     let row_highlighted = row_mode
                         && (selected_before == Some(index) || rendered_row_sel.contains(&index));
-                    let row_bg = row_color_for(item.row_class)
-                        .or_else(|| (view.striped && index % 2 == 1).then_some(alt_color));
-                    let name_cell_bg =
-                        row_class_has(item.row_class, "row-green-name").then_some(running_color);
+                    let row_bg = if row_highlighted {
+                        None
+                    } else {
+                        row_color_for(item.row_class)
+                            .or_else(|| (view.striped && index % 2 == 1).then_some(alt_color))
+                    };
+                    let name_cell_bg = (!row_highlighted
+                        && row_class_has(item.row_class, "row-green-name"))
+                    .then_some(running_color);
                     let icon = item.icon.and_then(|path| icons.get(path));
                     let col_count = columns.len();
                     for col in 0..col_count {
@@ -796,10 +812,16 @@ impl App {
                                     .map(|column| column.w.max(30.0))
                                     .unwrap_or(30.0)
                             });
-                        let status_cell_bg = (col + 1 == col_count)
+                        let status_cell_bg = (!row_highlighted)
                             .then(|| status_color_for(item.row_class))
                             .flatten();
-                        let text_color = if cell_sel { selected_fg } else { foreground };
+                        let text_color = if cell_sel {
+                            selected_fg
+                        } else if row_highlighted {
+                            row_selected_fg.unwrap_or(foreground)
+                        } else {
+                            foreground
+                        };
                         let mut wrap_style = Style::row()
                             .w(cell_width)
                             .h(row_h)

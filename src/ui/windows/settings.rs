@@ -651,6 +651,7 @@ impl App {
                                 &mut self.settings.theme_style,
                                 &[
                                     (0, t!("theme_cold_moon")),
+                                    (5, t!("theme_china_red")),
                                     (3, t!("theme_geek")),
                                     (1, t!("theme_utility")),
                                     (4, t!("theme_christmas")),

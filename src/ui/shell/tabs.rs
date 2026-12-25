@@ -1,5 +1,5 @@
 use crate::messages::tr;
-use cpui::{Style, Ui};
+use cpui::{FontWeight, Style, Ui};
 
 use crate::app::{App, MAIN_TABS};
 use crate::ui::theme;
@@ -11,7 +11,11 @@ pub fn page_tabs(ui: &mut Ui<'_>, current: &mut usize, labels: &[String]) {
         .map(|(i, label)| (i, tr(label).into_owned()))
         .collect();
     if !tabs.is_empty() {
-        ui.tabs(current, &tabs).line();
+        if theme::page_tab_colors().is_some() {
+            page_tabs_muted(ui, current, labels, &[]);
+        } else {
+            ui.tabs(current, &tabs).line();
+        }
     }
 }
 
@@ -26,7 +30,11 @@ pub fn page_tabs_muted(ui: &mut Ui<'_>, current: &mut usize, labels: &[String], 
         return;
     }
     let t = ui.theme();
-    let muted_color = theme::spec().sidebar.muted_text;
+    let palette = theme::page_tab_colors();
+    let active_color = palette.map_or(t.foreground, |p| p.active);
+    let active_mark = palette.map_or(t.foreground, |p| p.underline);
+    let inactive_color = palette.map_or(t.muted_foreground, |p| p.inactive);
+    let muted_color = palette.map_or(theme::spec().sidebar.muted_text, |p| p.muted);
     ui.row()
         .w_fill()
         .h(t.control_height)
@@ -37,11 +45,11 @@ pub fn page_tabs_muted(ui: &mut Ui<'_>, current: &mut usize, labels: &[String], 
                 let selected = *current == i;
                 let is_muted = muted.get(i).copied().unwrap_or(false);
                 let color = if selected {
-                    t.foreground
+                    active_color
                 } else if is_muted {
                     muted_color
                 } else {
-                    t.muted_foreground
+                    inactive_color
                 };
                 let clicked = ui
                     .container(
@@ -54,15 +62,23 @@ pub fn page_tabs_muted(ui: &mut Ui<'_>, current: &mut usize, labels: &[String], 
                     .children_with_response(|ui| {
                         ui.container(Style::row().h_fill().items_center())
                             .children(|ui| {
-                                ui.text(label)
-                                    .text_size(t.font_size)
-                                    .text_color(color)
-                                    .truncate();
+                                if selected && palette.is_some() {
+                                    ui.text(label)
+                                        .text_size(t.font_size)
+                                        .text_color(color)
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .truncate();
+                                } else {
+                                    ui.text(label)
+                                        .text_size(t.font_size)
+                                        .text_color(color)
+                                        .truncate();
+                                }
                             });
                         let mark = if selected {
-                            t.foreground
+                            active_mark
                         } else {
-                            t.foreground.alpha(0.0)
+                            active_mark.alpha(0.0)
                         };
                         ui.container(Style::row().w_fill().h(2.0).rounded(1.0).bg(mark))
                             .children(|_| {});
@@ -110,6 +126,9 @@ pub fn nav_sidebar_muted(ui: &mut Ui<'_>, current: &mut usize, labels: &[String]
                     .rounded(spec.item_radius);
                 if selected {
                     style = style.bg(spec.active_bg);
+                    if let Some(border) = theme::sidebar_active_border() {
+                        style = style.border(1.0, border);
+                    }
                 }
                 let clicked = ui
                     .container(style)
@@ -119,6 +138,7 @@ pub fn nav_sidebar_muted(ui: &mut Ui<'_>, current: &mut usize, labels: &[String]
                         if selected {
                             text.text_color(spec.active_fg)
                                 .font_weight(spec.active_weight);
+                            theme::paint_button_decor(ui, spec.item_height);
                         } else if is_muted {
                             text.text_color(spec.muted_text);
                         } else {
@@ -197,6 +217,20 @@ fn nav_sidebar_boxed(ui: &mut Ui<'_>, current: &mut usize, labels: &[String], mu
 /// [OpenSysView cpui extension] cpui 内置 `ui.tabs` 只提供 card / line 两种样式，
 /// 这里用标准 container 组合实现主题化标签外观。
 pub fn classic_tabs(ui: &mut Ui<'_>, current: &mut usize, tabs: &[(usize, String)]) {
+    classic_tabs_inner(ui, current, tabs, false);
+}
+
+/// 主窗口主标签栏：在标签行内附带右上角的灯笼装饰。
+pub fn main_tabs(ui: &mut Ui<'_>, current: &mut usize, tabs: &[(usize, String)]) {
+    classic_tabs_inner(ui, current, tabs, true);
+}
+
+fn classic_tabs_inner(
+    ui: &mut Ui<'_>,
+    current: &mut usize,
+    tabs: &[(usize, String)],
+    lantern: bool,
+) {
     if tabs.is_empty() {
         return;
     }
@@ -210,6 +244,28 @@ pub fn classic_tabs(ui: &mut Ui<'_>, current: &mut usize, tabs: &[(usize, String
         .bg(spec.bar_bg)
         .backdrop_blur(theme::chrome_blur())
         .children(|ui| {
+            if let Some((top, bottom)) = theme::tabs_bar_lines() {
+                ui.container(
+                    Style::row()
+                        .absolute()
+                        .left(-spec.bar_pad_x)
+                        .right(-spec.bar_pad_x)
+                        .top(0.0)
+                        .h(1.0)
+                        .bg(top),
+                )
+                .children(|_| {});
+                ui.container(
+                    Style::row()
+                        .absolute()
+                        .left(-spec.bar_pad_x)
+                        .right(-spec.bar_pad_x)
+                        .bottom(0.0)
+                        .h(1.0)
+                        .bg(bottom),
+                )
+                .children(|_| {});
+            }
             for (value, label) in tabs {
                 let selected = *current == *value;
                 let bg = if selected {
@@ -262,14 +318,19 @@ pub fn classic_tabs(ui: &mut Ui<'_>, current: &mut usize, tabs: &[(usize, String
                             .truncate();
                         if selected {
                             text.font_weight(spec.active_weight);
-                            theme::paint_active_tab_decor(ui);
+                        } else {
+                            drop(text);
                         }
+                        theme::paint_tab_decor(ui, selected);
                     })
                     .1
                     .clicked();
                 if clicked {
                     *current = *value;
                 }
+            }
+            if lantern {
+                theme::paint_main_tabs_lantern(ui);
             }
         });
 }
@@ -280,6 +341,6 @@ impl App {
             .iter()
             .map(|(i, label)| (*i, tr(label).into_owned()))
             .collect();
-        classic_tabs(ui, &mut self.page, &tabs);
+        main_tabs(ui, &mut self.page, &tabs);
     }
 }

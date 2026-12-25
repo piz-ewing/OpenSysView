@@ -24,9 +24,12 @@ impl App {
                 .gap(8)
                 .p(10)
                 .bg(surface)
-                .children(|ui| match self.util_tab {
-                    0 => self.logs_pane(ui),
-                    _ => self.collect_pane(ui),
+                .children(|ui| {
+                    crate::ui::theme::paint_page_background(ui, &mut self.icons);
+                    match self.util_tab {
+                        0 => self.logs_pane(ui),
+                        _ => self.collect_pane(ui),
+                    }
                 });
         });
     }

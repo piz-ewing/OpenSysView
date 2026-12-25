@@ -647,6 +647,7 @@ impl App {
             .gap(0)
             .bg(surface)
             .children(|ui| {
+                crate::ui::theme::paint_page_background(ui, &mut self.icons);
                 let mut ih = self.inspector_height;
                 if self.inspector_open {
                     ui.resizable(&mut ih)
@@ -743,7 +744,9 @@ impl App {
                 let current_color = system_palette_color(&self.settings, dark, 3);
                 let non_ms_color = system_palette_color(&self.settings, dark, 4);
                 let suspended_color = system_palette_color(&self.settings, dark, 6);
-                let hover_overlay = ui.theme().accent.alpha(0.12);
+                let table_colors = crate::ui::theme::table_colors();
+                let hover_overlay =
+                    table_colors.map_or(ui.theme().accent.alpha(0.12), |colors| colors.hover_bg);
                 let selection_overlay = ui.theme().accent.alpha(0.14);
                 let row_h = proc_row_height(ui);
                 let table_width = ui.available_width();
@@ -786,24 +789,46 @@ impl App {
                 if gutter {
                     table_builder = table_builder.scrollbar_gutter();
                 }
+                if let Some(colors) = table_colors {
+                    table_builder = table_builder
+                        .header_bg(colors.header_bg)
+                        .header_text_color(colors.header_fg)
+                        .header_divider(colors.header_divider)
+                        .selected_bg(colors.selected_bg)
+                        .selected_text_color(colors.selected_fg);
+                }
+                let row_icons = &mut self.icons;
                 let table = table_builder.show(|row, index| {
                     let item = &rows[index];
                     let col_count = columns.len();
                     let row_hovered = row.response().hovered();
                     let row_selected =
                         selected_before == Some(index) || proc_selection_draw.contains(&index);
-                    let row_bg = match item.highlight {
-                        RowHighlight::New => Some(new_color),
-                        RowHighlight::Exited => Some(exited_color),
-                        RowHighlight::Current => Some(current_color),
-                        RowHighlight::Suspended => Some(suspended_color),
-                        RowHighlight::NonMicrosoft => Some(non_ms_color),
-                        RowHighlight::None => None,
+                    let row_bg = if row_selected {
+                        None
+                    } else {
+                        match item.highlight {
+                            RowHighlight::New => Some(new_color),
+                            RowHighlight::Exited => Some(exited_color),
+                            RowHighlight::Current => Some(current_color),
+                            RowHighlight::Suspended => Some(suspended_color),
+                            RowHighlight::NonMicrosoft => Some(non_ms_color),
+                            RowHighlight::None => None,
+                        }
                     };
                     for col in 0..col_count {
                         let text = item.cells.get(col).map(String::as_str).unwrap_or("");
                         if col == 0 {
                             row.cell(|ui| {
+                                if row_selected {
+                                    crate::ui::theme::paint_selected_row_ornament(
+                                        ui,
+                                        row_icons,
+                                        -TABLE_HORIZONTAL_PADDING,
+                                        table_width,
+                                        row_h,
+                                    );
+                                }
                                 if let Some(bg) = row_bg {
                                     ui.container(
                                         Style::row()
@@ -1066,14 +1091,41 @@ impl App {
                         ui.vertical_separator();
                         ui.checkbox(&mut self.proc_tree, &tree_label);
                         ui.checkbox(&mut self.proc_exited, &exited_label);
-                        if ui
-                            .button("")
-                            .icon(IconName::Refresh)
-                            .small()
-                            .ghost()
-                            .tooltip(t!("refresh"))
-                            .clicked()
-                        {
+                        let refreshed =
+                            if let Some(ctrl) = crate::ui::theme::titlebar_control_colors() {
+                                let response = ui
+                                    .container(
+                                        Style::row()
+                                            .w(26.0)
+                                            .h(22.0)
+                                            .items_center()
+                                            .justify_center()
+                                            .rounded(5.0)
+                                            .bg(ctrl.bg)
+                                            .border(1.0, ctrl.border),
+                                    )
+                                    .hover(move |style| {
+                                        style.bg(ctrl.hover_bg).border(1.0, ctrl.border)
+                                    })
+                                    .active(move |style| {
+                                        style.bg(ctrl.active_bg).border(1.0, ctrl.border)
+                                    })
+                                    .children_with_response(|ui| {
+                                        crate::ui::theme::paint_button_decor(ui, 22.0);
+                                        ui.icon(IconName::Refresh).size(13.0).text_color(ctrl.icon);
+                                    })
+                                    .1;
+                                ui.tooltip(&response, t!("refresh"));
+                                response.clicked()
+                            } else {
+                                ui.button("")
+                                    .icon(IconName::Refresh)
+                                    .small()
+                                    .ghost()
+                                    .tooltip(t!("refresh"))
+                                    .clicked()
+                            };
+                        if refreshed {
                             if let Some(service) = &self.proc_service {
                                 service.refresh();
                             }

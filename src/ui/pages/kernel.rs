@@ -89,6 +89,7 @@ impl App {
                 .p(10)
                 .bg(surface)
                 .children(|ui| {
+                    crate::ui::theme::paint_page_background(ui, &mut self.icons);
                     self.kernel_content(ui);
                 });
         });

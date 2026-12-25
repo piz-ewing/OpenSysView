@@ -243,7 +243,15 @@ impl App {
         let geek_assets = theme::uses_classic_bitmap_icons();
         let vector_icons = dark || !theme::uses_classic_bitmap_icons();
         let mut chosen = None;
-        ui.menu_bar().children(|ui| {
+        let mut bar = ui.menu_bar();
+        if let Some(colors) = theme::menu_bar_colors() {
+            bar = bar
+                .bg(colors.bg)
+                .text_color(colors.fg)
+                .hover_bg(colors.hover_bg)
+                .border(colors.border);
+        }
+        bar.children(|ui| {
             for menu in menus.iter() {
                 let Some(m) = menu.as_object() else { continue };
                 let raw_label = m.get("label").and_then(|v| v.as_str()).unwrap_or("");

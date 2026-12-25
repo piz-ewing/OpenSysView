@@ -177,6 +177,7 @@ impl App {
             .gap(0)
             .bg(surface)
             .children(|ui| {
+                crate::ui::theme::paint_page_background(ui, &mut self.icons);
                 ui.row().w_fill().h_fill().gap(0).children(|ui| {
                     let mut type_current = type_idx;
                     nav_sidebar(ui, &mut type_current, &type_labels);

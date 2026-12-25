@@ -12,6 +12,7 @@ impl App {
         let map_open = self.has_feature_map();
         let mut action: Option<Command> = None;
         let spec = theme::spec().statusbar;
+        let status_art = theme::statusbar_art(&mut self.icons, spec.height);
         let transparent = spec.bg.alpha(0.0);
         ui.column().w_fill().gap(0).children(|ui| {
             if let Some(line) = spec.top_line {
@@ -24,8 +25,22 @@ impl App {
                 .gap(spec.gap)
                 .px(spec.pad_x)
                 .items_center()
+                .overflow_hidden()
                 .bg(spec.bg)
                 .children(|ui| {
+                    if let Some(art) = status_art.as_ref() {
+                        ui.container(
+                            Style::row()
+                                .absolute()
+                                .right(0.0)
+                                .bottom(0.0)
+                                .w(art.width)
+                                .h(art.height),
+                        )
+                        .children(|ui| {
+                            ui.image(&art.bitmap).size(art.width, art.height);
+                        });
+                    }
                     let items: [(IconName, &str, Command, bool); 4] = [
                         (
                             IconName::Terminal,

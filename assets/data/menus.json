@@ -129,6 +129,11 @@
             "action": "theme:coldmoon"
           },
           {
+            "label": "中国红",
+            "check": "theme_style:china_red",
+            "action": "theme:china_red"
+          },
+          {
             "label": "极客",
             "check": "theme_style:geek",
             "action": "theme:geek"

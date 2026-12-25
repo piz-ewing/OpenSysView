@@ -1826,6 +1826,7 @@ theme_classic = { "Classic" }
 theme_utility = { "Utility" }
 theme_geek = { "Geek" }
 theme_christmas = { "Christmas" }
+theme_china_red = { "China Red" }
 theme_depth = { "Light / Dark" }
 tool_unavailable = { "Tool not found in the tool repository; refresh the tool list and try again" }
 recycle_bin = { "Recycle Bin" }

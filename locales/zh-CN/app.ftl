@@ -1826,6 +1826,7 @@ theme_classic = { "经典" }
 theme_utility = { "工装" }
 theme_geek = { "极客" }
 theme_christmas = { "圣诞" }
+theme_china_red = { "中国红" }
 theme_depth = { "深浅模式" }
 tool_unavailable = { "工具仓库中未找到该工具，请刷新工具列表后重试" }
 recycle_bin = { "回收站" }

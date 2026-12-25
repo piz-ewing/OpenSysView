@@ -54,7 +54,7 @@ pub struct SettingsState {
     pub mcp_disabled_tools: Vec<String>,
     pub mcp_token: String,
     // 外观
-    /// 0 = 冷月, 1 = 工装, 2 = 经典, 3 = 极客
+    /// 0 = 冷月, 1 = 工装, 2 = 经典, 3 = 极客, 4 = 圣诞, 5 = 中国红
     pub theme_style: usize,
     pub appearance_scale: usize,
     pub appearance_font: usize,

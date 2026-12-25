@@ -20,7 +20,10 @@ impl App {
         };
         let close_tip = t!("close").to_string();
         let spec = crate::ui::theme::spec().titlebar;
-        let icon_size = 16.0;
+        let controls = crate::ui::theme::titlebar_control_colors();
+        let emblem =
+            crate::ui::theme::titlebar_emblem_asset().and_then(|path| self.icons.get(path));
+        let icon_size = if controls.is_some() { 18.0 } else { 16.0 };
         ui.row()
             .w_fill()
             .h(spec.height)
@@ -38,7 +41,64 @@ impl App {
                     .text_size(spec.title_size)
                     .text_color(spec.fg)
                     .truncate();
+                if let Some(emblem) = emblem.as_ref() {
+                    ui.image(emblem).size(112.0, 34.0);
+                }
                 ui.spacer();
+                if let Some(pattern) =
+                    crate::ui::theme::titlebar_pattern_asset().and_then(|path| self.icons.get(path))
+                {
+                    ui.image(&pattern).size(104.0, 35.0);
+                }
+                if let Some(ctrl) = controls {
+                    ui.row().gap(5.0).pr(6.0).items_center().children(|ui| {
+                        let framed = |ui: &mut Ui<'_>, icon: IconName, tip: &str| {
+                            let response = ui
+                                .container(
+                                    Style::row()
+                                        .w(34.0)
+                                        .h(22.0)
+                                        .items_center()
+                                        .justify_center()
+                                        .rounded(5.0)
+                                        .bg(ctrl.bg)
+                                        .border(1.0, ctrl.border),
+                                )
+                                .hover(move |style| {
+                                    style.bg(ctrl.hover_bg).border(1.0, ctrl.border)
+                                })
+                                .active(move |style| {
+                                    style.bg(ctrl.active_bg).border(1.0, ctrl.border)
+                                })
+                                .children_with_response(|ui| {
+                                    crate::ui::theme::paint_button_decor(ui, 22.0);
+                                    ui.icon(icon).size(13.0).text_color(ctrl.icon);
+                                })
+                                .1;
+                            ui.tooltip(&response, tip);
+                            response
+                        };
+                        if resizable {
+                            if framed(ui, IconName::Minus, &minimize_tip).clicked() {
+                                ui.minimize_window();
+                            }
+                            if framed(ui, max_icon, &max_tip).clicked() {
+                                ui.set_window_maximized(!maximized);
+                            }
+                        }
+                        let close_icon = if resizable {
+                            Some(IconName::Close)
+                        } else {
+                            None
+                        };
+                        if let Some(close_icon) = close_icon
+                            && framed(ui, close_icon, &close_tip).clicked()
+                        {
+                            ui.request_close();
+                        }
+                    });
+                    return;
+                }
                 if resizable {
                     if ui
                         .button("")
@@ -107,6 +167,7 @@ impl App {
     }
 
     pub fn main_ui(&mut self, ui: &mut Ui<'_>) {
+        crate::ui::theme::sync_button_ornament(ui, &mut self.icons);
         ui.column().fill().gap(0).children(|ui| {
             self.render_titlebar(ui);
             self.render_menubar(ui);
@@ -158,7 +219,7 @@ impl App {
                     });
             }
             self.render_statusbar(ui);
-            crate::ui::theme::paint_main_overlay(ui);
+            crate::ui::theme::paint_main_overlay(ui, &mut self.icons);
         });
     }
 }

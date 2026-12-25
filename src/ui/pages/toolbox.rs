@@ -124,6 +124,7 @@ impl App {
                     .gap(0)
                     .bg(surface)
                     .children(|ui| {
+                        crate::ui::theme::paint_page_background(ui, &mut self.icons);
                         ui.column()
                             .w_fill()
                             .h_fill()

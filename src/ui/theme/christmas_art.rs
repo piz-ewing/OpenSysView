@@ -8,13 +8,14 @@ use cpui::{
 };
 
 use super::tokens::ThemeSpec;
+use crate::ui::icons::Icons;
 
 fn circle_fill(p: &mut Painter<'_>, cx: f32, cy: f32, r: f32, color: Color) {
     p.rounded(Rect::new(cx - r, cy - r, r * 2.0, r * 2.0), r, color);
 }
 
 /// 主窗口装饰覆盖层，在根布局最后声明，画在所有页面与状态栏之上。
-pub(super) fn main_overlay(ui: &mut Ui<'_>, spec: &ThemeSpec) {
+pub(super) fn main_overlay(ui: &mut Ui<'_>, spec: &ThemeSpec, _icons: &mut Icons) {
     let (width, height) = ui.window_size();
     let width = width.max(1.0);
     let height = height.max(1.0);

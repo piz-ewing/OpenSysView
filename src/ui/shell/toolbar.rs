@@ -110,7 +110,15 @@ impl App {
                     } else {
                         0.0
                     };
-                    let icon_color = if pulse > 0.0 {
+                    let icon_color = if let Some((normal, active)) = theme::toolbar_icon_colors() {
+                        if pulse > 0.0 {
+                            normal.mix(active, pulse)
+                        } else if checked {
+                            active
+                        } else {
+                            normal
+                        }
+                    } else if pulse > 0.0 {
                         active_theme.foreground.mix(active_theme.accent, pulse)
                     } else if checked {
                         active_theme.accent

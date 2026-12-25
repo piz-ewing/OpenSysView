@@ -2,6 +2,7 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64_STANDARD};
 use cpui::Bitmap;
 use std::collections::HashMap;
 use std::io::Cursor;
+use std::sync::{Mutex, OnceLock};
 
 include!(concat!(env!("OUT_DIR"), "/embedded_assets.rs"));
 
@@ -95,6 +96,28 @@ impl Icons {
         self.cache.insert(rel, bitmap);
         present
     }
+}
+
+/// Loads an embedded theme ornament bitmap once and keeps it cached for later frames.
+pub fn theme_art(path: &str) -> Option<Bitmap> {
+    static CACHE: OnceLock<Mutex<HashMap<String, Option<Bitmap>>>> = OnceLock::new();
+    let rel = Icons::normalize(path);
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(cache) = cache.lock()
+        && let Some(bitmap) = cache.get(&rel)
+    {
+        return bitmap.clone();
+    }
+    let bytes = EMBEDDED_ASSETS
+        .iter()
+        .find(|(name, _)| *name == rel)
+        .map(|(_, bytes)| *bytes);
+    let ext = rel.rsplit_once('.').map(|(_, ext)| ext).unwrap_or("");
+    let bitmap = bytes.and_then(|bytes| Icons::load_bytes(bytes, ext));
+    if let Ok(mut cache) = cache.lock() {
+        cache.insert(rel, bitmap.clone());
+    }
+    bitmap
 }
 
 pub fn decode_bitmap(bytes: &[u8], ext: &str) -> Option<Bitmap> {

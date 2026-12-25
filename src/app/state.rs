@@ -407,6 +407,7 @@ impl App {
             "theme_style:classic" => self.settings.theme_style == 2,
             "theme_style:geek" => self.settings.theme_style == 3,
             "theme_style:christmas" => self.settings.theme_style == 4,
+            "theme_style:china_red" => self.settings.theme_style == 5,
             "theme_mode:system" => self.theme_mode == 0,
             "theme_mode:light" => self.theme_mode == 1,
             "theme_mode:dark" => self.theme_mode == 2,

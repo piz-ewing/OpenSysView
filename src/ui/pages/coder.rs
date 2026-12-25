@@ -69,12 +69,15 @@ impl App {
                 .gap(8)
                 .p(10)
                 .bg(surface)
-                .children(|ui| match self.coder_tab {
-                    0 => self.codepoints_pane(ui),
-                    1 => self.mathcalc_pane(ui),
-                    2 => self.constants_pane(ui),
-                    3 => self.algorithms_pane(ui),
-                    _ => self.asm_pane(ui),
+                .children(|ui| {
+                    crate::ui::theme::paint_page_background(ui, &mut self.icons);
+                    match self.coder_tab {
+                        0 => self.codepoints_pane(ui),
+                        1 => self.mathcalc_pane(ui),
+                        2 => self.constants_pane(ui),
+                        3 => self.algorithms_pane(ui),
+                        _ => self.asm_pane(ui),
+                    }
                 });
         });
     }
