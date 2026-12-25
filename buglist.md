@@ -22,6 +22,8 @@
 - [ ] 文件管理双击右侧文件夹必须进入该目录（双击文件仍交给系统打开）；左侧切换目录时右侧列表原子替换，选中底色与文字始终同步。
 - [ ] 程序化定位路径展开左侧文件/注册表树时，必须同步更新 `table_collapsed`；树构建完成前不能被展开状态同步逻辑反向折叠，定位后选中应落到目标节点。
 - [ ] 主题/装饰不得引入每帧全窗口重绘、不稳定 Bitmap key 或独立动画定时器；CPU 占用保持与普通主题同量级。
+- [ ] 管理员盾牌脉冲按被动来源去重，并在页面/标签切换时释放 latch；安全日志与程序日志等标签切回后再次触发管理员权限不足应能重新闪烁。
+- [ ] 所有带被动刷新来源的视图（属性窗口/检查器标签、驱动信息/NDIS 窗口、hosts 文件标签）进入或切换标签时必须释放管理员提示 latch；后台任务权限不足错误应统一走 `handle_app_error_ref` 的被动分支。
 
 ## 已修复 / 持续守护项
 
@@ -34,6 +36,9 @@
 | BL-005 | 注册表树懒加载 | `build_registry_node` 对每个子键调用 `registry_has_subkeys` 判断展开箭头，展开一层会打开遍历下一层所有键（HKCR 等巨大节点极慢）。 | 折叠节点只给空 children 占位；仅对 `open` 中的节点调用一次子键枚举，按层展开。 | `ui::pages::storage::tests::registry_tree_lists_only_opened_layers` | 已修复（`1f5c2af`） |
 | BL-006 | 通用表格选中样式（4 个存储列表及所有 `table_pane`） | 按下新行时手动更新了 `row_selection`，但主 `selected` 索引要等释放/抬起事件才更新；行文字高亮却用 `selected_before || rendered_row_sel`，而 CPUI 底框只看 selection set，导致旧行先失去底框只剩白字，下一帧才变黑。 | 按下帧同时更新主选中索引与选择集合；行文字选中色只跟随 CPUI 绘制底框所用的同一选择集合。 | `ui::controls::table::system_filter_tests::pressing_a_row_updates_selected_index_with_the_selection_set`（去掉同步时失败 `Some(0) != Some(1)`） | 已修复（`c5ad1d3`） |
 | BL-007 | 文件/注册表树定位路径 | `expand_fs_tree_for_path` / `expand_registry_tree_for_path` 只写 `k_fs_open` / `k_reg_open`，没有同步 `table_collapsed`；下一帧 `sync_fs_tree_expansion` / `sync_registry_tree_expansion` 把仍折叠的父节点判成“用户折叠”并从 open 集合移除，路径树无法展开，pending 选中等不到目标行，左右视图分离，只能点多次上一层直到命中已有节点才恢复。 | 程序化展开路径时同步从对应 `table_collapsed` 移除各层节点，使可见折叠状态与 open 集合一致再触发树重建。 | `ui::pages::storage::tests::programmatic_path_expansion_is_not_collapsed_by_tree_sync` | 已修复（`64786a7`） |
+| BL-008 | 管理员盾牌脉冲 / 日志标签 | 四个日志标签原先共用 `with_auto_refresh("log_tab", ...)` 被动来源，`AdminHintState` 按来源 latch 且只切主页面/内核标签时重置；在安全日志与程序日志间来回切不会清掉 latch，后续被动权限不足不再触发盾牌脉冲。 | 日志标签使用独立 passive scope；切换日志标签（以及系统检测页左侧标签）时调用 `admin_hint.reset_latch()`，保留脉冲间隔与不叠加脉冲约束。 | `ui::pages::check::tests::switching_log_tab_releases_admin_hint_latch` | 已修复（`2988714`） |
+| BL-009 | 管理员盾牌脉冲 / 同类来源审计 | 审计发现同样依赖 `AdminHintState` latch 的视图：`process_properties` 属性窗口/进程页检查器各标签共享 scope 且切换标签/进程未 reset；进程网络 1s 自动刷新 scope 跟随属性标签；`driver_info` 两个标签及新窗口、`ndis_properties` 新窗口、`hosts_load` 多个 hosts 文件标签也未在进入/切换时 reset。 | 进入新窗口或切换上述标签/进程时调用 `admin_hint.reset_latch()`；同一视图内重复被动失败继续去重，全局脉冲间隔不变。 | `ui::pages::check::tests::switching_log_tab_releases_admin_hint_latch`（日志标签代表路径）+ 代码审计 | 已加固（`2988714`） |
+| BL-010 | 存储后台任务 / 被动权限提示 | `poll_storage_jobs` 对文件列表、注册表值、挂起文件操作等后台任务错误只 `log::warn!` + 清空/保留数据，没有经过 `handle_app_error_ref` 的被动分支，因此非管理员权限不足不会触发盾牌脉冲，也不走统一 presenter。 | 异步任务在 spawn 时捕获 `Invocation` 并随结果返回；结果属于当前路径时统一走 `handle_app_error_shared`（权限不足按主动/被动分流，其余走 presenter），再更新/清空表格；过期目录/路径结果丢弃不提示。 | `ui::pages::storage::tests::storage_directory_error_routes_to_admin_hint`、`storage_registry_values_error_routes_to_admin_hint`、`storage_pending_error_routes_to_admin_hint`（旧行为均无脉冲） | 已修复（`8cffa4d`） |
 
 ## 复发记录
 
