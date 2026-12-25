@@ -797,7 +797,9 @@ impl App {
         }
         let drive = (trimmed.as_bytes()[0] as char).to_ascii_uppercase();
         let drive_root = format!("{drive}:\\");
+        let mut opened = Vec::new();
         self.k_fs_open.insert(drive_root.clone());
+        opened.push(drive_root.clone());
         let mut current = drive_root;
         let rest = trimmed.get(2..).unwrap_or("").trim_start_matches('\\');
         for part in rest.split('\\') {
@@ -806,23 +808,38 @@ impl App {
             }
             current = join_storage_path(&current, part);
             self.k_fs_open.insert(current.clone());
+            opened.push(current.clone());
+        }
+        // Programmatic expansion must update the visible collapse state too; otherwise the
+        // next `sync_fs_tree_expansion` sees collapsed nodes that are in `k_fs_open` and
+        // collapses the path back before its tree rebuild lands.
+        if let Some(collapsed) = self.table_collapsed.get_mut("table-fsTree") {
+            for id in opened {
+                collapsed.remove(&id);
+            }
         }
     }
 
     fn expand_registry_tree_for_path(&mut self, path: &str) {
+        let mut opened = vec!["/".to_owned()];
         self.k_reg_open.insert("/".to_owned());
-        if path == "/" || path.is_empty() {
-            return;
-        }
-        let parts: Vec<&str> = path.split('\\').filter(|part| !part.is_empty()).collect();
-        let mut current = String::new();
-        for (index, part) in parts.iter().enumerate() {
-            if index == 0 {
-                current = (*part).to_owned();
-            } else {
-                current = format!("{current}\\{part}");
+        if path != "/" && !path.is_empty() {
+            let parts: Vec<&str> = path.split('\\').filter(|part| !part.is_empty()).collect();
+            let mut current = String::new();
+            for (index, part) in parts.iter().enumerate() {
+                if index == 0 {
+                    current = (*part).to_owned();
+                } else {
+                    current = format!("{current}\\{part}");
+                }
+                self.k_reg_open.insert(current.clone());
+                opened.push(current.clone());
             }
-            self.k_reg_open.insert(current.clone());
+        }
+        if let Some(collapsed) = self.table_collapsed.get_mut("table-regTree") {
+            for id in opened {
+                collapsed.remove(&id);
+            }
         }
     }
 
@@ -2117,6 +2134,42 @@ mod tests {
                 .map(String::as_str),
             Some("C:\\New\\pick.txt"),
             "a pending file selection survives the directory switch"
+        );
+    }
+
+    #[test]
+    fn programmatic_path_expansion_is_not_collapsed_by_tree_sync() {
+        let mut app = App::default();
+        app.k_fs_open.clear();
+        app.k_fs_known = vec!["C:\\".to_owned()];
+        app.table_collapsed
+            .insert("table-fsTree".into(), HashSet::from(["C:\\".to_owned()]));
+        app.k_fs_dir = "C:\\Windows\\System32\\drivers".to_owned();
+
+        app.expand_fs_tree_for_path();
+        assert!(
+            !app.table_collapsed["table-fsTree"].contains("C:\\"),
+            "programmatic expansion updates the visible collapsed state"
+        );
+        app.sync_fs_tree_expansion();
+        assert!(
+            app.k_fs_open.contains("C:\\Windows\\System32\\drivers"),
+            "path expansion survives the next tree expansion sync"
+        );
+
+        app.k_reg_open.clear();
+        app.k_reg_known = vec!["HKEY_LOCAL_MACHINE".to_owned()];
+        app.table_collapsed.insert(
+            "table-regTree".into(),
+            HashSet::from(["HKEY_LOCAL_MACHINE".to_owned()]),
+        );
+        app.expand_registry_tree_for_path("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft");
+        assert!(!app.table_collapsed["table-regTree"].contains("HKEY_LOCAL_MACHINE"));
+        app.sync_registry_tree_expansion();
+        assert!(app.k_reg_open.contains("HKEY_LOCAL_MACHINE"));
+        assert!(
+            app.k_reg_open
+                .contains("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft")
         );
     }
 
