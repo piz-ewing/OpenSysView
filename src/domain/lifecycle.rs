@@ -27,8 +27,6 @@ impl Entry {
 pub struct ProcessLifecycle {
     baseline_done: bool,
     keep_exited: bool,
-    new_hold: Duration,
-    exit_hold: Duration,
     entries: HashMap<String, Entry>,
 }
 
@@ -43,17 +41,8 @@ impl ProcessLifecycle {
         Self {
             baseline_done: false,
             keep_exited: false,
-            new_hold: NEW_HIGHLIGHT_DURATION,
-            exit_hold: EXIT_HIGHLIGHT_DURATION,
             entries: HashMap::new(),
         }
-    }
-
-    /// Adjusts how long newly seen and exited rows stay highlighted. The app keeps both at
-    /// least a couple of refresh cycles so fast churn does not strobe.
-    pub fn set_hold_times(&mut self, new_hold: Duration, exit_hold: Duration) {
-        self.new_hold = new_hold;
-        self.exit_hold = exit_hold;
     }
 
     /// 同步“显示已退出进程”开关；关闭时从当前时刻起给保留的退出记录一段移除倒计时。
@@ -67,7 +56,7 @@ impl ProcessLifecycle {
                 if keep {
                     *remove_at = None;
                 } else if remove_at.is_none() {
-                    *remove_at = Some(now + self.exit_hold);
+                    *remove_at = Some(now + EXIT_HIGHLIGHT_DURATION);
                 }
             }
         }
@@ -98,7 +87,7 @@ impl ProcessLifecycle {
                     remove_at: if self.keep_exited {
                         None
                     } else {
-                        Some(now + self.exit_hold)
+                        Some(now + EXIT_HIGHLIGHT_DURATION)
                     },
                 };
             }
@@ -112,7 +101,7 @@ impl ProcessLifecycle {
                     // 同一实例标识再次出现：按新进程重新高亮。
                     entry.node = node;
                     entry.phase = Phase::Active {
-                        new_until: Some(now + self.new_hold),
+                        new_until: Some(now + NEW_HIGHLIGHT_DURATION),
                     };
                 }
                 None => {
@@ -121,7 +110,7 @@ impl ProcessLifecycle {
                         Entry {
                             node,
                             phase: Phase::Active {
-                                new_until: Some(now + self.new_hold),
+                                new_until: Some(now + NEW_HIGHLIGHT_DURATION),
                             },
                         },
                     );
@@ -289,28 +278,6 @@ impl ProcessLifecycle {
             }
         }
         result
-    }
-
-    /// 从已组合的展示树中移除已经过期的退出记录。
-    pub fn retain_tree(&self, nodes: &mut Vec<ProcessNode>) -> bool {
-        let mut changed = false;
-        for node in nodes.iter_mut() {
-            changed |= self.retain_tree(&mut node.children);
-        }
-        let before = nodes.len();
-        nodes.retain(|node| self.entries.contains_key(&node.id()));
-        changed || nodes.len() != before
-    }
-
-    /// 下一个需要重绘的到期时间。
-    pub fn next_deadline(&self) -> Option<Instant> {
-        self.entries
-            .values()
-            .filter_map(|entry| match entry.phase {
-                Phase::Active { new_until } => new_until,
-                Phase::Exited { remove_at } => remove_at,
-            })
-            .min()
     }
 }
 

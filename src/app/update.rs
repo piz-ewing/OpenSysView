@@ -127,7 +127,6 @@ impl CpuiApp for App {
         self.handle_file_dialogs(ui);
         self.poll_tool_task();
         self.poll_clean_task();
-        self.prune_highlights_in_ui(ui);
         for drop in crate::windows::storage::drop_target::take_dropped_files() {
             let at = drop.point.map(|(x, y)| {
                 let scale = ui.scale_factor();

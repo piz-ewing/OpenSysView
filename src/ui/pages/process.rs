@@ -982,6 +982,7 @@ impl App {
                 let sort_changed_now = table.sort_changed();
                 if sort_changed_now || pending_return_active || locating {
                     self.proc_view_anchor = None;
+                    self.proc_anchor_pinned = false;
                 } else if let Some(metrics) = ui.scroll_metrics(&table.response())
                     && metrics.viewport > 0.0
                     && !rows.is_empty()
@@ -992,18 +993,20 @@ impl App {
                     let in_view =
                         |index: usize| index >= top_index && index < top_index + visible_rows;
                     let hovered_index = table.hovered().filter(|index| in_view(*index));
-                    let next = if let Some(index) = hovered_index {
-                        Some((rows[index].id.clone(), index))
+                    let (next, pinned) = if let Some(index) = hovered_index {
+                        (Some((rows[index].id.clone(), index)), true)
                     } else if let Some(index) = selected.filter(|index| in_view(*index)) {
-                        Some((rows[index].id.clone(), index))
+                        (Some((rows[index].id.clone(), index)), true)
                     } else if offset > 0.5 {
-                        Some((rows[top_index].id.clone(), top_index))
+                        (Some((rows[top_index].id.clone(), top_index)), false)
                     } else {
-                        None
+                        (None, false)
                     };
                     self.proc_view_anchor = next;
+                    self.proc_anchor_pinned = pinned;
                 } else {
                     self.proc_view_anchor = None;
+                    self.proc_anchor_pinned = false;
                 }
                 self.update_table_gutter(ui, "process", &table.response());
                 let pointer_in_table = ui.input().pointer.is_some_and(|(px, py)| {

@@ -683,10 +683,8 @@ impl App {
                 self.traffic_save_deadline = Some(now + Duration::from_secs(10));
             }
         }
-        let refresh = Self::cycle_interval(self.proc_cycle).unwrap_or(Duration::from_secs(1));
-        let hold = (refresh * 2).max(Duration::from_secs(3));
-        self.proc_lifecycle.set_hold_times(hold, hold);
-        self.proc_lifecycle.set_keep_exited(self.proc_exited, now);
+        let keep_exited = self.proc_exited || self.proc_anchor_pinned;
+        self.proc_lifecycle.set_keep_exited(keep_exited, now);
         self.proc_lifecycle.observe(&snapshot.processes, now);
         let mut expanded_changed = false;
         for id in process_domain::parent_ids(&snapshot.processes) {
@@ -705,19 +703,6 @@ impl App {
         self.status_summary = format_status(&snapshot);
         self.metrics = Some(snapshot);
         self.resolve_pending_locate();
-    }
-
-    pub(super) fn prune_highlights_in_ui(&mut self, ui: &mut Ui<'_>) {
-        let now = Instant::now();
-        self.proc_lifecycle.set_keep_exited(self.proc_exited, now);
-        if self.proc_lifecycle.tick(now) && self.proc_lifecycle.retain_tree(&mut self.processes) {
-            self.processes_revision = self.processes_revision.wrapping_add(1);
-        }
-        if let Some(next) = self.proc_lifecycle.next_deadline()
-            && next > now
-        {
-            ui.request_repaint_after(next - now);
-        }
     }
 
     pub fn select_process_pid(&mut self, pid: u32) {
@@ -1697,6 +1682,7 @@ impl Default for App {
             proc_selected_info: None,
             proc_scroll_pid: None,
             proc_view_anchor: None,
+            proc_anchor_pinned: false,
             processes: Vec::new(),
             proc_seen_parents: HashSet::new(),
             proc_lifecycle: ProcessLifecycle::new(),

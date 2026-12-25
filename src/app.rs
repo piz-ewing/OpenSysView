@@ -523,6 +523,8 @@ pub struct App {
     pub proc_scroll_pid: Option<u32>,
     /// Stable key and previous visible row index kept at the same screen position across updates.
     pub proc_view_anchor: Option<(String, usize)>,
+    /// Whether the anchor is a selected/hovered row, so exited rows should stay as placeholders.
+    pub proc_anchor_pinned: bool,
     pub processes: Vec<ProcessNode>,
     pub proc_seen_parents: HashSet<String>,
     pub proc_lifecycle: ProcessLifecycle,
