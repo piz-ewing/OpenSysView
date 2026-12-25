@@ -359,7 +359,6 @@ pub struct PendingDialog {
 }
 
 const ADMIN_PULSE_DURATION: Duration = Duration::from_millis(1200);
-const ADMIN_PULSE_GAP: Duration = Duration::from_millis(1500);
 const ADMIN_PULSE_STEP: f32 = 0.4;
 
 /// 被动权限不足时的管理员图标脉冲状态。
@@ -367,7 +366,6 @@ const ADMIN_PULSE_STEP: f32 = 0.4;
 pub struct AdminHintState {
     pulse_started: Option<Instant>,
     latched: HashSet<crate::application::operation::PassiveOrigin>,
-    next_earliest: Option<Instant>,
 }
 
 impl AdminHintState {
@@ -379,9 +377,8 @@ impl AdminHintState {
         if !self.latched.insert(origin) {
             return false;
         }
-        if self.pulse_started.is_some() || self.next_earliest.is_some_and(|at| now < at) {
-            return false;
-        }
+        // A newly released source starts (or restarts) the pulse immediately; switching to
+        // another view during an active pulse must not swallow that view's hint.
         self.pulse_started = Some(now);
         true
     }
@@ -391,7 +388,6 @@ impl AdminHintState {
         let elapsed = now.saturating_duration_since(started);
         if elapsed >= ADMIN_PULSE_DURATION {
             self.pulse_started = None;
-            self.next_earliest = Some(started + ADMIN_PULSE_DURATION + ADMIN_PULSE_GAP);
             return None;
         }
         let phase = elapsed.as_secs_f32() / ADMIN_PULSE_STEP;
@@ -1166,7 +1162,7 @@ mod admin_hint_tests {
     use crate::application::operation::PassiveOrigin;
 
     #[test]
-    fn admin_hint_latches_sources_and_does_not_extend_or_regap() {
+    fn admin_hint_restarts_on_new_source_without_cooldown() {
         let t0 = Instant::now();
         let mut hint = AdminHintState::default();
         let page0 = PassiveOrigin::PageEnter { page: 0 };
@@ -1180,17 +1176,14 @@ mod admin_hint_tests {
             hint.tick(t0 + Duration::from_millis(200))
                 .is_some_and(|value| value > 0.0)
         );
-        // A different source during the pulse is latched but does not start or extend a pulse.
-        assert!(!hint.note(tab.clone(), t0 + Duration::from_millis(300)));
-        assert!(hint.tick(t0 + Duration::from_millis(1199)).is_some());
-        assert!(hint.tick(t0 + Duration::from_millis(1200)).is_none());
-        // The gap starts at the end of the pulse, not at observation time.
+        // A different source while the pulse is active restarts it immediately.
+        assert!(hint.note(tab.clone(), t0 + Duration::from_millis(300)));
+        assert!(hint.tick(t0 + Duration::from_millis(1499)).is_some());
+        assert!(hint.tick(t0 + Duration::from_millis(1500)).is_none());
+        assert!(!hint.note(tab.clone(), t0 + Duration::from_millis(1600)));
+        // Once released by navigation, the same source can pulse again with no cooldown.
         hint.reset_latch();
-        let page1 = PassiveOrigin::PageEnter { page: 1 };
-        assert!(!hint.note(page1, t0 + Duration::from_millis(2000)));
-        let page2 = PassiveOrigin::PageEnter { page: 2 };
-        assert!(!hint.note(page2, t0 + Duration::from_millis(2699)));
-        let page3 = PassiveOrigin::PageEnter { page: 3 };
-        assert!(hint.note(page3, t0 + Duration::from_millis(2700)));
+        assert!(hint.note(tab, t0 + Duration::from_millis(1500)));
+        assert!(hint.tick(t0 + Duration::from_millis(1500)).is_some());
     }
 }

@@ -596,19 +596,20 @@ mod tests {
         );
         assert!(
             app.admin_hint
-                .tick(t0 + Duration::from_millis(1200))
-                .is_none()
-        );
-        assert!(
-            !app.admin_hint
-                .note(origin.clone(), t0 + Duration::from_millis(3000))
+                .tick(t0 + Duration::from_millis(300))
+                .is_some()
         );
 
+        // Switching tabs mid-pulse releases the latch and lets the new view restart the pulse.
         app.select_util_log_tab(3);
         assert!(
+            app.admin_hint.note(origin, t0 + Duration::from_millis(300)),
+            "switching log tabs mid-pulse must restart the hint immediately"
+        );
+        assert!(
             app.admin_hint
-                .note(origin, t0 + Duration::from_millis(3000)),
-            "switching log tabs must allow the next admin-required failure to pulse the shield"
+                .tick(t0 + Duration::from_millis(1500))
+                .is_none()
         );
     }
 }
