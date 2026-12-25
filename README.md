@@ -15,8 +15,8 @@
 
 <p align="center">
   <a href="https://github.com/piz-ewing/OpenSysView/releases/latest">下载最新版本</a> ·
-  <a href="docs/wiki/架构与开发对接指南.md">开发文档</a> ·
-  <a href="docs/wiki/Home.md">Wiki</a> ·
+  <a href="https://github.com/piz-ewing/OpenSysView/wiki/架构与开发对接指南">开发文档</a> ·
+  <a href="https://github.com/piz-ewing/OpenSysView/wiki">Wiki</a> ·
   <a href="https://github.com/piz-ewing/OpenSysView/issues">问题反馈</a>
 </p>
 
