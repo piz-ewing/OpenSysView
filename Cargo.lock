@@ -782,7 +782,7 @@ dependencies = [
 [[package]]
 name = "cpui"
 version = "0.4.3"
-source = "git+https://github.com/piz-ewing/cpui?branch=local%2FOpenSysView#8798925611aaa852d5cf2f7bdb67edbf874480d7"
+source = "git+https://github.com/piz-ewing/cpui?branch=local%2FOpenSysView#83e4c461ad7f13faf355db0dea8eec58104b0ad6"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -818,12 +818,12 @@ dependencies = [
 [[package]]
 name = "cpui-icons"
 version = "0.4.3"
-source = "git+https://github.com/piz-ewing/cpui?branch=local%2FOpenSysView#8798925611aaa852d5cf2f7bdb67edbf874480d7"
+source = "git+https://github.com/piz-ewing/cpui?branch=local%2FOpenSysView#83e4c461ad7f13faf355db0dea8eec58104b0ad6"
 
 [[package]]
 name = "cpui-render"
 version = "0.4.3"
-source = "git+https://github.com/piz-ewing/cpui?branch=local%2FOpenSysView#8798925611aaa852d5cf2f7bdb67edbf874480d7"
+source = "git+https://github.com/piz-ewing/cpui?branch=local%2FOpenSysView#83e4c461ad7f13faf355db0dea8eec58104b0ad6"
 dependencies = [
  "fontconfig",
  "harfrust",

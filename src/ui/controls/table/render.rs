@@ -652,6 +652,18 @@ impl App {
                     table_colors.map_or(ui.theme().accent.alpha(0.12), |colors| colors.hover_bg);
                 let selection_overlay = ui.theme().accent.alpha(0.14);
                 let row_h = table_row_height(ui, 23.0);
+                let anchor_scroll =
+                    if pending_scroll_row.is_none() && pending_filter_return.is_none() {
+                        self.table_view_anchors
+                            .get(host)
+                            .and_then(|(anchor_key, old_index)| {
+                                rows.position_by_selection_id(anchor_key, Some(*old_index))
+                                    .map(|new_index| (new_index as f32 - *old_index as f32) * row_h)
+                            })
+                            .unwrap_or(0.0)
+                    } else {
+                        0.0
+                    };
                 let selected_before = selected;
                 let table_width = ui.available_width();
                 let strip_width =
@@ -763,6 +775,9 @@ impl App {
                 }
                 if gutter {
                     table_builder = table_builder.scrollbar_gutter();
+                }
+                if anchor_scroll != 0.0 {
+                    table_builder = table_builder.scroll_by(anchor_scroll);
                 }
                 let icons = &mut self.icons;
                 let table = table_builder.show(|row, index| {
@@ -1313,6 +1328,37 @@ impl App {
                         self.table_selected_key.remove(host);
                     }
                     self.note_selected_row_key(host, selected_key);
+                }
+                let sort_changed_now = table.sort_changed();
+                if sort_changed_now
+                    || pending_filter_return.is_some()
+                    || pending_scroll_row.is_some()
+                    || scroll_target_row.is_some()
+                {
+                    self.table_view_anchors.remove(host);
+                } else if let Some(metrics) = ui.scroll_metrics(&table.response())
+                    && metrics.viewport > 0.0
+                    && !rows.is_empty()
+                {
+                    let offset = ui.scroll_offset(&table.response());
+                    let top_index = ((offset / row_h).floor() as usize).min(rows.len() - 1);
+                    let visible_rows = ((metrics.viewport / row_h).ceil() as usize + 2).max(1);
+                    let in_view =
+                        |index: usize| index >= top_index && index < top_index + visible_rows;
+                    let anchor = if let Some(index) = selected.filter(|index| in_view(*index)) {
+                        rows.selection_id(index).map(|key| (key, index))
+                    } else if offset > 0.5 {
+                        rows.selection_id(top_index).map(|key| (key, top_index))
+                    } else {
+                        None
+                    };
+                    if let Some(anchor) = anchor {
+                        self.table_view_anchors.insert(host.to_owned(), anchor);
+                    } else {
+                        self.table_view_anchors.remove(host);
+                    }
+                } else {
+                    self.table_view_anchors.remove(host);
                 }
                 if !toggles.is_empty() {
                     let entry = self.table_collapsed.entry(host.to_owned()).or_default();

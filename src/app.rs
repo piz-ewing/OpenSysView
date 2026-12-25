@@ -434,6 +434,8 @@ pub struct App {
     pub table_widths: HashMap<String, Vec<f32>>,
     pub table_gutter: HashMap<String, bool>,
     pub table_scroll: HashMap<String, (f32, f32)>,
+    /// Per-table stable row key and previous index kept at the same screen position.
+    pub table_view_anchors: HashMap<String, (String, usize)>,
 
     pub frame: u64,
     ui_guard_log: Option<(u64, String, bool)>,
@@ -523,8 +525,6 @@ pub struct App {
     pub proc_scroll_pid: Option<u32>,
     /// Stable key and previous visible row index kept at the same screen position across updates.
     pub proc_view_anchor: Option<(String, usize)>,
-    /// Whether the anchor is a selected/hovered row, so exited rows should stay as placeholders.
-    pub proc_anchor_pinned: bool,
     pub processes: Vec<ProcessNode>,
     pub proc_seen_parents: HashSet<String>,
     pub proc_lifecycle: ProcessLifecycle,

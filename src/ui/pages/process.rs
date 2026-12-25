@@ -629,35 +629,14 @@ impl App {
             row.highlight = self.proc_lifecycle.highlight(&row.id, now).unwrap_or(*base);
         }
         let rows = &view.rows;
-        let mut selected = self
+        let selected = self
             .proc_selected_id
             .as_ref()
             .and_then(|id| rows.iter().position(|row| &row.id == id));
         if selected.is_none() && self.proc_selected_id.is_some() {
-            // A selected process can disappear between refreshes. Keep the eye position by
-            // moving the selection to the row now occupying that slot (or its neighbour).
-            let replacement = if self.proc_filter.trim().is_empty() {
-                let old_index = self.proc_selected.unwrap_or(0);
-                rows.get(old_index)
-                    .map(|_| old_index)
-                    .or_else(|| old_index.checked_sub(1).filter(|index| *index < rows.len()))
-                    .or_else(|| (!rows.is_empty()).then_some(0))
-            } else {
-                None
-            };
-            if let Some(index) = replacement {
-                let row = &rows[index];
-                self.proc_selected_id = Some(row.id.clone());
-                self.proc_selected = Some(index);
-                self.proc_selected_info = Some((row.pid, row.name.clone()));
-                self.proc_selection_ids.clear();
-                self.proc_selection_ids.insert(row.id.clone());
-                selected = Some(index);
-            } else {
-                self.proc_selected_id = None;
-                self.proc_selected = None;
-                self.proc_selected_info = None;
-            }
+            self.proc_selected_id = None;
+            self.proc_selected = None;
+            self.proc_selected_info = None;
         }
         let count = rows.len();
 
@@ -982,7 +961,6 @@ impl App {
                 let sort_changed_now = table.sort_changed();
                 if sort_changed_now || pending_return_active || locating {
                     self.proc_view_anchor = None;
-                    self.proc_anchor_pinned = false;
                 } else if let Some(metrics) = ui.scroll_metrics(&table.response())
                     && metrics.viewport > 0.0
                     && !rows.is_empty()
@@ -992,21 +970,18 @@ impl App {
                     let visible_rows = ((metrics.viewport / row_h).ceil() as usize + 2).max(1);
                     let in_view =
                         |index: usize| index >= top_index && index < top_index + visible_rows;
-                    let hovered_index = table.hovered().filter(|index| in_view(*index));
-                    let (next, pinned) = if let Some(index) = hovered_index {
-                        (Some((rows[index].id.clone(), index)), true)
-                    } else if let Some(index) = selected.filter(|index| in_view(*index)) {
-                        (Some((rows[index].id.clone(), index)), true)
+                    // Hover is only transient pointer feedback, never an anchor: keep the
+                    // selected row fixed, or the top visible row while scrolled away.
+                    let next = if let Some(index) = selected.filter(|index| in_view(*index)) {
+                        Some((rows[index].id.clone(), index))
                     } else if offset > 0.5 {
-                        (Some((rows[top_index].id.clone(), top_index)), false)
+                        Some((rows[top_index].id.clone(), top_index))
                     } else {
-                        (None, false)
+                        None
                     };
                     self.proc_view_anchor = next;
-                    self.proc_anchor_pinned = pinned;
                 } else {
                     self.proc_view_anchor = None;
-                    self.proc_anchor_pinned = false;
                 }
                 self.update_table_gutter(ui, "process", &table.response());
                 let pointer_in_table = ui.input().pointer.is_some_and(|(px, py)| {

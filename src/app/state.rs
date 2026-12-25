@@ -683,8 +683,7 @@ impl App {
                 self.traffic_save_deadline = Some(now + Duration::from_secs(10));
             }
         }
-        let keep_exited = self.proc_exited || self.proc_anchor_pinned;
-        self.proc_lifecycle.set_keep_exited(keep_exited, now);
+        self.proc_lifecycle.set_keep_exited(self.proc_exited, now);
         self.proc_lifecycle.observe(&snapshot.processes, now);
         let mut expanded_changed = false;
         for id in process_domain::parent_ids(&snapshot.processes) {
@@ -1587,6 +1586,7 @@ impl Default for App {
             table_widths: config.ui.table_widths.clone(),
             table_gutter: HashMap::new(),
             table_scroll: HashMap::new(),
+            table_view_anchors: HashMap::new(),
 
             frame: 0,
             ui_guard_log: None,
@@ -1682,7 +1682,6 @@ impl Default for App {
             proc_selected_info: None,
             proc_scroll_pid: None,
             proc_view_anchor: None,
-            proc_anchor_pinned: false,
             processes: Vec::new(),
             proc_seen_parents: HashSet::new(),
             proc_lifecycle: ProcessLifecycle::new(),
