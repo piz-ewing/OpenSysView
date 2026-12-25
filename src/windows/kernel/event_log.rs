@@ -266,6 +266,12 @@ fn render_event_entry(
     })
 }
 
+fn event_log_error(api: &'static str, code: u32) -> BackendError {
+    // Preserve the Win32 code so access denied on the Security channel reaches the
+    // elevation/admin-hint pipeline instead of becoming an opaque generic error.
+    BackendError::Win32 { api, code }
+}
+
 pub fn query_channel(
     channel: &str,
     query: &str,
@@ -283,19 +289,15 @@ pub fn query_channel(
     };
     if result == 0 {
         let code = unsafe { GetLastError() };
-        return Err(BackendError::other(format!(
-            "打开 {channel} 日志失败：{}",
-            win_error_text(code)
-        )));
+        log::warn!("打开 {channel} 日志失败：{}", win_error_text(code));
+        return Err(event_log_error("EvtQuery", code));
     }
     let context = unsafe { EvtCreateRenderContext(0, ptr::null(), EvtRenderContextSystem) };
     if context == 0 {
         let code = unsafe { GetLastError() };
         unsafe { EvtClose(result) };
-        return Err(BackendError::other(format!(
-            "创建事件渲染上下文失败：{}",
-            win_error_text(code)
-        )));
+        log::warn!("创建事件渲染上下文失败：{}", win_error_text(code));
+        return Err(event_log_error("EvtCreateRenderContext", code));
     }
     let data_path = super::super::wide("Event/EventData/Data");
     let data_context = unsafe { EvtCreateRenderContext(1, &data_path.as_ptr(), 0) };
@@ -325,10 +327,8 @@ pub fn query_channel(
                 EvtClose(context);
                 EvtClose(result);
             }
-            return Err(BackendError::other(format!(
-                "读取 {channel} 日志失败：{}",
-                win_error_text(code)
-            )));
+            log::warn!("读取 {channel} 日志失败：{}", win_error_text(code));
+            return Err(event_log_error("EvtNext", code));
         }
         if returned == 0 {
             break;
@@ -353,4 +353,16 @@ pub fn query_channel(
         EvtClose(result);
     }
     Ok(entries)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn event_log_access_denied_requests_elevation() {
+        let error: crate::application::error::AppError = event_log_error("EvtQuery", 5).into();
+        assert!(error.requires_elevation());
+        assert!(error.is_access_denied());
+    }
 }
