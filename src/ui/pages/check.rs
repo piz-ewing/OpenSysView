@@ -15,8 +15,12 @@ impl App {
         let labels: Vec<String> = tabs.iter().map(|t| t.label.clone()).collect();
         let surface = ui.theme().surface;
         ui.row().w_fill().h_fill().gap(0).children(|ui| {
-            let mut current = self.util_tab.min(labels.len().saturating_sub(1));
+            let previous = self.util_tab.min(labels.len().saturating_sub(1));
+            let mut current = previous;
             nav_sidebar(ui, &mut current, &labels);
+            if current != previous {
+                self.admin_hint.reset_latch();
+            }
             self.util_tab = current;
             ui.column()
                 .w_fill()
@@ -46,18 +50,33 @@ impl App {
             .iter()
             .map(|s| tr(s).into_owned())
             .collect();
+        const LOG_TAB_SCOPES: [&str; 4] = [
+            "log_tab_bsod",
+            "log_tab_system",
+            "log_tab_security",
+            "log_tab_program",
+        ];
         let mut cur = self.util_log_tab.min(3);
         page_tabs(ui, &mut cur, &labels);
-        self.util_log_tab = cur;
+        self.select_util_log_tab(cur);
         if self.last_refreshed_log != Some(cur) {
             self.last_refreshed_log = Some(cur);
-            self.with_auto_refresh("log_tab", |app| app.refresh_log_table(cur));
+            self.with_auto_refresh(LOG_TAB_SCOPES[cur], |app| app.refresh_log_table(cur));
         }
         ui.separator();
         ui.text(t!("tip_double_click_a_log_row_to_view_details"))
             .muted()
             .text_sm();
         self.table_pane(ui, hosts[cur], keys[cur], true);
+    }
+
+    fn select_util_log_tab(&mut self, tab: usize) {
+        if self.util_log_tab != tab {
+            self.util_log_tab = tab;
+            // Each log tab has its own passive refresh source; switching tabs is a new
+            // user navigation, so a previous admin-required failure may pulse the shield again.
+            self.admin_hint.reset_latch();
+        }
     }
 
     pub(crate) fn poll_collect_job(&mut self) {
@@ -553,5 +572,43 @@ impl App {
             });
             let _ = self.execute_user(Ok(request));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::application::operation::PassiveOrigin;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn switching_log_tab_releases_admin_hint_latch() {
+        let t0 = Instant::now();
+        let mut app = App::default();
+        app.util_log_tab = 2;
+        let origin = PassiveOrigin::AutoRefresh {
+            scope: "log_tab_security".to_owned(),
+        };
+        assert!(app.admin_hint.note(origin.clone(), t0));
+        assert!(
+            !app.admin_hint
+                .note(origin.clone(), t0 + Duration::from_millis(100))
+        );
+        assert!(
+            app.admin_hint
+                .tick(t0 + Duration::from_millis(1200))
+                .is_none()
+        );
+        assert!(
+            !app.admin_hint
+                .note(origin.clone(), t0 + Duration::from_millis(3000))
+        );
+
+        app.select_util_log_tab(3);
+        assert!(
+            app.admin_hint
+                .note(origin, t0 + Duration::from_millis(3000)),
+            "switching log tabs must allow the next admin-required failure to pulse the shield"
+        );
     }
 }

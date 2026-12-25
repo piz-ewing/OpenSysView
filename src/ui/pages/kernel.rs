@@ -1388,12 +1388,16 @@ impl App {
                 }
                 if ui.button(t!("refresh_r")).small().clicked() {
                     self.k_hosts_loaded = None;
+                    self.admin_hint.reset_latch();
                     self.toast = Some(ToastMessage::info(t!("hosts_refreshed").to_string()));
                 }
             });
         });
-        if let Some(index) = switch_to {
+        if let Some(index) = switch_to
+            && index != self.k_hosts_tab
+        {
             self.k_hosts_tab = index;
+            self.admin_hint.reset_latch();
         }
     }
 

@@ -443,6 +443,10 @@ impl App {
         window_id: u64,
         state: &mut DrvInfoState,
     ) {
+        let entering = !state.devices_requested && !state.dispatch_requested;
+        if entering {
+            self.admin_hint.reset_latch();
+        }
         if self.pending_driver_info_refresh == Some((window_id, true)) {
             self.pending_driver_info_refresh = None;
             state.dispatch_requested = false;
@@ -458,6 +462,7 @@ impl App {
             state.dispatch_requested = true;
             self.submit_driver_info_job(window_id, state.driver_target.clone(), 1);
         }
+        let previous_tab = state.tab;
         let mut tab = state.tab;
         crate::ui::classic_tabs(
             ui,
@@ -468,6 +473,9 @@ impl App {
             ],
         );
         state.tab = tab.min(1);
+        if state.tab != previous_tab {
+            self.admin_hint.reset_latch();
+        }
         ui.separator();
         let (host, key) = if state.tab == 0 {
             (format!("win-drvdev-{window_id}"), "drvDevices")

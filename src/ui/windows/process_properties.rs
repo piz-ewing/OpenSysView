@@ -954,6 +954,13 @@ impl App {
             .collect();
         crate::ui::classic_tabs(ui, tab, &tabs);
         let tab_index = (*tab).min(PROPERTY_TABS.len().saturating_sub(1));
+        let entering = last_refreshed_tab.is_none();
+        let switched = last_refreshed_tab.is_some_and(|last| last != *tab);
+        if entering || switched {
+            // Each property view is a new navigation surface; let a passive admin-required
+            // failure from this tab pulse the toolbar shield even if another tab latched it.
+            self.admin_hint.reset_latch();
+        }
         if *last_refreshed_tab != Some(*tab) {
             let switched = last_refreshed_tab.is_some();
             *last_refreshed_tab = Some(*tab);
@@ -1648,6 +1655,7 @@ impl App {
         let pid_changed = self.inspector_details_pid != Some(pid);
         let tab_changed = self.inspector_details_tab != Some(tab);
         if pid_changed || tab_changed {
+            self.admin_hint.reset_latch();
             self.refresh_process_tab(pid, tab);
             self.inspector_details_pid = Some(pid);
             self.inspector_details_tab = Some(tab);

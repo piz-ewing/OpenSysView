@@ -504,6 +504,7 @@ impl App {
                     }
                     WindowKind::NdisProperties(s) => {
                         if !s.requested {
+                            self.admin_hint.reset_latch();
                             s.requested = true;
                             self.submit_ndis_properties_job(window_id, s);
                         }
