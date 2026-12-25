@@ -1505,3 +1505,192 @@ fn task_filter_hides_only_microsoft_company_tasks() {
         Some(5),
     ));
 }
+
+#[test]
+fn pending_table_selection_waits_for_its_row_to_appear() {
+    struct Harness {
+        app: crate::app::App,
+    }
+    impl cpui::App for Harness {
+        fn ui(&mut self, ui: &mut cpui::Ui<'_>) {
+            self.app
+                .table_pane(ui, "test-pending", "test-pending", false);
+        }
+    }
+    let def = |rows: &[(&str, &str)]| crate::data::TableDef {
+        cols: vec![crate::data::Col {
+            t: "Name".into(),
+            w: 200.0,
+        }],
+        rows: rows.iter().map(|(name, _)| vec![(*name).into()]).collect(),
+        row_keys: rows.iter().map(|(_, key)| (*key).into()).collect(),
+        ..Default::default()
+    };
+    let Ok(mut target) = cpui::Offscreen::new(400.0, 200.0, 1.0) else {
+        return;
+    };
+    let mut app = crate::app::App::default();
+    app.data.tables.insert(
+        "test-pending".into(),
+        std::sync::Arc::new(def(&[("alpha", "k-a")])),
+    );
+    app.table_selected.insert("test-pending".into(), Some(0));
+    app.request_table_selection("test-pending", "k-b");
+    let mut harness = Harness { app };
+    let mut ctx = cpui::Context::new(cpui::Theme::light());
+    ctx.frame(&mut target, &mut harness);
+    ctx.frame(&mut target, &mut harness);
+    assert_eq!(
+        harness
+            .app
+            .pending_table_select
+            .get("test-pending")
+            .map(String::as_str),
+        Some("k-b"),
+        "a pending key whose row has not arrived yet must survive"
+    );
+    assert_eq!(
+        harness
+            .app
+            .table_selected_key
+            .get("test-pending")
+            .map(String::as_str),
+        Some("k-a"),
+        "the old selection must not be replaced while the target row is missing"
+    );
+
+    harness.app.data.tables.insert(
+        "test-pending".into(),
+        std::sync::Arc::new(def(&[("alpha", "k-a"), ("beta", "k-b")])),
+    );
+    ctx.frame(&mut target, &mut harness);
+    assert_eq!(
+        harness
+            .app
+            .table_selected_key
+            .get("test-pending")
+            .map(String::as_str),
+        Some("k-b"),
+        "the pending key selects its row once it appears"
+    );
+    assert!(
+        !harness
+            .app
+            .pending_table_select
+            .contains_key("test-pending")
+    );
+}
+
+#[test]
+fn pressing_a_row_updates_selected_index_with_the_selection_set() {
+    struct Harness {
+        app: crate::app::App,
+    }
+    impl cpui::App for Harness {
+        fn ui(&mut self, ui: &mut cpui::Ui<'_>) {
+            self.app.table_pane(ui, "test-press", "test-press", false);
+        }
+    }
+    let Ok(mut target) = cpui::Offscreen::new(400.0, 200.0, 1.0) else {
+        return;
+    };
+    let mut app = crate::app::App::default();
+    let def = crate::data::TableDef {
+        cols: vec![crate::data::Col {
+            t: "Name".into(),
+            w: 200.0,
+        }],
+        rows: vec![
+            vec!["alpha".into()],
+            vec!["beta".into()],
+            vec!["gamma".into()],
+        ],
+        row_keys: vec!["k-a".into(), "k-b".into(), "k-c".into()],
+        ..Default::default()
+    };
+    app.data
+        .tables
+        .insert("test-press".into(), std::sync::Arc::new(def));
+    let mut harness = Harness { app };
+    let mut ctx = cpui::Context::new(cpui::Theme::light());
+    ctx.frame(&mut target, &mut harness);
+    ctx.frame(&mut target, &mut harness);
+    let rect = harness
+        .app
+        .table_responses
+        .get("test-press")
+        .expect("table response")
+        .rect();
+    let row_point = |index: usize| (rect.x + 80.0, rect.y + 24.0 + 23.0 * (index as f32 + 0.5));
+
+    // Complete click on the first row.
+    ctx.input.pointer = Some(row_point(0));
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.pressed = true;
+    ctx.input.down = true;
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.pressed = false;
+    ctx.input.down = false;
+    ctx.input.released = true;
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.released = false;
+    ctx.frame(&mut target, &mut harness);
+    assert_eq!(
+        harness
+            .app
+            .table_selected_key
+            .get("test-press")
+            .map(String::as_str),
+        Some("k-a")
+    );
+
+    // Press the second row, before releasing: background and text ownership must agree now.
+    ctx.input.pointer = Some(row_point(1));
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.pressed = true;
+    ctx.input.down = true;
+    ctx.frame(&mut target, &mut harness);
+    assert_eq!(
+        harness
+            .app
+            .table_selected
+            .get("test-press")
+            .copied()
+            .flatten(),
+        Some(1),
+        "the pressed row becomes the primary selection immediately"
+    );
+    assert_eq!(
+        harness
+            .app
+            .table_selected_key
+            .get("test-press")
+            .map(String::as_str),
+        Some("k-b"),
+        "the selected key moves with the CPUI selection set"
+    );
+    assert_eq!(
+        harness
+            .app
+            .table_row_selection_keys
+            .get("test-press")
+            .map(|keys| keys.iter().map(String::as_str).collect::<Vec<_>>()),
+        Some(vec!["k-b"]),
+        "row background set and primary selection agree on the press frame"
+    );
+
+    ctx.input.pressed = false;
+    ctx.input.down = false;
+    ctx.input.released = true;
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.released = false;
+    ctx.frame(&mut target, &mut harness);
+    assert_eq!(
+        harness
+            .app
+            .table_selected_key
+            .get("test-press")
+            .map(String::as_str),
+        Some("k-b")
+    );
+}

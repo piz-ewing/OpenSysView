@@ -737,7 +737,6 @@ impl App {
                         }
                     }
                 }
-                let selected_before = selected;
                 let dark = ui.theme().is_dark();
                 let exited_color = system_palette_color(&self.settings, dark, 0);
                 let new_color = system_palette_color(&self.settings, dark, 1);
@@ -818,8 +817,7 @@ impl App {
                     let item = &rows[index];
                     let col_count = columns.len();
                     let row_hovered = row.response().hovered();
-                    let row_selected =
-                        selected_before == Some(index) || proc_selection_draw.contains(&index);
+                    let row_selected = proc_selection_draw.contains(&index);
                     let row_bg = if row_selected {
                         None
                     } else {

@@ -549,14 +549,17 @@ impl App {
                 }
             }
         }
-        let pending_select_key = self.pending_table_select.remove(host);
+        // Keep a pending selection until its row actually exists: dynamic trees and async
+        // directory listings can show the target a frame or more later.
+        let pending_select_key = self.pending_table_select.get(host).cloned();
         let pending_scroll_row = pending_select_key
             .as_deref()
             .and_then(|key| rows.position_by_selection_id(key, None));
-        if pending_scroll_row.is_some()
-            && let Some(key) = pending_select_key
-        {
-            self.pending_table_scroll.insert(host.to_owned(), key);
+        if pending_scroll_row.is_some() {
+            self.pending_table_select.remove(host);
+            if let Some(key) = pending_select_key {
+                self.pending_table_scroll.insert(host.to_owned(), key);
+            }
         }
         let scroll_target_row = if pending_scroll_row.is_some() {
             pending_scroll_row
@@ -800,8 +803,10 @@ impl App {
                         pressed_row.set(Some(index));
                     }
                     let row_hovered = row.response().hovered();
-                    let row_highlighted = row_mode
-                        && (selected_before == Some(index) || rendered_row_sel.contains(&index));
+                    // Keep row text in lockstep with the CPUI selection set that paints the
+                    // selected background: never let a stale selected index leave white text
+                    // behind after the background has already moved to the new row.
+                    let row_highlighted = row_mode && rendered_row_sel.contains(&index);
                     let row_bg = if row_highlighted {
                         None
                     } else {
@@ -1091,6 +1096,11 @@ impl App {
                         }
                     }
                 });
+                if table.response().changed() {
+                    // A manual choice cancels any programmatic selection still waiting for a row.
+                    self.pending_table_select.remove(host);
+                    self.pending_table_scroll.remove(host);
+                }
                 if table.response().focused() && table.response().changed() {
                     // 过滤生效后用户又手动选择了表项：丢弃过滤前的选中记录。
                     self.filter_selection_before.remove(host);
@@ -1164,6 +1174,10 @@ impl App {
                             anchor = Some(row);
                             row_selection.clear();
                             row_selection.insert(row);
+                            // Update the primary selected index in the same frame as the CPUI
+                            // selection set; otherwise the old row keeps selected-color text
+                            // without a background until the click release arrives.
+                            selected = Some(row);
                         } else {
                             anchor = None;
                             if pointer_blank {
