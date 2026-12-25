@@ -1,7 +1,7 @@
 use super::tokens::*;
 use super::{
     ButtonOrnamentSpec, ButtonPalette, MenuBarColors, PageTabColors, PresetVisuals, TableColors,
-    TitleBarControlColors,
+    TitleBarControlColors, ToolbarPulseColors,
 };
 use cpui::{Color, FontWeight, Theme};
 
@@ -44,6 +44,18 @@ pub(super) const VISUALS: PresetVisuals = PresetVisuals {
     toolbar_icons: Some((
         (Color::hex(0xffe9c9), Color::hex(0xffd67a)),
         (Color::hex(0xf7e3ce), Color::hex(0xe8c574)),
+    )),
+    toolbar_pulse: Some((
+        ToolbarPulseColors {
+            icon: Color::hex(0xffffff),
+            background: Color::hex(0xffe08a).alpha(0.42),
+            border: Color::hex(0xfff2c2),
+        },
+        ToolbarPulseColors {
+            icon: Color::hex(0xfff8e7),
+            background: Color::hex(0xf0c96b).alpha(0.38),
+            border: Color::hex(0xffe08a),
+        },
     )),
     titlebar_controls: Some((
         TitleBarControlColors {

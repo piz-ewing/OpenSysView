@@ -43,6 +43,7 @@ impl App {
         // 布局尺寸使用逻辑像素，cpui 的 zoom/DPI 缩放已由渲染层应用；
         // 再除以 scale_factor 会把界面缩放抵消掉，导致工具栏图标不跟随缩放。
         let icon_size = spec.icon_physical;
+        let pulse_colors = theme::toolbar_pulse_colors();
         let admin_pulse = self.admin_hint.tick(std::time::Instant::now());
         if admin_pulse.is_some() {
             ui.request_repaint_after(std::time::Duration::from_millis(16));
@@ -112,14 +113,15 @@ impl App {
                     };
                     let icon_color = if let Some((normal, active)) = theme::toolbar_icon_colors() {
                         if pulse > 0.0 {
-                            normal.mix(active, pulse)
+                            normal.mix(pulse_colors.map_or(active, |colors| colors.icon), pulse)
                         } else if checked {
                             active
                         } else {
                             normal
                         }
                     } else if pulse > 0.0 {
-                        active_theme.foreground.mix(active_theme.accent, pulse)
+                        let target = pulse_colors.map_or(active_theme.accent, |colors| colors.icon);
+                        active_theme.foreground.mix(target, pulse)
                     } else if checked {
                         active_theme.accent
                     } else {
@@ -145,9 +147,19 @@ impl App {
                             },
                         );
                     if pulse > 0.0 {
-                        style = style
-                            .bg(active_theme.accent.alpha(0.18 * pulse))
-                            .border(1.0, active_theme.accent.alpha(pulse));
+                        let (background, border) = pulse_colors.map_or(
+                            (
+                                active_theme.accent.alpha(0.18 * pulse),
+                                active_theme.accent.alpha(pulse),
+                            ),
+                            |colors| {
+                                (
+                                    colors.background.alpha(colors.background.a * pulse),
+                                    colors.border.alpha(colors.border.a * pulse),
+                                )
+                            },
+                        );
+                        style = style.bg(background).border(1.0, border);
                     }
                     let response = ui
                         .container(style)

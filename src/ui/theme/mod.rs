@@ -126,6 +126,7 @@ pub(super) struct PresetVisuals {
     menu_bar: Option<(MenuBarColors, MenuBarColors)>,
     table: Option<(TableColors, TableColors)>,
     toolbar_icons: Option<((Color, Color), (Color, Color))>,
+    toolbar_pulse: Option<(ToolbarPulseColors, ToolbarPulseColors)>,
     titlebar_controls: Option<(TitleBarControlColors, TitleBarControlColors)>,
     sidebar_active_border: Option<(Color, Color)>,
     tabs_bar_lines: Option<((Color, Color), (Color, Color))>,
@@ -146,6 +147,7 @@ impl PresetVisuals {
         menu_bar: None,
         table: None,
         toolbar_icons: None,
+        toolbar_pulse: None,
         titlebar_controls: None,
         sidebar_active_border: None,
         tabs_bar_lines: None,
@@ -508,6 +510,14 @@ pub struct TitleBarControlColors {
     pub icon: Color,
 }
 
+/// Colors used while the toolbar administrator shield pulses for a passive permission hint.
+#[derive(Clone, Copy)]
+pub struct ToolbarPulseColors {
+    pub icon: Color,
+    pub background: Color,
+    pub border: Color,
+}
+
 /// Menu bar palette override for the active preset.
 pub fn menu_bar_colors() -> Option<MenuBarColors> {
     let pair = preset_assets(current_preset()).visuals.menu_bar?;
@@ -523,6 +533,12 @@ pub fn table_colors() -> Option<TableColors> {
 /// Icon colors for the toolbar when the preset uses a colored toolbar.
 pub fn toolbar_icon_colors() -> Option<(Color, Color)> {
     let pair = preset_assets(current_preset()).visuals.toolbar_icons?;
+    Some(pick(pair, DARK.load(Ordering::Relaxed)))
+}
+
+/// Pulse colors for the administrator shield when the preset toolbar needs its own contrast.
+pub fn toolbar_pulse_colors() -> Option<ToolbarPulseColors> {
+    let pair = preset_assets(current_preset()).visuals.toolbar_pulse?;
     Some(pick(pair, DARK.load(Ordering::Relaxed)))
 }
 
@@ -668,6 +684,7 @@ mod tests {
         assert!(red.idle_tab_decor.is_some());
         assert!(red.menu_bar.is_some());
         assert!(red.table.is_some());
+        assert!(red.toolbar_pulse.is_some());
         assert!(red.page_tabs.is_some());
         assert!(red.titlebar_emblem.is_some());
         assert!(red.titlebar_pattern.is_some());
