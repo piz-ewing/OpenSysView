@@ -380,7 +380,6 @@ impl App {
                         self.k_reg_path_text = self.k_reg_path.clone();
                     }
                     self.k_reg_children_cache.clear();
-                    self.k_reg_has_subkeys_cache.clear();
                     self.last_refreshed_kernel = None;
                     self.toast = Some(ToastMessage::info(format!("{}: {detail}", t!("delete"))));
                 }

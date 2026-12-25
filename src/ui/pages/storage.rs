@@ -26,7 +26,6 @@ pub struct FsTreeBuild {
 pub struct RegTreeBuild {
     pub root: crate::data::TreeNode,
     pub cache: std::collections::HashMap<String, Vec<String>>,
-    pub has_cache: std::collections::HashMap<String, bool>,
     pub known: Vec<String>,
 }
 
@@ -129,6 +128,15 @@ impl App {
         &mut self,
         result: Result<Vec<Vec<String>>, crate::application::error::AppError>,
     ) {
+        if !self.k_fs_listed_dir.eq_ignore_ascii_case(&self.k_fs_dir) {
+            self.k_fs_listed_dir = self.k_fs_dir.clone();
+            let pending = self.pending_table_select.remove("table-fsFiles");
+            self.clear_table_selection("table-fsFiles");
+            if let Some(key) = pending {
+                self.pending_table_select
+                    .insert("table-fsFiles".into(), key);
+            }
+        }
         match result {
             Ok(rows) => {
                 let row_keys: Vec<String> = rows
@@ -160,7 +168,6 @@ impl App {
 
     fn apply_reg_tree_build(&mut self, build: RegTreeBuild) {
         self.k_reg_children_cache = build.cache;
-        self.k_reg_has_subkeys_cache = build.has_cache;
         self.k_reg_known = build.known;
         if let Some(def) = self.data.table_mut("regTree") {
             def.tree_nodes = Some(vec![build.root]);
@@ -858,19 +865,15 @@ impl App {
     pub(crate) fn rebuild_registry_tree_job(&mut self) {
         let open = self.k_reg_open.clone();
         let caches = std::mem::take(&mut self.k_reg_children_cache);
-        let has_cache = std::mem::take(&mut self.k_reg_has_subkeys_cache);
         let wake = self.background_wake();
         self.k_reg_tree_job = Some(crate::services::background::OneShot::spawn_wake_optional(
             move || {
                 let mut caches = caches;
-                let mut has_cache = has_cache;
                 let mut known = Vec::new();
-                let root =
-                    build_registry_node("/", "/", &open, &mut caches, &mut has_cache, &mut known);
+                let root = build_registry_node("/", "/", &open, &mut caches, &mut known);
                 RegTreeBuild {
                     root,
                     cache: caches,
-                    has_cache,
                     known,
                 }
             },
@@ -918,6 +921,11 @@ pub(crate) fn storage_error_toast(
 
 impl App {
     pub(crate) fn apply_fs_tree_selection(&mut self) {
+        // Programmatic navigation waits for its tree row to appear. Until then the tree still
+        // carries the previous folder's selection; do not let that stale key undo navigation.
+        if self.pending_table_select.contains_key("table-fsTree") {
+            return;
+        }
         let Some(id) = self.table_selected_key.get("table-fsTree").cloned() else {
             return;
         };
@@ -926,7 +934,6 @@ impl App {
         }
         self.k_fs_path_text = id.clone();
         self.k_fs_dir = id;
-        self.clear_table_selection("table-fsFiles");
         self.with_auto_refresh("storage_fs_select", |app| app.refresh_storage_files_right());
     }
 
@@ -996,7 +1003,6 @@ impl App {
             None => self.k_fs_dir.clone(),
         };
         self.expand_fs_tree_for_path();
-        self.clear_table_selection("table-fsFiles");
         if let Some(name) = select_file {
             let key = join_storage_path(&self.k_fs_dir, name);
             self.request_table_selection("table-fsFiles", key);
@@ -1106,7 +1112,6 @@ impl App {
             StorageInputKind::NewRegValue => {
                 let path = if s.reg_type == 0 {
                     self.k_reg_children_cache.clear();
-                    self.k_reg_has_subkeys_cache.clear();
                     let parent = s.path.trim().trim_end_matches('\\');
                     format!("{parent}\\{}", s.name.trim())
                 } else {
@@ -1116,7 +1121,6 @@ impl App {
             }
             StorageInputKind::RenameRegKey => {
                 self.k_reg_children_cache.clear();
-                self.k_reg_has_subkeys_cache.clear();
                 let parent = s
                     .path
                     .rsplit_once('\\')
@@ -1519,7 +1523,6 @@ impl App {
                 match label {
                     "刷新" => {
                         self.k_reg_children_cache.clear();
-                        self.k_reg_has_subkeys_cache.clear();
                         self.refresh_storage_registry();
                         true
                     }
@@ -1886,72 +1889,57 @@ fn registry_children_names(
     names
 }
 
-fn registry_has_subkeys(path: &str, cache: &mut std::collections::HashMap<String, bool>) -> bool {
-    if let Some(value) = cache.get(path) {
-        return *value;
-    }
-    let value = crate::windows::storage::storage::registry_key_has_subkeys(path);
-    cache.insert(path.to_owned(), value);
-    value
-}
-
 fn build_registry_node(
     id: &str,
     label: &str,
     open: &HashSet<String>,
     children_cache: &mut std::collections::HashMap<String, Vec<String>>,
-    has_cache: &mut std::collections::HashMap<String, bool>,
     known: &mut Vec<String>,
 ) -> crate::data::TreeNode {
+    build_registry_node_with(id, label, open, known, &mut |path| {
+        registry_children_names(path, children_cache)
+    })
+}
+
+/// Builds only the layers the user has opened. Collapsed nodes get an empty child list as the
+/// expand affordance; their real children are listed only when `open` contains the node, so
+/// expanding one layer never opens every key in the layer beneath it.
+fn build_registry_node_with(
+    id: &str,
+    label: &str,
+    open: &HashSet<String>,
+    known: &mut Vec<String>,
+    list_children: &mut dyn FnMut(&str) -> Vec<String>,
+) -> crate::data::TreeNode {
     let is_root = id == "/";
-    let has = if is_root {
-        true
+    known.push(id.to_owned());
+    let children = if !open.contains(id) {
+        Some(Vec::new())
     } else {
-        registry_has_subkeys(id, has_cache)
-    };
-    if has {
-        known.push(id.to_owned());
-    }
-    let expanded = open.contains(id);
-    let children = if has {
-        if expanded {
-            let names: Vec<String> = if is_root {
-                vec![
-                    "HKEY_CLASSES_ROOT".to_owned(),
-                    "HKEY_CURRENT_CONFIG".to_owned(),
-                    "HKEY_CURRENT_USER".to_owned(),
-                    "HKEY_LOCAL_MACHINE".to_owned(),
-                    "HKEY_USERS".to_owned(),
-                ]
-            } else {
-                registry_children_names(id, children_cache)
-            };
-            Some(
-                names
-                    .into_iter()
-                    .map(|name| {
-                        let child_id = if is_root {
-                            name.clone()
-                        } else {
-                            format!("{id}\\{name}")
-                        };
-                        build_registry_node(
-                            &child_id,
-                            &name,
-                            open,
-                            children_cache,
-                            has_cache,
-                            known,
-                        )
-                    })
-                    .collect(),
-            )
+        let names = if is_root {
+            vec![
+                "HKEY_CLASSES_ROOT".to_owned(),
+                "HKEY_CURRENT_CONFIG".to_owned(),
+                "HKEY_CURRENT_USER".to_owned(),
+                "HKEY_LOCAL_MACHINE".to_owned(),
+                "HKEY_USERS".to_owned(),
+            ]
         } else {
-            // 折叠状态只需表达“存在子项”，真实子项在展开时按需加载。
-            Some(Vec::new())
-        }
-    } else {
-        None
+            list_children(id)
+        };
+        Some(
+            names
+                .into_iter()
+                .map(|name| {
+                    let child_id = if is_root {
+                        name.clone()
+                    } else {
+                        format!("{id}\\{name}")
+                    };
+                    build_registry_node_with(&child_id, &name, open, known, list_children)
+                })
+                .collect(),
+        )
     };
     crate::data::TreeNode {
         id: Some(id.to_owned()),
@@ -2037,5 +2025,110 @@ fn build_fs_node(
         row_class: None,
         check: None,
         resource: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn registry_tree_lists_only_opened_layers() {
+        let open = HashSet::from(["/".to_owned(), "HKEY_CURRENT_USER".to_owned()]);
+        let mut calls = Vec::new();
+        let mut known = Vec::new();
+        let root = build_registry_node_with("/", "/", &open, &mut known, &mut |path| {
+            calls.push(path.to_owned());
+            vec!["Software".to_owned(), "Environment".to_owned()]
+        });
+        assert_eq!(
+            calls,
+            ["HKEY_CURRENT_USER"],
+            "opening HKEY_CURRENT_USER must not enumerate any child key"
+        );
+        let hives = root.children.as_ref().expect("root hives");
+        assert_eq!(hives.len(), 5);
+        let current_user = hives
+            .iter()
+            .find(|node| node.id.as_deref() == Some("HKEY_CURRENT_USER"))
+            .expect("HKCU node");
+        let children = current_user.children.as_ref().expect("HKCU children");
+        assert_eq!(children.len(), 2);
+        assert!(
+            children
+                .iter()
+                .all(|node| node.children.as_ref().is_some_and(Vec::is_empty)),
+            "collapsed keys expose an expand placeholder without querying their children"
+        );
+        assert!(known.contains(&"HKEY_CURRENT_USER\\Software".to_owned()));
+    }
+
+    #[test]
+    fn stale_tree_selection_cannot_override_pending_navigation() {
+        let mut app = App::default();
+        app.k_fs_dir = "C:\\Target".to_owned();
+        app.k_fs_path_text = app.k_fs_dir.clone();
+        app.table_selected_key
+            .insert("table-fsTree".into(), "C:\\Old".into());
+        app.pending_table_select
+            .insert("table-fsTree".into(), "C:\\Target".into());
+
+        app.apply_fs_tree_selection();
+
+        assert_eq!(app.k_fs_dir, "C:\\Target");
+        assert_eq!(
+            app.pending_table_select
+                .get("table-fsTree")
+                .map(String::as_str),
+            Some("C:\\Target"),
+            "pending navigation survives until the tree row appears"
+        );
+    }
+
+    #[test]
+    fn left_tree_selection_keeps_the_right_selection_until_new_rows_arrive() {
+        let mut app = App::default();
+        app.k_fs_dir = "C:\\Old".to_owned();
+        app.k_fs_listed_dir = "C:\\Old".to_owned();
+        app.table_selected_key
+            .insert("table-fsFiles".into(), "C:\\Old\\keep.txt".into());
+        app.table_selected.insert("table-fsFiles".into(), Some(0));
+        app.table_selected_key
+            .insert("table-fsTree".into(), "C:\\New".into());
+
+        app.apply_fs_tree_selection();
+
+        assert_eq!(app.k_fs_dir, "C:\\New");
+        assert_eq!(
+            app.table_selected_key
+                .get("table-fsFiles")
+                .map(String::as_str),
+            Some("C:\\Old\\keep.txt"),
+            "the old right selection must not flash away before the new listing is ready"
+        );
+
+        app.pending_table_select
+            .insert("table-fsFiles".into(), "C:\\New\\pick.txt".into());
+        app.apply_fs_files_result(Ok(vec![vec!["pick.txt".into()]]));
+        assert!(!app.table_selected_key.contains_key("table-fsFiles"));
+        assert_eq!(
+            app.pending_table_select
+                .get("table-fsFiles")
+                .map(String::as_str),
+            Some("C:\\New\\pick.txt"),
+            "a pending file selection survives the directory switch"
+        );
+    }
+
+    #[test]
+    fn user_tree_selection_still_navigates() {
+        let mut app = App::default();
+        app.k_fs_dir = "C:\\Old".to_owned();
+        app.table_selected_key
+            .insert("table-fsTree".into(), "C:\\New".into());
+
+        app.apply_fs_tree_selection();
+
+        assert_eq!(app.k_fs_dir, "C:\\New");
     }
 }

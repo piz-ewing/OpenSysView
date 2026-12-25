@@ -1608,6 +1608,7 @@ impl Default for App {
                 "{}\\",
                 std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned())
             ),
+            k_fs_listed_dir: String::new(),
             k_fs_open: HashSet::new(),
             k_fs_known: Vec::new(),
             k_fs_children_cache: HashMap::new(),
@@ -1618,7 +1619,6 @@ impl Default for App {
             k_reg_open: HashSet::from(["/".to_owned()]),
             k_reg_known: Vec::new(),
             k_reg_children_cache: HashMap::new(),
-            k_reg_has_subkeys_cache: HashMap::new(),
             k_unlock_path: String::new(),
             file_drop_hover: None,
             pending_fs_copy: None,

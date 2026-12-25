@@ -208,15 +208,6 @@ pub fn list_registry_subkey_names(path: &str) -> Result<Vec<String>, BackendErro
     Ok(names)
 }
 
-pub fn registry_key_has_subkeys(path: &str) -> bool {
-    let Ok(key) = open_reg_key(path, KEY_READ) else {
-        return false;
-    };
-    key.keys()
-        .map(|mut keys| keys.next().is_some())
-        .unwrap_or(false)
-}
-
 fn decode_wide_bytes(data: &[u8]) -> String {
     crate::windows::support::wide_ext::decode_utf16le_until_nul(data)
 }
@@ -996,7 +987,6 @@ mod tests {
         assert_eq!(child, format!("{path}\\child"));
         let names = list_registry_subkey_names(&key_path).expect("list subkeys");
         assert!(names.iter().any(|entry| entry == "child"));
-        assert!(registry_key_has_subkeys(&key_path));
 
         rename_registry_value(&key_path, "probe", "renamed").expect("rename value");
         assert!(get_registry_value_for_edit(&key_path, "probe").is_err());
