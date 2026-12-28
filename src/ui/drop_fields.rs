@@ -54,7 +54,8 @@ impl App {
                     "Rejected dropped path for {field:?}: {} ({reason:?})",
                     path.display()
                 );
-                self.toast = Some(ToastMessage::warn(t!(reject_key(reason)).to_string()));
+                let key = reject_key(field, reason);
+                self.toast = Some(ToastMessage::warn(t!(key).to_string()));
                 false
             }
             check @ (DropCheck::Accept | DropCheck::AcceptWithWarning) => {
@@ -73,9 +74,8 @@ impl App {
                         "Dropped file extension is unusual for {field:?}: {}",
                         path.display()
                     );
-                    self.toast = Some(ToastMessage::warn(
-                        t!("dropped_file_extension_warning").to_string(),
-                    ));
+                    let key = warning_key(field);
+                    self.toast = Some(ToastMessage::warn(t!(key).to_string()));
                 }
                 true
             }
@@ -94,11 +94,49 @@ impl App {
     }
 }
 
-fn reject_key(reason: DropReject) -> &'static str {
+fn warning_key(field: DropField) -> &'static str {
+    match field {
+        DropField::DriverFile => "driver_file_extension_warning",
+        DropField::Inf => "inf_file_extension_warning",
+        _ => "dropped_file_extension_warning",
+    }
+}
+
+fn reject_key(field: DropField, reason: DropReject) -> &'static str {
     match reason {
         DropReject::Missing => "dropped_path_missing",
         DropReject::NotFile => "dropped_path_not_file",
         DropReject::NotFileOrFolder => "dropped_path_not_file_or_folder",
-        DropReject::WrongExtension => "dropped_path_wrong_extension",
+        DropReject::WrongExtension => match field {
+            DropField::ExternalExe => "external_exe_drop_wrong_extension",
+            DropField::ExternalDriver => "external_driver_drop_wrong_extension",
+            _ => "dropped_path_wrong_extension",
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drop_feedback_names_expected_file_type() {
+        assert_eq!(
+            warning_key(DropField::DriverFile),
+            "driver_file_extension_warning"
+        );
+        assert_eq!(warning_key(DropField::Inf), "inf_file_extension_warning");
+        assert_eq!(
+            reject_key(DropField::ExternalExe, DropReject::WrongExtension),
+            "external_exe_drop_wrong_extension"
+        );
+        assert_eq!(
+            reject_key(DropField::ExternalDriver, DropReject::WrongExtension),
+            "external_driver_drop_wrong_extension"
+        );
+        assert_eq!(
+            reject_key(DropField::ExternalDriver, DropReject::NotFile),
+            "dropped_path_not_file"
+        );
     }
 }

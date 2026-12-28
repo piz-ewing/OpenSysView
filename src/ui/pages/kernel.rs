@@ -751,13 +751,26 @@ impl App {
         let previous_hover = self.file_drop_hover;
         let mut next_hover = None;
         let (_, scroll) = ui.scroll().w_fill().h_fill().children_with_response(|ui| {
+            ui.text(t!("driver_toolkit_drag_hint")).muted();
             let accent = ui.theme().accent;
+            let driver_hovered = previous_hover == Some(DropField::DriverFile);
             let mut card = ui.column().w_fill().gap(10).p(12).bordered().rounded(6.0);
-            if previous_hover == Some(DropField::DriverFile) {
-                card = card.bg(accent.alpha(0.08));
+            if driver_hovered {
+                card = card.border(1.0, accent).bg(accent.alpha(0.10));
             }
             let (_, card_response) = card.children_with_response(|ui| {
                 ui.text(t!("nt_driver_installation")).font_semibold();
+                let hint_key = if driver_hovered {
+                    "drop_release_to_fill"
+                } else {
+                    "driver_toolkit_driver_drop_hint"
+                };
+                let hint = ui.text(t!(hint_key));
+                if driver_hovered {
+                    hint.text_color(accent);
+                } else {
+                    hint.muted();
+                }
                 ui.row().w_fill().gap(8).items_center().children(|ui| {
                     ui.text(t!("driver_file")).w(70);
                     ui.text_input(&mut self.k_driver_file)
@@ -834,8 +847,6 @@ impl App {
                     }
                 });
                 ui.row().w_fill().gap(8).items_center().children(|ui| {
-                    ui.text(t!("info")).w(70);
-                    ui.text(t!("drag_files_here")).muted();
                     ui.spacer();
                     if ui.button(t!("uninstall")).small().clicked() {
                         if self.ensure_elevated_or_restart(ui) {
@@ -876,12 +887,24 @@ impl App {
             });
             self.register_drop_field(ui, &card_response, DropField::DriverFile, &mut next_hover);
             let accent = ui.theme().accent;
+            let inf_hovered = previous_hover == Some(DropField::Inf);
             let mut card = ui.column().w_fill().gap(10).p(12).bordered().rounded(6.0);
-            if previous_hover == Some(DropField::Inf) {
-                card = card.bg(accent.alpha(0.08));
+            if inf_hovered {
+                card = card.border(1.0, accent).bg(accent.alpha(0.10));
             }
             let (_, card_response) = card.children_with_response(|ui| {
                 ui.text(t!("wdm_driver_installation")).font_semibold();
+                let hint_key = if inf_hovered {
+                    "drop_release_to_fill"
+                } else {
+                    "driver_toolkit_inf_drop_hint"
+                };
+                let hint = ui.text(t!(hint_key));
+                if inf_hovered {
+                    hint.text_color(accent);
+                } else {
+                    hint.muted();
+                }
                 ui.row().w_fill().gap(8).items_center().children(|ui| {
                     ui.text(t!("inf_file")).w(70);
                     ui.text_input(&mut self.k_inf)
@@ -934,15 +957,27 @@ impl App {
             });
             self.register_drop_field(ui, &card_response, DropField::Inf, &mut next_hover);
             let accent = ui.theme().accent;
-            let mut card = ui.column().w_fill().gap(10).p(12).bordered().rounded(6.0);
-            if matches!(
+            let external_hovered = matches!(
                 previous_hover,
                 Some(DropField::ExternalExe | DropField::ExternalDriver)
-            ) {
-                card = card.bg(accent.alpha(0.08));
+            );
+            let mut card = ui.column().w_fill().gap(10).p(12).bordered().rounded(6.0);
+            if external_hovered {
+                card = card.border(1.0, accent).bg(accent.alpha(0.10));
             }
             let (_, card_response) = card.children_with_response(|ui| {
                 ui.text(t!("driver_external_install")).font_semibold();
+                let hint_key = if external_hovered {
+                    "drop_release_to_fill"
+                } else {
+                    "driver_toolkit_external_drop_hint"
+                };
+                let hint = ui.text(t!(hint_key));
+                if external_hovered {
+                    hint.text_color(accent);
+                } else {
+                    hint.muted();
+                }
                 ui.row().w_fill().gap(8).items_center().children(|ui| {
                     ui.text(t!("driver_external_exe")).w(70);
                     ui.text_input(&mut self.k_external_exe).w_fill();
@@ -1918,4 +1953,40 @@ fn detect_debugger_path(kind: usize) -> Option<String> {
         .into_iter()
         .find(|path| path.is_file())
         .map(|path| path.to_string_lossy().into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    const EN: &str = include_str!("../../../locales/en-US/app.ftl");
+    const ZH: &str = include_str!("../../../locales/zh-CN/app.ftl");
+
+    fn catalog_line<'a>(catalog: &'a str, key: &str) -> Option<&'a str> {
+        catalog.lines().find_map(|line| {
+            line.strip_prefix(key)
+                .and_then(|rest| rest.strip_prefix(" = "))
+        })
+    }
+
+    #[test]
+    fn driver_toolkit_copy_advertises_dragging_in_both_locales() {
+        let zh = catalog_line(ZH, "driver_toolkit_drag_hint").expect("zh driver toolkit drag hint");
+        let en = catalog_line(EN, "driver_toolkit_drag_hint").expect("en driver toolkit drag hint");
+        assert!(
+            zh.contains("拖"),
+            "zh hint should say objects can be dragged: {zh}"
+        );
+        assert!(
+            en.to_ascii_lowercase().contains("drag"),
+            "en hint should say objects can be dragged: {en}"
+        );
+        for key in [
+            "driver_toolkit_driver_drop_hint",
+            "driver_toolkit_inf_drop_hint",
+            "driver_toolkit_external_drop_hint",
+            "drop_release_to_fill",
+        ] {
+            assert!(catalog_line(ZH, key).is_some(), "missing zh key {key}");
+            assert!(catalog_line(EN, key).is_some(), "missing en key {key}");
+        }
+    }
 }

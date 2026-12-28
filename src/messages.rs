@@ -430,7 +430,6 @@ fn message_id(text: &str) -> Option<&'static str> {
         "句柄" => "handle",
         "句柄信息" => "handle_information",
         "句柄值" => "handle_value",
-        "可拖动文件到这里..." => "drag_files_here",
         "可用" => "available",
         "可用命令:" => "available_commands",
         "可移动磁盘" => "removable_disk",
