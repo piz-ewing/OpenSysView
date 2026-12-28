@@ -144,7 +144,7 @@ mcp_token = ""
 # 主配置默认值。
 [app]
 # 界面语言："zh" 或 "en"。
-language = "zh"
+language = "system"
 # 浅深模式：0=跟随系统, 1=浅色, 2=深色。
 theme_mode = 0
 # 刷新周期：0=1秒, 1=2秒, 2=5秒, 3=暂停。

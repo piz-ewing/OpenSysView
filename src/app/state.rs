@@ -402,8 +402,9 @@ impl App {
             "invisible" => self.invisible,
             "locating" => self.locating,
             "admin" => self.elevated,
-            "lang:en" => self.lang == 1,
-            "lang:zh" => self.lang == 0,
+            "lang:system" => self.language_follows_system,
+            "lang:en" => !self.language_follows_system && self.lang == 1,
+            "lang:zh" => !self.language_follows_system && self.lang == 0,
             "theme_style:coldmoon" => self.settings.theme_style == 0,
             "theme_style:utility" => self.settings.theme_style == 1,
             "theme_style:classic" => self.settings.theme_style == 2,
@@ -593,7 +594,16 @@ impl App {
                 );
             }
             Command::UpdateCheck => self.open_update_window(ui),
+            Command::LangSystem => {
+                self.language_follows_system = true;
+                self.lang = crate::services::config::system_language();
+                crate::messages::set_language(self.lang);
+                ui.set_language(language_tag(self.lang));
+                ui.set_title(window_title());
+                self.save_config();
+            }
             Command::LangEn => {
+                self.language_follows_system = false;
                 self.lang = 1;
                 crate::messages::set_language(self.lang);
                 ui.set_language(language_tag(self.lang));
@@ -601,6 +611,7 @@ impl App {
                 self.save_config();
             }
             Command::LangZh => {
+                self.language_follows_system = false;
                 self.lang = 0;
                 crate::messages::set_language(self.lang);
                 ui.set_language(language_tag(self.lang));
@@ -825,7 +836,9 @@ impl App {
 
     pub fn current_config(&self) -> AppConfig {
         let mut config = AppConfig::default();
-        config.language = if self.lang == 1 {
+        config.language = if self.language_follows_system {
+            "system".into()
+        } else if self.lang == 1 {
             "en".into()
         } else {
             "zh".into()
@@ -1640,6 +1653,7 @@ impl Default for App {
             invisible: false,
             locating: false,
             lang,
+            language_follows_system: config.language_follows_system(),
             theme_mode: config.theme_mode,
             console_input: String::new(),
             console_output: vec![

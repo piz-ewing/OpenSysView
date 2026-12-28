@@ -488,6 +488,7 @@ pub struct App {
     pub invisible: bool,
     pub locating: bool,
     pub lang: u8,
+    pub language_follows_system: bool,
     pub theme_mode: u8,
     pub console_input: String,
     pub console_output: Vec<String>,

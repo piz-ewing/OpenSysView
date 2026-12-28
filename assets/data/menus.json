@@ -107,6 +107,11 @@
         "icon": "../assets/icons/systools/proxy.ico",
         "sub": [
           {
+            "label": "跟随系统",
+            "check": "lang:system",
+            "action": "lang:system"
+          },
+          {
             "label": "English",
             "check": "lang:en",
             "action": "lang:en"

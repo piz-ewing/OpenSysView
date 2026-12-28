@@ -311,11 +311,23 @@ pub struct HistoryConfig {
 }
 
 fn normalize_language(raw: &str) -> String {
-    if raw.trim().to_ascii_lowercase().starts_with("en") {
+    let value = raw.trim().to_ascii_lowercase();
+    if value == "system" || value == "auto" {
+        "system".into()
+    } else if value.starts_with("en") {
         "en".into()
     } else {
         "zh".into()
     }
+}
+
+fn language_for_ui_language(lang_id: u16) -> u8 {
+    if lang_id & 0x3ff == 0x04 { 0 } else { 1 }
+}
+
+pub fn system_language() -> u8 {
+    let lang_id = unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() };
+    language_for_ui_language(lang_id)
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -394,11 +406,15 @@ impl Default for AppConfig {
 
 impl AppConfig {
     pub fn language(&self) -> u8 {
-        if normalize_language(&self.language) == "en" {
-            1
-        } else {
-            0
+        match normalize_language(&self.language).as_str() {
+            "en" => 1,
+            "system" => system_language(),
+            _ => 0,
         }
+    }
+
+    pub fn language_follows_system(&self) -> bool {
+        normalize_language(&self.language) == "system"
     }
 
     pub fn load(path: &Path) -> io::Result<Self> {
@@ -673,7 +689,10 @@ pub fn config_path() -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::{AppConfig, HISTORY_LIMIT, UiConfig, WindowSizePreference};
+    use super::{
+        AppConfig, HISTORY_LIMIT, UiConfig, WindowSizePreference, language_for_ui_language,
+        system_language,
+    };
     use std::env;
     use std::fs;
     use std::process;
@@ -681,13 +700,23 @@ mod tests {
 
     #[test]
     fn language_aliases_and_unsupported_codes_preserve_other_config_fields() {
-        for (raw, expected) in [("zh", 0), ("ZH-cn", 0), ("EN-us", 1), ("unsupported", 0)] {
+        for (raw, expected) in [
+            ("zh", 0),
+            ("ZH-cn", 0),
+            ("EN-us", 1),
+            ("unsupported", 0),
+            ("system", system_language()),
+            ("auto", system_language()),
+        ] {
             let source =
                 format!("language = {raw:?}\n[history]\nprocess_filter = [\"saved filter\"]\n");
             let restored: AppConfig = toml::from_str(&source).unwrap();
             assert_eq!(restored.language(), expected);
             assert_eq!(restored.history.process_filter, ["saved filter"]);
         }
+        assert_eq!(language_for_ui_language(0x0804), 0);
+        assert_eq!(language_for_ui_language(0x0409), 1);
+        assert_eq!(language_for_ui_language(0x0411), 1);
     }
 
     #[test]
@@ -803,7 +832,10 @@ mod tests {
                 .as_nanos()
         ));
         let path = directory.join("config.toml");
-        assert_eq!(AppConfig::load(&path).unwrap().language(), 0);
+        assert_eq!(
+            AppConfig::load(&path).unwrap().language(),
+            system_language()
+        );
         let mut config = AppConfig::default();
         config.save(&path).unwrap();
         config.language = "en".into();
@@ -833,7 +865,10 @@ mod tests {
         assert_eq!(restored.history.filters["toolbox.search"], ["tool-only"]);
 
         fs::write(&path, "invalid = [").unwrap();
-        assert_eq!(AppConfig::load(&path).unwrap().language(), 0);
+        assert_eq!(
+            AppConfig::load(&path).unwrap().language(),
+            system_language()
+        );
         assert_eq!(fs::read_to_string(&path).unwrap(), "invalid = [");
         fs::remove_file(path).unwrap();
         fs::remove_dir(directory).unwrap();
