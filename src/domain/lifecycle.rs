@@ -349,7 +349,6 @@ mod tests {
 
     fn node(name: &str, pid: &str, ppid: &str) -> ProcessNode {
         ProcessNode {
-            suspended: false,
             create_time: Some(1),
             cpu: "-".into(),
             name: name.into(),
@@ -371,6 +370,8 @@ mod tests {
             description: "-".into(),
             company: "-".into(),
             start_time: "-".into(),
+            suspended: false,
+            signature: None,
             icon: None,
             children: Vec::new(),
         }

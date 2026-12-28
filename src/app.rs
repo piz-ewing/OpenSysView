@@ -14,9 +14,12 @@ use std::time::{Duration, Instant};
 use crate::commands::Command;
 use crate::data::Data;
 use crate::domain::lifecycle::ProcessLifecycle;
-use crate::domain::process::{self as process_domain, ProcessNode, ProcessView, ProcessViewKey};
+use crate::domain::process::{
+    self as process_domain, ProcessNode, ProcessSignatureTarget, ProcessView, ProcessViewKey,
+};
 use crate::domain::process_details::{ProcessDetails, ProcessDetailsScope};
 use crate::domain::scanner::Report;
+use crate::domain::signature;
 use crate::messages::{language_tag, tr};
 
 use crate::services::background::Wake;
@@ -50,6 +53,15 @@ mod operations;
 mod state;
 mod update;
 mod window_state;
+
+pub enum SignatureVerifyContext {
+    Modules {
+        pid: u32,
+    },
+    Processes {
+        targets: Vec<ProcessSignatureTarget>,
+    },
+}
 
 fn sort_from_preference(preference: SortPreference) -> Sort {
     Sort {
@@ -498,8 +510,9 @@ pub struct App {
     pub memory_hide_non_module: bool,
     pub table_hide_system_modules: HashMap<String, bool>,
     pub gui_global_hooks_only: bool,
-    pub module_signature_overrides: HashMap<(u32, String), (String, bool)>,
+    pub module_signature_overrides: HashMap<(u32, String), signature::SignatureResult>,
     pub module_signature_overrides_revision: u64,
+    pub process_signature_overrides: HashMap<u32, (Option<u64>, signature::SignatureResult)>,
     pub filtered_prop_tables: HashMap<(u32, usize), FilteredPropTableCache>,
     pub pending_inject_pid: Option<u32>,
     pub pending_proc_export: Option<(String, Vec<String>, Vec<Vec<String>>)>,
@@ -759,11 +772,11 @@ pub struct App {
             >,
         >,
     >,
-    pub signature_verify_job: Option<
-        crate::services::background::OneShot<
-            Vec<(String, Result<String, crate::application::error::AppError>)>,
-        >,
-    >,
+    pub signature_verify_job:
+        Option<crate::services::background::OneShot<Vec<signature::SignatureBatchItem>>>,
+    pub signature_verify_progress:
+        Option<std::sync::Arc<crate::services::signature::SignatureBatchProgress>>,
+    pub signature_verify_context: Option<SignatureVerifyContext>,
     pub signature_verify_single: Option<String>,
     pub background_file_job: Option<BackgroundFileJob>,
     pub k_fs_tree_job:
@@ -805,7 +818,6 @@ pub struct App {
     pub selected_row_keys: HashMap<String, Option<String>>,
     pub filter_pass: u32,
     pub filter_redirect_this_pass: bool,
-    pub pending_signature_pid: Option<u32>,
     pub pending_strings_collect: bool,
     pub scan_service: ScannerService,
     pub scan_image_base: u64,

@@ -2,6 +2,8 @@
 
 use super::*;
 
+use crate::domain::signature;
+
 impl App {
     pub(super) fn open_env_edit_dialog(
         &mut self,
@@ -1801,12 +1803,12 @@ impl App {
         let mut rows = table.rows.clone();
         for row in &mut rows {
             if let Some(path) = row.get(4) {
-                let key = (pid, path.trim().to_ascii_lowercase());
-                if let Some((display, _)) = self.module_signature_overrides.get(&key) {
+                let key = (pid, signature::normalize_signature_path(path));
+                if let Some(result) = self.module_signature_overrides.get(&key) {
                     if row.len() < 9 {
                         row.resize(9, String::new());
                     }
-                    row[8] = display.clone();
+                    row[8] = tr(result.status.label_zh()).into_owned();
                 }
             }
         }
@@ -1819,20 +1821,12 @@ impl App {
     pub(crate) fn store_module_signature_results(
         &mut self,
         pid: u32,
-        results: &[(String, Result<String, crate::application::error::AppError>)],
+        results: &[signature::SignatureBatchItem],
     ) {
-        for (path, result) in results {
-            let key = (pid, path.trim().to_ascii_lowercase());
-            match result {
-                Ok(owner) => {
-                    self.module_signature_overrides
-                        .insert(key, (owner.clone(), false));
-                }
-                Err(error) => {
-                    self.module_signature_overrides
-                        .insert(key, (format!("[-] {error}"), true));
-                }
-            }
+        for item in results {
+            let key = (pid, signature::normalize_signature_path(&item.path));
+            self.module_signature_overrides
+                .insert(key, item.result.clone());
         }
         if !results.is_empty() {
             self.module_signature_overrides_revision =

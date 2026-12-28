@@ -521,6 +521,7 @@ impl App {
                             rows,
                             depths: Vec::new(),
                             row_classes: Vec::new(),
+                            cell_classes: Vec::new(),
                             mono_cols: vec![1],
                             row_keys: Vec::new(),
                             icon_col: None,

@@ -780,21 +780,59 @@ impl App {
         match job.poll() {
             OneShotPoll::Pending => self.signature_verify_job = Some(job),
             OneShotPoll::Ready(results) => {
+                let progress = self.signature_verify_progress.take();
+                let cancelled = progress
+                    .as_ref()
+                    .is_some_and(|progress| progress.snapshot().cancelled);
+                let snapshot_total = progress
+                    .as_ref()
+                    .map(|progress| progress.snapshot().total)
+                    .unwrap_or(results.len());
                 let single_path = self.signature_verify_single.take();
-                if let Some(pid) = self.pending_signature_pid.take() {
-                    self.store_module_signature_results(pid, &results);
+                if let Some(context) = self.signature_verify_context.take() {
+                    match context {
+                        SignatureVerifyContext::Modules { pid } => {
+                            self.store_module_signature_results(pid, &results);
+                        }
+                        SignatureVerifyContext::Processes { targets } => {
+                            self.store_process_signature_results(&targets, &results);
+                        }
+                    }
                 }
                 if let Some(path) = single_path {
-                    if let Some((_, result)) = results.into_iter().find(|(p, _)| *p == path) {
-                        self.toast = Some(match result {
-                            Ok(owner) => {
-                                ToastMessage::info(format!("{}: {owner}", t!("verify_signature")))
-                            }
-                            Err(error) => {
-                                ToastMessage::error(format!("{}: {error}", t!("verify_signature")))
-                            }
-                        });
+                    let normalized = signature::normalize_signature_path(&path);
+                    if let Some(item) = results
+                        .into_iter()
+                        .find(|item| signature::normalize_signature_path(&item.path) == normalized)
+                    {
+                        let label = tr(signature::SignatureStatus::label_zh(item.result.status))
+                            .into_owned();
+                        let detail = item
+                            .result
+                            .signer
+                            .or(item.result.error)
+                            .unwrap_or_else(|| label.to_owned());
+                        let message = format!("{}: {label} · {detail}", t!("verify_signature"));
+                        self.toast =
+                            Some(if item.result.status == signature::SignatureStatus::Valid {
+                                ToastMessage::info(message)
+                            } else {
+                                ToastMessage::error(message)
+                            });
+                    } else if cancelled {
+                        self.toast = Some(ToastMessage::warn(format!(
+                            "{}: {}",
+                            t!("verify_signature"),
+                            t!("cancel")
+                        )));
                     }
+                } else if cancelled {
+                    self.toast = Some(ToastMessage::warn(format!(
+                        "{}: {}/{}",
+                        t!("signature_verification_cancelled"),
+                        results.len(),
+                        snapshot_total
+                    )));
                 } else {
                     let count = results.len();
                     self.toast = Some(ToastMessage::info(format!(
@@ -804,8 +842,9 @@ impl App {
                 }
             }
             OneShotPoll::Failed => {
+                self.signature_verify_progress = None;
+                self.signature_verify_context = None;
                 self.signature_verify_single = None;
-                self.pending_signature_pid = None;
                 self.toast = Some(ToastMessage::error(
                     "signature verification failed".to_owned(),
                 ));
@@ -819,27 +858,88 @@ impl App {
         paths: Vec<String>,
         single: bool,
     ) {
+        self.spawn_signature_verification_job(
+            paths,
+            single,
+            SignatureVerifyContext::Modules { pid },
+        );
+    }
+
+    pub(crate) fn submit_process_signature_verification_job(
+        &mut self,
+        targets: Vec<crate::domain::process::ProcessSignatureTarget>,
+        single: bool,
+    ) {
+        for target in &targets {
+            self.process_signature_overrides.remove(&target.pid);
+        }
+        crate::domain::process::apply_signatures(
+            &mut self.processes,
+            &self.process_signature_overrides,
+        );
+        self.processes_revision = self.processes_revision.wrapping_add(1);
+        let paths = targets.iter().map(|target| target.path.clone()).collect();
+        self.spawn_signature_verification_job(
+            paths,
+            single,
+            SignatureVerifyContext::Processes { targets },
+        );
+    }
+
+    fn spawn_signature_verification_job(
+        &mut self,
+        paths: Vec<String>,
+        single: bool,
+        context: SignatureVerifyContext,
+    ) {
         let wake = self.background_wake();
         self.signature_verify_single = if single { paths.first().cloned() } else { None };
+        let progress = std::sync::Arc::new(
+            crate::services::signature::SignatureBatchProgress::new(paths.len()),
+        );
+        let task_progress = std::sync::Arc::clone(&progress);
+        self.signature_verify_progress = Some(progress);
         self.signature_verify_job = Some(
             crate::services::background::OneShot::spawn_cancellable_with_wake(
                 move |cancel| {
-                    let mut results = Vec::with_capacity(paths.len());
-                    for path in paths {
-                        if cancel.is_cancelled() {
-                            break;
-                        }
-                        let result =
-                            crate::windows::process::process_ops::verify_file_signature(&path)
-                                .map_err(crate::application::error::AppError::from);
-                        results.push((path, result));
-                    }
-                    results
+                    crate::services::signature::verify_signatures(
+                        &paths,
+                        Some(&task_progress),
+                        Some(&cancel),
+                    )
                 },
                 wake,
             ),
         );
-        self.pending_signature_pid = Some(pid);
+        self.signature_verify_context = Some(context);
+    }
+
+    fn store_process_signature_results(
+        &mut self,
+        targets: &[crate::domain::process::ProcessSignatureTarget],
+        results: &[signature::SignatureBatchItem],
+    ) {
+        let by_path: HashMap<String, &signature::SignatureResult> = results
+            .iter()
+            .map(|item| {
+                (
+                    signature::normalize_signature_path(&item.path),
+                    &item.result,
+                )
+            })
+            .collect();
+        for target in targets {
+            let normalized = signature::normalize_signature_path(&target.path);
+            if let Some(result) = by_path.get(&normalized) {
+                self.process_signature_overrides
+                    .insert(target.pid, (target.create_time, (*result).clone()));
+            }
+        }
+        crate::domain::process::apply_signatures(
+            &mut self.processes,
+            &self.process_signature_overrides,
+        );
+        self.processes_revision = self.processes_revision.wrapping_add(1);
     }
 
     pub(super) fn poll_data_jobs(&mut self) {

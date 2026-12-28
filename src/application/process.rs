@@ -4,6 +4,7 @@ use crate::application::error::{AppError, ValidationError};
 use crate::application::operation::{
     OperationCompletion, OperationContext, OperationMode, OperationRequest, UiOrigin,
 };
+use crate::domain::process::ProcessSignatureTarget;
 use crate::domain::process_details::ProcessDetailsScope;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +48,61 @@ impl OperationRequest for ProcessRefreshRequest {
             ctx.correlation_id
         );
         ctx.runtime.refresh_process_list(ctx.correlation_id)?;
+        Ok(OperationCompletion::Submitted)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct ProcessSignatureVerifyRequest {
+    pub targets: Vec<ProcessSignatureTarget>,
+    pub single: bool,
+    pub origin: Option<UiOrigin>,
+}
+
+impl ProcessSignatureVerifyRequest {
+    pub fn new(targets: Vec<ProcessSignatureTarget>, single: bool) -> Self {
+        Self {
+            targets,
+            single,
+            origin: None,
+        }
+    }
+
+    pub fn with_origin(mut self, origin: UiOrigin) -> Self {
+        self.origin = Some(origin);
+        self
+    }
+}
+
+impl OperationRequest for ProcessSignatureVerifyRequest {
+    const MODE: OperationMode = OperationMode::Async;
+    type Output = ();
+
+    fn ui_origin(&self) -> Option<UiOrigin> {
+        self.origin
+    }
+
+    fn validate(&self) -> Result<(), ValidationError> {
+        if self.targets.is_empty() {
+            return Err(ValidationError::MissingField { field: "targets" });
+        }
+        if self.targets.iter().any(|target| target.pid == 0) {
+            return Err(ValidationError::InvalidPid);
+        }
+        if self
+            .targets
+            .iter()
+            .any(|target| target.path.trim().is_empty())
+        {
+            return Err(ValidationError::MissingField { field: "path" });
+        }
+        Ok(())
+    }
+
+    fn execute(self, ctx: &mut OperationContext<'_>) -> Result<OperationCompletion<()>, AppError> {
+        ctx.runtime
+            .app_mut()
+            .submit_process_signature_verification_job(self.targets, self.single);
         Ok(OperationCompletion::Submitted)
     }
 }

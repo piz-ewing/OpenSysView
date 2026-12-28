@@ -7,6 +7,7 @@ pub mod lifecycle;
 pub mod process;
 pub mod process_details;
 pub mod scanner;
+pub mod signature;
 pub mod time;
 pub mod toolrepo;
 pub mod validation;

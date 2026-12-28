@@ -75,9 +75,19 @@ fn build_process_view(
         } else if row.suspended {
             RowHighlight::Suspended
         } else {
-            let path = row.cells.get(12).map(String::as_str).unwrap_or("").trim();
+            let path = row
+                .cells
+                .get(proc_domain::PROC_COL_PATH)
+                .map(String::as_str)
+                .unwrap_or("")
+                .trim();
             let path_known = !path.is_empty() && path != "-";
-            let company = row.cells.get(16).map(String::as_str).unwrap_or("").trim();
+            let company = row
+                .cells
+                .get(proc_domain::PROC_COL_COMPANY)
+                .map(String::as_str)
+                .unwrap_or("")
+                .trim();
             if path_known && !company.to_ascii_lowercase().contains("microsoft") {
                 RowHighlight::NonMicrosoft
             } else {
@@ -91,7 +101,7 @@ fn build_process_view(
                 || row.pid == 4
                 || !row
                     .cells
-                    .get(12)
+                    .get(proc_domain::PROC_COL_PATH)
                     .is_some_and(|path| path.trim().is_empty() || path == "-")
             {
                 "procs/app.png"
@@ -122,7 +132,7 @@ impl App {
         let name = row.map(|r| r.name.clone()).unwrap_or_default();
         let cells = row.map(|r| r.cells.clone()).unwrap_or_default();
         let row_path = cells
-            .get(12)
+            .get(proc_domain::PROC_COL_PATH)
             .cloned()
             .filter(|path| !path.trim().is_empty() && path != "-")
             .or_else(|| process_path(pid).ok())
@@ -154,6 +164,46 @@ impl App {
             "查看网络连接" => self.open_properties(ui, pid, &name, 5),
             "查看窗口列表" => self.open_properties(ui, pid, &name, 6),
             "查看内核回调表" => self.open_properties(ui, pid, &name, 9),
+            "校验签名" => {
+                if row_path.trim().is_empty() || row_path == "-" {
+                    self.toast = Some(ToastMessage::error(
+                        t!("cannot_obtain_process_path").to_string(),
+                    ));
+                    return;
+                }
+                let create_time = proc_domain::find_process_by_pid(&self.processes, pid)
+                    .and_then(|process| process.create_time);
+                let request = crate::application::process::ProcessSignatureVerifyRequest::new(
+                    vec![proc_domain::ProcessSignatureTarget {
+                        pid,
+                        create_time,
+                        path: row_path,
+                    }],
+                    true,
+                )
+                .with_origin(crate::application::operation::UiOrigin {
+                    page: "process",
+                    entry: "verify_signature",
+                });
+                let _ = self.execute_user(Ok(request));
+            }
+            "校验所有签名" => {
+                let mut targets = Vec::new();
+                proc_domain::collect_signature_targets(&self.processes, &mut targets);
+                if targets.is_empty() {
+                    self.toast = Some(ToastMessage::warn(
+                        t!("cannot_obtain_process_path").to_string(),
+                    ));
+                    return;
+                }
+                let request =
+                    crate::application::process::ProcessSignatureVerifyRequest::new(targets, false)
+                        .with_origin(crate::application::operation::UiOrigin {
+                            page: "process",
+                            entry: "verify_all_signatures",
+                        });
+                let _ = self.execute_user(Ok(request));
+            }
             "查看服务" => {
                 self.navigate_to_page(1);
                 self.kernel_tab = 12;
@@ -925,7 +975,23 @@ impl App {
                                 });
                             });
                         } else {
-                            row.text(text).truncate();
+                            let signature_color = if !row_selected
+                                && col == proc_domain::PROC_COL_SIGNATURE
+                            {
+                                item.signature_status.map(|status| {
+                                    system_palette_color(&self.settings, dark, status.color_index())
+                                })
+                            } else {
+                                None
+                            };
+                            let display =
+                                (col == proc_domain::PROC_COL_SIGNATURE).then(|| tr(text));
+                            let display = display.as_deref().unwrap_or(text);
+                            if let Some(color) = signature_color {
+                                row.text(display).truncate().text_color(color);
+                            } else {
+                                row.text(display).truncate();
+                            }
                         }
                     }
                 });

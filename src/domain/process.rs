@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use cpui::Bitmap;
 
 use crate::domain::common::{WildcardMatcher, sort_compare};
+use crate::domain::signature;
 
 #[derive(Clone)]
 pub struct ProcessNode {
@@ -29,8 +30,81 @@ pub struct ProcessNode {
     pub company: String,
     pub start_time: String,
     pub suspended: bool,
+    pub signature: Option<signature::SignatureResult>,
     pub icon: Option<Bitmap>,
     pub children: Vec<ProcessNode>,
+}
+
+#[cfg(test)]
+pub const PROC_COL_NAME: usize = 0;
+#[cfg(test)]
+pub const PROC_COL_BITNESS: usize = 12;
+pub const PROC_COL_PATH: usize = 13;
+pub const PROC_COL_SIGNATURE: usize = 17;
+#[cfg(test)]
+pub const PROC_COL_SIGNER: usize = 18;
+pub const PROC_COL_COMPANY: usize = 19;
+pub const PROC_COLUMN_COUNT: usize = 21;
+
+pub fn find_process_by_pid(nodes: &[ProcessNode], pid: u32) -> Option<&ProcessNode> {
+    for node in nodes {
+        if node.pid.parse::<u32>().ok() == Some(pid) {
+            return Some(node);
+        }
+        if let Some(found) = find_process_by_pid(&node.children, pid) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+pub fn collect_process_instances(nodes: &[ProcessNode], out: &mut HashSet<(u32, Option<u64>)>) {
+    for node in nodes {
+        if let Ok(pid) = node.pid.parse::<u32>() {
+            out.insert((pid, node.create_time));
+        }
+        collect_process_instances(&node.children, out);
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProcessSignatureTarget {
+    pub pid: u32,
+    pub create_time: Option<u64>,
+    pub path: String,
+}
+
+pub fn collect_signature_targets(nodes: &[ProcessNode], out: &mut Vec<ProcessSignatureTarget>) {
+    for node in nodes {
+        let path = node.path.trim();
+        if let Ok(pid) = node.pid.parse::<u32>()
+            && !path.is_empty()
+            && path != "-"
+        {
+            out.push(ProcessSignatureTarget {
+                pid,
+                create_time: node.create_time,
+                path: path.to_owned(),
+            });
+        }
+        collect_signature_targets(&node.children, out);
+    }
+}
+
+pub fn apply_signatures(
+    nodes: &mut [ProcessNode],
+    overrides: &std::collections::HashMap<u32, (Option<u64>, signature::SignatureResult)>,
+) {
+    for node in nodes {
+        node.signature = node
+            .pid
+            .parse::<u32>()
+            .ok()
+            .and_then(|pid| overrides.get(&pid))
+            .filter(|(create_time, _)| *create_time == node.create_time)
+            .map(|(_, result)| result.clone());
+        apply_signatures(&mut node.children, overrides);
+    }
 }
 
 impl ProcessNode {
@@ -59,6 +133,7 @@ impl ProcessNode {
             company: self.company.clone(),
             start_time: self.start_time.clone(),
             suspended: self.suspended,
+            signature: self.signature.clone(),
             icon: self.icon.clone(),
             children: Vec::new(),
         }
@@ -71,17 +146,9 @@ impl ProcessNode {
         }
     }
 
-    fn display_name(&self) -> String {
-        if self.is_wow64 {
-            format!("{} *32", self.name)
-        } else {
-            self.name.clone()
-        }
-    }
-
     pub fn cells_of(&self) -> Vec<String> {
         vec![
-            self.display_name(),
+            self.name.clone(),
             self.pid.clone(),
             self.ppid.clone(),
             self.cpu.clone(),
@@ -93,10 +160,21 @@ impl ProcessNode {
             self.disk_r.clone(),
             self.disk_w.clone(),
             self.il.clone(),
+            if self.is_wow64 { "32" } else { "64" }.into(),
             self.path.clone(),
             self.session_user(),
             self.command_line.clone(),
             self.description.clone(),
+            self.signature
+                .as_ref()
+                .map(|result| result.status.label_zh().to_owned())
+                .unwrap_or_else(|| "-".into()),
+            self.signature
+                .as_ref()
+                .and_then(|result| result.signer.as_deref())
+                .filter(|signer| !signer.trim().is_empty())
+                .map(str::to_owned)
+                .unwrap_or_else(|| "-".into()),
             self.company.clone(),
             self.start_time.clone(),
         ]
@@ -160,6 +238,7 @@ pub struct ProcRow {
     pub pid: u32,
     pub name: String,
     pub suspended: bool,
+    pub signature_status: Option<signature::SignatureStatus>,
     pub highlight: RowHighlight,
 }
 
@@ -182,7 +261,17 @@ impl ProcessMatcher {
         if self.inner.is_empty() {
             return true;
         }
-        let cells = node.cells_of();
+        let mut cells = node.cells_of();
+        if self.inner.matches_cells(&cells, filter_type) {
+            return true;
+        }
+        let Some(status) = node.signature.as_ref().map(|result| result.status) else {
+            return false;
+        };
+        if filter_type != 0 && filter_type != PROC_COL_SIGNATURE + 1 {
+            return false;
+        }
+        cells[PROC_COL_SIGNATURE] = crate::messages::tr(status.label_zh()).into_owned();
         self.inner.matches_cells(&cells, filter_type)
     }
 }
@@ -198,6 +287,7 @@ fn row_of(node: &ProcessNode, depth: usize, has_children: bool, expanded: bool) 
         pid: node.pid.parse::<u32>().unwrap_or(0),
         name: node.name.clone(),
         suspended: node.suspended,
+        signature_status: node.signature.as_ref().map(|result| result.status),
         highlight: RowHighlight::None,
     }
 }
@@ -426,6 +516,7 @@ mod tests {
             company: "Acme Corp".into(),
             start_time: "2026/01/02 03:04:05".into(),
             suspended: false,
+            signature: None,
             icon: None,
             children: Vec::new(),
         }
@@ -449,16 +540,87 @@ mod tests {
     }
 
     #[test]
-    fn wow64_name_suffix_only_affects_display_cells() {
+    fn wow64_uses_dedicated_bitness_column() {
         let mut node = sample();
         node.is_wow64 = true;
         assert_eq!(node.name, "demo.exe");
-        assert_eq!(node.cells_of()[0], "demo.exe *32");
+        let cells = node.cells_of();
+        assert_eq!(cells[PROC_COL_NAME], "demo.exe");
+        assert_eq!(cells[PROC_COL_BITNESS], "32");
+        assert_eq!(sample().cells_of()[PROC_COL_BITNESS], "64");
         assert_eq!(node.id(), "demo.exe:1234:1");
-        assert!(ProcessMatcher::new("*32", true).matches(&node, 0));
-        assert!(ProcessMatcher::new("*32", false).matches(&node, 1));
-        assert!(ProcessMatcher::new("demo.exe *32", true).matches(&node, 1));
-        assert!(!ProcessMatcher::new("*32", true).matches(&sample(), 0));
+        assert!(ProcessMatcher::new("demo.exe", true).matches(&node, 1));
+        assert!(ProcessMatcher::new("32", false).matches(&node, PROC_COL_BITNESS + 1));
+        assert!(!ProcessMatcher::new("demo.exe *32", true).matches(&node, 1));
+    }
+
+    #[test]
+    fn signature_targets_include_children_with_known_paths() {
+        let mut root = sample();
+        root.path = r"C:\Tools\demo.exe".into();
+        let mut child = sample();
+        child.pid = "4321".into();
+        child.path = " - ".into();
+        let mut grandchild = sample();
+        grandchild.pid = "5678".into();
+        grandchild.path = r"C:\Tools\helper.exe".into();
+        child.children.push(grandchild);
+        root.children.push(child);
+        let mut targets = Vec::new();
+        collect_signature_targets(&[root], &mut targets);
+        assert_eq!(
+            targets,
+            vec![
+                ProcessSignatureTarget {
+                    pid: 1234,
+                    create_time: Some(1),
+                    path: r"C:\Tools\demo.exe".into(),
+                },
+                ProcessSignatureTarget {
+                    pid: 5678,
+                    create_time: Some(1),
+                    path: r"C:\Tools\helper.exe".into(),
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn signature_overrides_match_pid_and_creation_time() {
+        let mut node = sample();
+        node.create_time = Some(100);
+        let mut nodes = vec![node];
+        let mut overrides = std::collections::HashMap::new();
+        overrides.insert(
+            1234,
+            (
+                Some(100),
+                signature::SignatureResult::valid(Some("Acme Corp".into())),
+            ),
+        );
+        apply_signatures(&mut nodes, &overrides);
+        assert_eq!(
+            nodes[0].signature.as_ref().map(|result| result.status),
+            Some(signature::SignatureStatus::Valid)
+        );
+
+        let mut stale_node = sample();
+        stale_node.create_time = Some(101);
+        let mut stale = vec![stale_node];
+        apply_signatures(&mut stale, &overrides);
+        assert!(stale[0].signature.is_none());
+    }
+
+    #[test]
+    fn signature_status_uses_its_own_column() {
+        let mut node = sample();
+        node.signature = Some(signature::SignatureResult::valid(Some("Acme Corp".into())));
+        let cells = node.cells_of();
+        assert_eq!(cells[PROC_COL_SIGNATURE], "有效");
+        assert_eq!(cells[PROC_COL_SIGNER], "Acme Corp");
+        assert_eq!(cells[1], "1234");
+        assert_eq!(cells[PROC_COL_PATH], "C:\\Tools\\demo.exe");
+        assert_eq!(cells.len(), PROC_COLUMN_COUNT);
     }
 
     #[test]

@@ -107,6 +107,7 @@ pub fn action_independent_of_row(label: &str) -> bool {
             | "清空所有挂起操作"
             | "导入日志"
             | "导出日志"
+            | "校验所有签名"
     )
 }
 
@@ -121,5 +122,16 @@ pub fn require_address_value(
             field,
             reason: format!("缺少{field}"),
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::action_independent_of_row;
+
+    #[test]
+    fn verify_all_signatures_does_not_require_a_selected_row() {
+        assert!(action_independent_of_row("校验所有签名"));
+        assert!(!action_independent_of_row("校验签名"));
     }
 }

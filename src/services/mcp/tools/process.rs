@@ -41,6 +41,16 @@ pub struct ProcessTreeParams {
 
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+pub struct ProcessVerifySignaturesParams {
+    #[serde(default)]
+    #[schemars(
+        description = "Process IDs to verify; omit or pass an empty list to verify all processes."
+    )]
+    pub pids: Vec<u32>,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct ProcessDetailsParams {
     pub pid: u32,
     #[serde(default)]
@@ -183,6 +193,24 @@ impl McpServer {
             self.inner
                 .run_tool("process_tree", audit, ct, move |_| {
                     api::process_tree(params.limit, params.include_command_line.unwrap_or(false))
+                })
+                .await,
+        ))
+    }
+
+    #[tool(
+        description = "Verify Authenticode signatures for processes by PID, or for all processes when pids is empty"
+    )]
+    async fn process_verify_signatures(
+        &self,
+        Parameters(params): Parameters<ProcessVerifySignaturesParams>,
+        ct: CancellationToken,
+    ) -> Result<CallToolResult, ErrorData> {
+        let audit = crate::services::mcp::audit::params(&params);
+        Ok(tool_result(
+            self.inner
+                .run_tool("process_verify_signatures", audit, ct, move |_| {
+                    api::process_signature_verify(&params.pids)
                 })
                 .await,
         ))

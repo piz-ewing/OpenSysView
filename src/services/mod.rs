@@ -11,6 +11,7 @@ pub mod mcp;
 pub mod pe_analysis;
 pub mod process;
 pub mod scanner;
+pub mod signature;
 pub mod system;
 pub mod traffic;
 pub mod update;

@@ -61,8 +61,8 @@ pub struct SettingsState {
     /// 空字符串表示跟随当前主题的默认字体颜色。
     pub font_color: String,
     pub opacity: String,
-    pub system_colors_light: [String; 10],
-    pub system_colors_dark: [String; 10],
+    pub system_colors_light: Vec<String>,
+    pub system_colors_dark: Vec<String>,
     // 快捷键
 }
 
@@ -107,8 +107,8 @@ impl Default for SettingsState {
             appearance_font: appearance.appearance_font,
             font_color: appearance.font_color.clone(),
             opacity: appearance.opacity.clone(),
-            system_colors_light: appearance.system_colors_light.clone(),
-            system_colors_dark: appearance.system_colors_dark.clone(),
+            system_colors_light: appearance.system_colors_light.to_vec(),
+            system_colors_dark: appearance.system_colors_dark.to_vec(),
         }
     }
 }
@@ -154,8 +154,8 @@ impl SettingsState {
         self.appearance_font = appearance.appearance_font;
         self.font_color = appearance.font_color.clone();
         self.opacity = appearance.opacity.clone();
-        self.system_colors_light = appearance.system_colors_light.clone();
-        self.system_colors_dark = appearance.system_colors_dark.clone();
+        self.system_colors_light = appearance.system_colors_light.to_vec();
+        self.system_colors_dark = appearance.system_colors_dark.to_vec();
     }
 }
 
@@ -214,6 +214,53 @@ pub struct UiConfig {
     pub tool_regex: bool,
     pub tool_filter_type: usize,
     pub collect_checked: Vec<Vec<bool>>,
+}
+
+impl UiConfig {
+    fn migrate_process_columns(&mut self) {
+        match self.process_widths.len() {
+            18 => self.migrate_legacy_process_columns(),
+            20 => self.migrate_intermediate_process_columns(),
+            _ => {}
+        }
+    }
+
+    fn migrate_legacy_process_columns(&mut self) {
+        let old = std::mem::take(&mut self.process_widths);
+        let mut widths = Vec::with_capacity(crate::domain::process::PROC_COLUMN_COUNT);
+        widths.extend_from_slice(&old[..12]);
+        widths.push(52.0);
+        widths.extend_from_slice(&old[12..16]);
+        widths.extend([88.0, 160.0]);
+        widths.extend_from_slice(&old[16..]);
+        self.process_widths = widths;
+        if let Some(sort) = self.process_sort.as_mut() {
+            sort.column = match sort.column {
+                0..=11 => sort.column,
+                12..=15 => sort.column + 1,
+                _ => sort.column + 3,
+            };
+        }
+    }
+
+    fn migrate_intermediate_process_columns(&mut self) {
+        let old = std::mem::take(&mut self.process_widths);
+        let mut widths = Vec::with_capacity(crate::domain::process::PROC_COLUMN_COUNT);
+        widths.push(old[0]);
+        widths.extend_from_slice(&old[2..15]);
+        widths.extend_from_slice(&old[15..18]);
+        widths.extend([old[1], 160.0]);
+        widths.extend_from_slice(&old[18..]);
+        self.process_widths = widths;
+        if let Some(sort) = self.process_sort.as_mut() {
+            sort.column = match sort.column {
+                0 => 0,
+                1 => 17,
+                2..=17 => sort.column - 1,
+                _ => sort.column + 1,
+            };
+        }
+    }
 }
 
 impl Default for UiConfig {
@@ -483,9 +530,18 @@ impl AppConfig {
                 && size.width >= 100.0
                 && size.height >= 100.0
         });
+        let defaults = crate::services::defaults::load();
+        normalize_system_colors(
+            &mut self.settings.system_colors_light,
+            &defaults.appearance.system_colors_light,
+        );
+        normalize_system_colors(
+            &mut self.settings.system_colors_dark,
+            &defaults.appearance.system_colors_dark,
+        );
+        self.ui.migrate_process_columns();
         // Migrate the old default disabled/suspended color to the gray shown in the
         // appearance palette; custom colors are preserved.
-        let defaults = crate::services::defaults::load();
         if self.settings.system_colors_light[6].eq_ignore_ascii_case("#B2B282") {
             self.settings.system_colors_light[6] =
                 defaults.appearance.system_colors_light[6].clone();
@@ -501,6 +557,13 @@ impl AppConfig {
         for history in self.history.filters.values_mut() {
             history.truncate(HISTORY_LIMIT);
         }
+    }
+}
+
+fn normalize_system_colors(colors: &mut Vec<String>, defaults: &[String; 15]) {
+    colors.truncate(defaults.len());
+    for index in colors.len()..defaults.len() {
+        colors.push(defaults[index].clone());
     }
 }
 
@@ -615,6 +678,40 @@ mod tests {
                 .iter()
                 .map(|g| g.items.iter().map(|i| i.checked).collect::<Vec<_>>())
                 .collect::<Vec<_>>()
+        );
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn legacy_ten_color_palettes_are_extended_with_signature_defaults() {
+        let directory = env::temp_dir().join(format!(
+            "opensysview-palette-migration-test-{}-{}",
+            process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("config.toml");
+        fs::write(
+            &path,
+            "defaults_version = 1\n[settings]\nsystem_colors_light = [\"#111111\", \"#222222\", \"#333333\", \"#444444\", \"#555555\", \"#666666\", \"#777777\", \"#888888\", \"#999999\", \"#AAAAAA\"]\nsystem_colors_dark = [\"#010101\", \"#020202\", \"#030303\", \"#040404\", \"#050505\", \"#060606\", \"#070707\", \"#080808\", \"#090909\", \"#0A0A0A\"]\n",
+        )
+        .unwrap();
+        let restored = AppConfig::load(&path).unwrap();
+        let defaults = crate::services::defaults::load();
+        assert_eq!(restored.settings.system_colors_light.len(), 15);
+        assert_eq!(restored.settings.system_colors_dark.len(), 15);
+        assert_eq!(restored.settings.system_colors_light[0], "#111111");
+        assert_eq!(restored.settings.system_colors_dark[9], "#0A0A0A");
+        assert_eq!(
+            restored.settings.system_colors_light[10],
+            defaults.appearance.system_colors_light[10]
+        );
+        assert_eq!(
+            restored.settings.system_colors_dark[14],
+            defaults.appearance.system_colors_dark[14]
         );
         fs::remove_dir_all(directory).unwrap();
     }
@@ -747,6 +844,61 @@ mod tests {
 
         fs::remove_file(path).unwrap();
         fs::remove_dir(directory).unwrap();
+    }
+
+    #[test]
+    fn legacy_process_layout_gains_bitness_signature_and_signer_columns() {
+        let mut config = AppConfig::default();
+        config.ui.process_widths = (0..18).map(|index| index as f32).collect();
+        config.ui.process_sort = Some(super::SortPreference {
+            column: 12,
+            descending: true,
+        });
+        config.normalize();
+        let widths = &config.ui.process_widths;
+        assert_eq!(widths.len(), 21);
+        assert_eq!(widths[0], 0.0);
+        assert_eq!(
+            &widths[1..12],
+            &(1..=11).map(|i| i as f32).collect::<Vec<_>>()
+        );
+        assert_eq!(widths[12], 52.0);
+        assert_eq!(
+            &widths[13..17],
+            &(12..16).map(|i| i as f32).collect::<Vec<_>>()
+        );
+        assert_eq!(widths[17], 88.0);
+        assert_eq!(widths[18], 160.0);
+        assert_eq!(&widths[19..], &[16.0, 17.0]);
+        let sort = config.ui.process_sort.unwrap();
+        assert_eq!(sort.column, 13);
+        assert!(sort.descending);
+    }
+
+    #[test]
+    fn intermediate_process_layout_moves_signature_and_adds_signer_before_company() {
+        let mut config = AppConfig::default();
+        config.ui.process_widths = (0..20).map(|index| index as f32).collect();
+        config.ui.process_sort = Some(super::SortPreference {
+            column: 14,
+            descending: true,
+        });
+        config.normalize();
+        let widths = &config.ui.process_widths;
+        assert_eq!(widths.len(), 21);
+        assert_eq!(
+            &widths[..14],
+            &[
+                0.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0
+            ]
+        );
+        assert_eq!(&widths[14..17], &[15.0, 16.0, 17.0]);
+        assert_eq!(widths[17], 1.0);
+        assert_eq!(widths[18], 160.0);
+        assert_eq!(&widths[19..], &[18.0, 19.0]);
+        let sort = config.ui.process_sort.unwrap();
+        assert_eq!(sort.column, 13);
+        assert!(sort.descending);
     }
 
     #[test]

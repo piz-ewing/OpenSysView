@@ -15,6 +15,7 @@ pub struct DetailTable {
     pub depths: Vec<usize>,
     /// 每一行的语义样式类，例如 `row-struct`、`row-yellow`。
     pub row_classes: Vec<Option<String>>,
+    pub cell_classes: Vec<Vec<Option<String>>>,
     pub mono_cols: Vec<usize>,
     /// 每行对应的稳定键（可选），用于排序/过滤后仍定位原始记录。
     pub row_keys: Vec<String>,
@@ -36,6 +37,7 @@ impl DetailTable {
             rows: Vec::new(),
             depths: Vec::new(),
             row_classes: Vec::new(),
+            cell_classes: Vec::new(),
             mono_cols: mono_cols.to_vec(),
             row_keys: Vec::new(),
             icon_col: None,
@@ -52,6 +54,17 @@ impl DetailTable {
         self.rows.push(row);
         self.depths.push(depth);
         self.row_classes.push(row_class.map(str::to_owned));
+        self.cell_classes.push(Vec::new());
+    }
+
+    pub fn set_cell_class(&mut self, row: usize, col: usize, class: Option<&str>) {
+        self.cell_classes.resize_with(self.rows.len(), Vec::new);
+        if let Some(classes) = self.cell_classes.get_mut(row) {
+            if classes.len() <= col {
+                classes.resize(col + 1, None);
+            }
+            classes[col] = class.map(str::to_owned);
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -262,6 +275,7 @@ impl NetworkLifecycle {
         table.rows = Vec::with_capacity(order.len());
         table.depths = vec![0; order.len()];
         table.row_classes = Vec::with_capacity(order.len());
+        table.cell_classes = Vec::with_capacity(order.len());
         table.row_keys = Vec::with_capacity(order.len());
         let mut records = Vec::with_capacity(order.len());
         for (index, entry) in order.into_iter().enumerate() {
@@ -276,6 +290,7 @@ impl NetworkLifecycle {
                 NetworkPhase::Active { .. } => None,
             };
             table.row_classes.push(class);
+            table.cell_classes.push(Vec::new());
             table.row_keys.push(index.to_string());
             records.push(entry.record.clone());
         }
@@ -638,7 +653,7 @@ pub fn modules_table() -> DetailTable {
             ("描述", 160.0),
             ("版本", 90.0),
             ("公司名", 110.0),
-            ("签名信息", 140.0),
+            ("签名状态", 88.0),
         ],
         &[2, 3],
     )

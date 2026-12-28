@@ -22,8 +22,8 @@ pub struct AppearanceDefaults {
     pub appearance_font: usize,
     pub font_color: String,
     pub opacity: String,
-    pub system_colors_light: [String; 10],
-    pub system_colors_dark: [String; 10],
+    pub system_colors_light: [String; 15],
+    pub system_colors_dark: [String; 15],
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -160,8 +160,8 @@ mod tests {
         assert!(!d.paths.repo_dir.is_empty());
         assert!(!d.symbols.microsoft_server.is_empty());
         assert!(!d.symbols.cn_mirror_server.is_empty());
-        assert_eq!(d.appearance.system_colors_light.len(), 10);
-        assert_eq!(d.appearance.system_colors_dark.len(), 10);
+        assert_eq!(d.appearance.system_colors_light.len(), 15);
+        assert_eq!(d.appearance.system_colors_dark.len(), 15);
         assert_eq!(d.settings.console_log_level, 2);
         assert_eq!(d.app.theme_mode, 0);
         assert!(d.ui.process_tree);

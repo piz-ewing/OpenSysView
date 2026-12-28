@@ -7,7 +7,7 @@ use crate::windows::system::desktop::repo_root;
 use cpui::t;
 use cpui::{Color, Style, Ui};
 
-const COLOR_ITEMS: [&str; 10] = [
+const COLOR_ITEMS: [&str; 15] = [
     "已删除 / 文件缺失",
     "新增项目",
     "运行中 / 可执行",
@@ -18,6 +18,11 @@ const COLOR_ITEMS: [&str; 10] = [
     "浅灰背景",
     "紫色背景",
     "白色背景",
+    "有效签名",
+    "未签名",
+    "无效签名",
+    "签名校验失败",
+    "签名无法访问",
 ];
 
 fn parse_hex_color(text: &str) -> Option<Color> {

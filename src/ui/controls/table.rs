@@ -498,6 +498,7 @@ struct FlatRowRef<'a> {
     check_col: Option<usize>,
     check: Option<bool>,
     row_class: Option<&'a str>,
+    cell_classes: Option<&'a [Option<String>]>,
     resource: Option<&'a crate::domain::scanner::ResourceNodeMeta>,
 }
 
@@ -540,6 +541,7 @@ struct TableView<'a> {
     check_col: Option<usize>,
     row_icons: Option<&'a Value>,
     row_classes: RowClasses<'a>,
+    cell_classes: Option<&'a [Vec<Option<String>>]>,
     striped: bool,
 }
 
@@ -562,6 +564,7 @@ impl<'a> TableView<'a> {
                 Some(value @ Value::Object(_)) => RowClasses::Map(value),
                 _ => RowClasses::None,
             },
+            cell_classes: None,
             striped: def.striped,
         }
     }
@@ -574,6 +577,7 @@ enum FlatRows<'a> {
         check_col: Option<usize>,
         row_icons: Option<&'a Value>,
         row_classes: RowClasses<'a>,
+        cell_classes: Option<&'a [Vec<Option<String>>]>,
     },
     Indexed {
         rows: &'a [Vec<String>],
@@ -582,6 +586,7 @@ enum FlatRows<'a> {
         check_col: Option<usize>,
         row_icons: Option<&'a Value>,
         row_classes: RowClasses<'a>,
+        cell_classes: Option<&'a [Vec<Option<String>>]>,
     },
     Tree {
         rows: std::rc::Rc<Vec<TreeFlatEntry>>,
@@ -642,6 +647,7 @@ impl<'a> FlatRows<'a> {
                 check_col,
                 row_icons,
                 row_classes,
+                cell_classes,
             } => {
                 let row = rows.get(index)?;
                 Some(FlatRowRef {
@@ -656,6 +662,9 @@ impl<'a> FlatRows<'a> {
                     expanded: false,
                     check_col: *check_col,
                     row_class: row_classes.get(index),
+                    cell_classes: cell_classes
+                        .and_then(|classes| classes.get(index))
+                        .map(Vec::as_slice),
                     check: None,
                     resource: None,
                 })
@@ -667,6 +676,7 @@ impl<'a> FlatRows<'a> {
                 check_col,
                 row_icons,
                 row_classes,
+                cell_classes,
             } => {
                 let source = *indices.get(index)?;
                 let row = rows.get(source)?;
@@ -682,6 +692,9 @@ impl<'a> FlatRows<'a> {
                     expanded: false,
                     check_col: *check_col,
                     row_class: row_classes.get(source),
+                    cell_classes: cell_classes
+                        .and_then(|classes| classes.get(source))
+                        .map(Vec::as_slice),
                     check: None,
                     resource: None,
                 })
@@ -699,6 +712,7 @@ impl<'a> FlatRows<'a> {
                     check_col: None,
                     check: node.check,
                     row_class: node.row_class.as_deref(),
+                    cell_classes: None,
                     resource: node.resource.as_ref(),
                 })
             }
@@ -745,6 +759,7 @@ impl<'a> FlatRows<'a> {
                 check_col,
                 row_icons,
                 row_classes,
+                cell_classes,
             } => {
                 let Some(from) = rows.iter().enumerate().position(|(source, cells)| {
                     selection_row_matches(row_keys, source, cells, key)
@@ -764,6 +779,7 @@ impl<'a> FlatRows<'a> {
                     check_col: *check_col,
                     row_icons: *row_icons,
                     row_classes: *row_classes,
+                    cell_classes: *cell_classes,
                 };
             }
             Self::Indexed {

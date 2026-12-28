@@ -1,5 +1,7 @@
 use super::*;
 
+use crate::domain::signature;
+
 fn tree_collapsed_signature(set: &std::collections::HashSet<String>) -> (u64, usize) {
     use std::hash::{Hash, Hasher};
     let mut sum = 0u64;
@@ -215,6 +217,7 @@ impl App {
             check_col: None,
             row_icons: Some(&table.row_icons),
             row_classes: RowClasses::Slice(&table.row_classes),
+            cell_classes: Some(&table.cell_classes),
             striped: table.striped,
         };
         self.table_pane_view(ui, host, &view, show_filter);
@@ -499,6 +502,7 @@ impl App {
                     check_col: view.check_col,
                     row_icons: view.row_icons,
                     row_classes: view.row_classes,
+                    cell_classes: view.cell_classes,
                 }
             } else {
                 FlatRows::Direct {
@@ -507,6 +511,7 @@ impl App {
                     check_col: view.check_col,
                     row_icons: view.row_icons,
                     row_classes: view.row_classes,
+                    cell_classes: view.cell_classes,
                 }
             }
         };
@@ -835,12 +840,27 @@ impl App {
                         let status_cell_bg = (!row_highlighted)
                             .then(|| status_color_for(item.row_class))
                             .flatten();
+                        let signature_color = (!row_highlighted && !cell_sel)
+                            .then(|| {
+                                item.cell_classes
+                                    .and_then(|classes| classes.get(col))
+                                    .and_then(|class| class.as_deref())
+                                    .and_then(signature::SignatureStatus::from_cell_class)
+                                    .map(|status| {
+                                        system_palette_color(
+                                            &self.settings,
+                                            dark,
+                                            status.color_index(),
+                                        )
+                                    })
+                            })
+                            .flatten();
                         let text_color = if cell_sel {
                             selected_fg
                         } else if row_highlighted {
                             row_selected_fg.unwrap_or(foreground)
                         } else {
-                            foreground
+                            signature_color.unwrap_or(foreground)
                         };
                         let mut wrap_style = Style::row()
                             .w(cell_width)

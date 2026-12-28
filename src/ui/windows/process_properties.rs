@@ -9,6 +9,7 @@ use crate::domain::process::ProcessNode;
 use crate::domain::process_details::{
     CallbackInfo, DetailTable, ProcessDetails, ProcessDetailsScope,
 };
+use crate::domain::signature;
 use crate::services::background::{DataJobKey, DataJobValue, SymbolLoadResult};
 use crate::ui::controls::table::row_class_has;
 use std::collections::HashMap;
@@ -1185,32 +1186,34 @@ impl App {
                 if table.row_classes.len() < table.rows.len() {
                     table.row_classes.resize(table.rows.len(), None);
                 }
+                let mut signature_cells = Vec::new();
                 for (index, row) in table.rows.iter_mut().enumerate() {
                     if let Some(path) = row.get(4) {
-                        let key = (pid, path.trim().to_ascii_lowercase());
-                        if let Some((display, is_error)) = self.module_signature_overrides.get(&key)
-                        {
+                        let key = (pid, signature::normalize_signature_path(path));
+                        if let Some(result) = self.module_signature_overrides.get(&key) {
                             if row.len() < 9 {
                                 row.resize(9, String::new());
                             }
-                            row[8] = display.clone();
-                            table.row_classes[index] = if *is_error {
-                                Some("row-red".to_owned())
-                            } else {
-                                None
-                            };
+                            row[8] = tr(result.status.label_zh()).into_owned();
+                            signature_cells.push((index, result.status));
                         }
                     }
+                }
+                for (index, status) in signature_cells {
+                    table.set_cell_class(index, 8, Some(status.cell_class()));
                 }
                 if self.module_hide_system_module {
                     let mut rows = Vec::new();
                     let mut classes = Vec::new();
+                    let mut cell_classes = Vec::new();
                     let mut depths = Vec::new();
                     let mut keys = Vec::new();
                     for (index, row) in table.rows.iter().enumerate() {
                         if !is_system_module_row(row) {
                             rows.push(row.clone());
                             classes.push(table.row_classes.get(index).cloned().flatten());
+                            cell_classes
+                                .push(table.cell_classes.get(index).cloned().unwrap_or_default());
                             depths.push(table.depths.get(index).copied().unwrap_or(0));
                             if let Some(key) = table.row_keys.get(index) {
                                 keys.push(key.clone());
@@ -1219,6 +1222,7 @@ impl App {
                     }
                     table.rows = rows;
                     table.row_classes = classes;
+                    table.cell_classes = cell_classes;
                     table.depths = depths;
                     table.row_keys = keys;
                 }
@@ -1302,6 +1306,17 @@ impl App {
         let bits = details.image_bits.clone();
         let compile_time = details.compile_time.clone();
         let service = details.service.clone();
+        let signature = crate::domain::process::find_process_by_pid(&self.processes, pid)
+            .and_then(|process| process.signature.clone());
+        let signature_status = signature
+            .as_ref()
+            .map(|result| tr(result.status.label_zh()).into_owned())
+            .unwrap_or_else(|| "-".into());
+        let signature_signer = signature
+            .as_ref()
+            .and_then(|result| result.signer.clone())
+            .unwrap_or_else(|| "-".into());
+        let signature_error = signature.as_ref().and_then(|result| result.error.clone());
         let fallback = if pid == 0 || pid == 4 || !path.trim().is_empty() {
             "procs/app.png"
         } else {
@@ -1346,11 +1361,17 @@ impl App {
                             ui.text(value(&company));
                         });
                     });
-                    for (label, text) in [
+                    let mut fields = vec![
                         (t!("file_version").to_string(), value(&file_version)),
                         (t!("product_version").to_string(), value(&product_version)),
                         (t!("start_time").to_string(), value(&start_time)),
-                    ] {
+                        (t!("signature_status").to_string(), signature_status),
+                        (t!("signer").to_string(), signature_signer),
+                    ];
+                    if let Some(error) = signature_error {
+                        fields.push((t!("error").to_string(), error));
+                    }
+                    for (label, text) in fields {
                         ui.row().gap(6).items_center().children(|ui| {
                             ui.text(format!("{label}:")).w(76);
                             ui.text(text).selectable();

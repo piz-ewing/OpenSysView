@@ -698,6 +698,11 @@ impl App {
         let live = mem::take(&mut snapshot.processes);
         let previous = mem::replace(&mut self.processes, Vec::new());
         self.processes = self.proc_lifecycle.compose_tree(live, &previous);
+        let mut instances = HashSet::new();
+        process_domain::collect_process_instances(&self.processes, &mut instances);
+        self.process_signature_overrides
+            .retain(|pid, (create_time, _)| instances.contains(&(*pid, *create_time)));
+        process_domain::apply_signatures(&mut self.processes, &self.process_signature_overrides);
         self.processes_revision = self.processes_revision.wrapping_add(1);
         self.status_summary = format_status(&snapshot);
         self.metrics = Some(snapshot);
@@ -1662,6 +1667,7 @@ impl Default for App {
             gui_global_hooks_only: false,
             module_signature_overrides: HashMap::new(),
             module_signature_overrides_revision: 0,
+            process_signature_overrides: HashMap::new(),
             filtered_prop_tables: HashMap::new(),
             pending_inject_pid: None,
             pending_proc_export: None,
@@ -1887,6 +1893,8 @@ impl Default for App {
             upx_job: None,
             pe_detect_job: None,
             signature_verify_job: None,
+            signature_verify_progress: None,
+            signature_verify_context: None,
             signature_verify_single: None,
             background_file_job: None,
             k_fs_tree_job: None,
@@ -1909,7 +1917,6 @@ impl Default for App {
             selected_row_keys: HashMap::new(),
             filter_pass: 0,
             filter_redirect_this_pass: false,
-            pending_signature_pid: None,
             pending_strings_collect: false,
             scan_service: ScannerService::default(),
             scan_image_base: 0,

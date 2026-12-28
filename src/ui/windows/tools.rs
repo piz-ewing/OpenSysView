@@ -429,6 +429,7 @@ impl App {
                 rows,
                 depths: Vec::new(),
                 row_classes: Vec::new(),
+                cell_classes: Vec::new(),
                 mono_cols: vec![4, 5],
                 row_keys: Vec::new(),
                 icon_col: Some(if s.mode == 0 { 1 } else { 6 }),

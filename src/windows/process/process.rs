@@ -767,6 +767,7 @@ impl Collector {
                 company: "-".into(),
                 start_time: "-".into(),
                 create_time: None,
+                signature: None,
                 icon: None,
                 children: Vec::new(),
             };
@@ -1130,13 +1131,17 @@ mod tests {
             .find(|row| row.cells[1] == process::id().to_string())
             .unwrap();
         assert!(current.id.matches(':').count() >= 2);
-        assert!(!current.cells[12].is_empty());
+        assert_eq!(current.cells[17], "-");
+        assert_eq!(current.cells[18], "-");
+        assert!(!current.cells[13].is_empty());
         assert_ne!(current.cells[11], "-");
-        for col in 13..18 {
+        assert!(matches!(current.cells[12].as_str(), "32" | "64"));
+        for col in 14..=16 {
             assert_ne!(current.cells[col], "-", "column {col} should be populated");
         }
-        assert_eq!(current.cells[17].len(), 19);
-        assert_eq!(current.cells[17].as_bytes()[4], b'/');
+        assert_ne!(current.cells[19], "-");
+        assert_eq!(current.cells[20].len(), 19);
+        assert_eq!(current.cells[20].as_bytes()[4], b'/');
         // ESTATS can be unavailable for a process without a measurable TCP connection; both the
         // fallback "-" and a formatted rate/total are valid for such a session.
         for col in [5usize, 6] {

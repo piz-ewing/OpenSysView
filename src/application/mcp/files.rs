@@ -385,22 +385,22 @@ pub fn file_signature_verify(paths: &[String]) -> Result<Value, ToolError> {
     if paths.len() > 128 {
         return Err(ToolError::invalid("too many paths (max 128)"));
     }
-    let mut items = Vec::with_capacity(paths.len());
+    let mut valid_paths = Vec::with_capacity(paths.len());
     for path in paths {
-        let path = validate_path(path, "path")?;
-        match crate::windows::process::process_ops::verify_file_signature(&path) {
-            Ok(text) => items.push(json!({
-                "path": path,
-                "ok": true,
-                "text": text,
-            })),
-            Err(error) => items.push(json!({
-                "path": path,
-                "ok": false,
-                "error": error.to_string(),
-            })),
-        }
+        valid_paths.push(validate_path(path, "path")?);
     }
+    let items: Vec<Value> = crate::services::signature::verify_signatures(&valid_paths, None, None)
+        .into_iter()
+        .map(|item| {
+            json!({
+                "path": item.path,
+                "status": item.result.status.code(),
+                "signer": item.result.signer,
+                "error": item.result.error,
+                "cached": item.cached,
+            })
+        })
+        .collect();
     Ok(json!({ "total": items.len(), "items": items }))
 }
 

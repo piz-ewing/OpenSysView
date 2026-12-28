@@ -11,6 +11,7 @@ use crate::application::mcp::util::{
 };
 use crate::domain::process::ProcessNode;
 use crate::domain::process_details::{ProcessDetails, ProcessDetailsScope};
+use crate::domain::signature;
 use crate::services::background::CancelToken;
 
 fn node_value(node: &ProcessNode, include_command_line: bool) -> Value {
@@ -116,6 +117,65 @@ pub fn process_list(
         "limit": limit,
         "processes": items,
     }))
+}
+
+pub fn process_signature_verify(pids: &[u32]) -> Result<Value, ToolError> {
+    if pids.len() > 1024 {
+        return Err(ToolError::invalid("too many process IDs (max 1024)"));
+    }
+    let nodes = collect_processes()?;
+    let mut flat = Vec::new();
+    flatten_nodes(&nodes, &mut flat);
+    let selected = if pids.is_empty() {
+        flat
+    } else {
+        for pid in pids {
+            if !flat
+                .iter()
+                .any(|node| node.pid.parse::<u32>().ok() == Some(*pid))
+            {
+                return Err(ToolError::invalid(format!("process not found: {pid}")));
+            }
+        }
+        flat.into_iter()
+            .filter(|node| {
+                node.pid
+                    .parse::<u32>()
+                    .ok()
+                    .is_some_and(|pid| pids.contains(&pid))
+            })
+            .collect()
+    };
+    let paths: Vec<String> = selected
+        .iter()
+        .map(|node| node.path.trim())
+        .filter(|path| !path.is_empty() && *path != "-")
+        .map(str::to_owned)
+        .collect();
+    let results: std::collections::HashMap<String, signature::SignatureResult> =
+        crate::services::signature::verify_signatures(&paths, None, None)
+            .into_iter()
+            .map(|item| (signature::normalize_signature_path(&item.path), item.result))
+            .collect();
+    let items: Vec<Value> = selected
+        .iter()
+        .map(|node| {
+            let path = node.path.trim();
+            let normalized = signature::normalize_signature_path(path);
+            let result = results.get(&normalized).cloned().unwrap_or_else(|| {
+                signature::SignatureResult::inaccessible("process path unavailable")
+            });
+            json!({
+                "name": node.name,
+                "pid": node.pid,
+                "path": path,
+                "status": result.status.code(),
+                "signer": result.signer,
+                "error": result.error,
+            })
+        })
+        .collect();
+    Ok(json!({ "total": items.len(), "items": items }))
 }
 
 pub fn process_tree(limit: Option<u64>, include_command_line: bool) -> Result<Value, ToolError> {
@@ -516,6 +576,7 @@ mod tests {
             company: String::new(),
             start_time: String::new(),
             suspended: false,
+            signature: None,
             icon: None,
             children,
         }

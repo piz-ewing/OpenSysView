@@ -1,5 +1,4 @@
 //! 进程控制：结束、挂起/恢复、重启、转储以及进程内存读写。
-use crate::application::error::BackendError;
 use core::ffi::c_void;
 use std::fs::{self, File};
 use std::io;
@@ -8,6 +7,7 @@ use std::os::windows::io::AsRawHandle;
 use std::path::Path;
 use std::ptr;
 
+use crate::domain::signature;
 use windows_sys::Win32::{
     Foundation::*,
     Security::{
@@ -975,10 +975,19 @@ fn format_wintrust_error(code: u32) -> String {
     format!("{code:08X}")
 }
 
-/// Verifies the Authenticode signature of a file and returns the signer's display name.
-pub fn verify_file_signature(path: &str) -> Result<String, BackendError> {
+/// Verifies the Authenticode signature of a file.
+pub fn verify_file_signature(path: &str) -> signature::SignatureResult {
     if path.trim().is_empty() {
-        return Err(BackendError::other("path is empty"));
+        return signature::SignatureResult::inaccessible("path is empty");
+    }
+    match fs::metadata(path) {
+        Ok(metadata) if metadata.is_file() => {}
+        Ok(_) => {
+            return signature::SignatureResult::inaccessible(format!("{path}: not a regular file"));
+        }
+        Err(error) => {
+            return signature::SignatureResult::inaccessible(format!("{path}: {error}"));
+        }
     }
     let wide_path = wide(path);
     let mut file_info = WINTRUST_FILE_INFO {
@@ -1013,9 +1022,21 @@ pub fn verify_file_signature(path: &str) -> Result<String, BackendError> {
     });
     let owner = unsafe { signer_name_from_verify_state(data.hWVTStateData) };
     if result == 0 {
-        Ok(owner.unwrap_or_else(|| "Valid".into()))
-    } else {
-        Err(BackendError::other(format_wintrust_error(result as u32)))
+        return signature::SignatureResult::valid(owner);
+    }
+    let code = result as u32;
+    let status = signature::SignatureStatus::from_wintrust_code(code);
+    match status {
+        signature::SignatureStatus::Unsigned => signature::SignatureResult::unsigned(owner),
+        signature::SignatureStatus::Invalid => {
+            signature::SignatureResult::invalid(owner, format_wintrust_error(code))
+        }
+        signature::SignatureStatus::Inaccessible => signature::SignatureResult::inaccessible(
+            format!("{path}: {}", format_wintrust_error(code)),
+        ),
+        signature::SignatureStatus::Valid | signature::SignatureStatus::VerifyFailed => {
+            signature::SignatureResult::verify_failed(owner, format_wintrust_error(code))
+        }
     }
 }
 
@@ -1224,8 +1245,21 @@ mod tests {
 
     #[test]
     fn verifies_system_module_signature() {
-        let owner = verify_file_signature("C:\\Windows\\System32\\ntdll.dll").unwrap();
-        assert!(!owner.is_empty());
+        let result = verify_file_signature("C:\\Windows\\System32\\ntdll.dll");
+        assert_eq!(result.status, signature::SignatureStatus::Valid);
+        assert!(
+            result
+                .signer
+                .as_deref()
+                .is_some_and(|owner| !owner.is_empty())
+        );
+    }
+
+    #[test]
+    fn missing_signature_target_is_inaccessible() {
+        let result = verify_file_signature("Z:\\OpenSysView\\definitely-missing.exe");
+        assert_eq!(result.status, signature::SignatureStatus::Inaccessible);
+        assert!(result.error.is_some());
     }
 
     #[test]
