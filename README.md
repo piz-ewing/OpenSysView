@@ -11,6 +11,7 @@
   <img alt="UI" src="https://img.shields.io/badge/UI-CPUI%20Native-22C55E?style=flat-square" />
   <img alt="MCP" src="https://img.shields.io/badge/MCP-Streamable%20HTTP-7C3AED?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/license-MITNC--1.1-3B82F6?style=flat-square" />
+  <img alt="Downloads" src="https://img.shields.io/github/downloads/piz-ewing/OpenSysView/total?style=flat-square&color=F97316" />
 </p>
 
 <p align="center">
@@ -70,6 +71,8 @@ upx --best .\target\release\OpenSysView.exe
 ## 开发计划
 
 * [ ] **内核驱动后端接入**：实现真实驱动加载、设备打开、版本校验与 IOCTL 通信协议，并通过 `with_driver` 统一封装访问。
+
+路线状态与日常/每周维护节奏见 [`ROADMAP.md`](ROADMAP.md)，详细待办见 [`TODO.md`](TODO.md)。
 
 ## 社区与致谢
 
