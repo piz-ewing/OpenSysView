@@ -1,35 +1,35 @@
 use super::*;
 
-pub(crate) fn protect_name(mut protect: u32) -> String {
-    let mut parts = Vec::new();
+pub(crate) fn protect_name(protect: u32) -> String {
+    if protect == 0 {
+        return "-".into();
+    }
+    let mut suffix = String::new();
     if protect & PAGE_GUARD != 0 {
-        parts.push("PAGE_GUARD");
-        protect &= !PAGE_GUARD;
+        suffix.push_str("+G");
     }
     if protect & PAGE_NOCACHE != 0 {
-        parts.push("PAGE_NOCACHE");
-        protect &= !PAGE_NOCACHE;
+        suffix.push_str("+N");
     }
     if protect & PAGE_WRITECOMBINE != 0 {
-        parts.push("PAGE_WRITECOMBINE");
-        protect &= !PAGE_WRITECOMBINE;
+        suffix.push_str("+WC");
     }
-    let base = match protect {
-        PAGE_NOACCESS => "PAGE_NOACCESS",
-        PAGE_READONLY => "PAGE_READONLY",
-        PAGE_READWRITE => "PAGE_READWRITE",
-        PAGE_WRITECOPY => "PAGE_WRITECOPY",
-        PAGE_EXECUTE => "PAGE_EXECUTE",
-        PAGE_EXECUTE_READ => "PAGE_EXECUTE_READ",
-        PAGE_EXECUTE_READWRITE => "PAGE_EXECUTE_READWRITE",
-        PAGE_EXECUTE_WRITECOPY => "PAGE_EXECUTE_WRITECOPY",
+    let base = match protect & !(PAGE_GUARD | PAGE_NOCACHE | PAGE_WRITECOMBINE) {
+        PAGE_NOACCESS => "---",
+        PAGE_READONLY => "R--",
+        PAGE_READWRITE => "RW-",
+        PAGE_WRITECOPY => "RWC",
+        PAGE_EXECUTE => "--X",
+        PAGE_EXECUTE_READ => "R-X",
+        PAGE_EXECUTE_READWRITE => "RWX",
+        PAGE_EXECUTE_WRITECOPY => "RWXC",
         0 => "-",
-        _ => "PAGE_UNKNOWN",
+        _ => "---",
     };
-    if parts.is_empty() {
+    if suffix.is_empty() {
         base.to_owned()
     } else {
-        format!("{base} | {}", parts.join(" | "))
+        format!("{base}{suffix}")
     }
 }
 
@@ -269,7 +269,9 @@ pub(crate) fn query_memory_inner(
         };
         let base64 = base as u64;
         let alloc_base = mbi.AllocationBase as usize as u64;
-        let area = if mbi.State != MEM_COMMIT {
+        let area = if mbi.State == MEM_FREE {
+            "已释放".into()
+        } else if mbi.State != MEM_COMMIT {
             String::new()
         } else if mbi.Type == MEM_IMAGE {
             image_area_label(base, &modules, &mut section_cache)
@@ -290,25 +292,34 @@ pub(crate) fn query_memory_inner(
         let protect = protect_name(mbi.Protect);
         let state = state_name(mbi.State).to_owned();
         let kind = type_name(mbi.Type).to_owned();
-        table.row_keys.push(records.len().to_string());
-        table.push(vec![
-            format!("0x{base:X}"),
-            format!("0x{size:X}"),
-            protect.clone(),
-            state.clone(),
-            kind.clone(),
-            format!("0x{alloc_base:X}"),
-            area.clone(),
-            module.clone(),
-        ]);
-        records.push(MemoryInfo {
+        let record = MemoryInfo {
             address: base64,
             size: size as u64,
+            base: alloc_base,
             protect: mbi.Protect,
             state,
             kind,
+            area,
             module,
-        });
+        };
+        let row_class = crate::domain::process_details::is_private_executable(&record)
+            .then_some("row-private-exec");
+        table.row_keys.push(records.len().to_string());
+        table.push_row(
+            0,
+            vec![
+                format!("0x{base:X}"),
+                format!("0x{size:X}"),
+                protect,
+                record.state.clone(),
+                record.kind.clone(),
+                format!("0x{alloc_base:X}"),
+                record.area.clone(),
+                record.module.clone(),
+            ],
+            row_class,
+        );
+        records.push(record);
         address = base.saturating_add(size);
         if address == 0 {
             break;

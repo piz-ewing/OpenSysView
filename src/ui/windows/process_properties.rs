@@ -9,7 +9,6 @@ use crate::domain::process::ProcessNode;
 use crate::domain::process_details::{
     CallbackInfo, DetailTable, ProcessDetails, ProcessDetailsScope,
 };
-use crate::domain::signature;
 use crate::services::background::{DataJobKey, DataJobValue, SymbolLoadResult};
 use crate::ui::controls::table::row_class_has;
 use std::collections::HashMap;
@@ -19,6 +18,7 @@ pub(crate) struct FilteredTableKey {
     source: usize,
     flags: u8,
     overrides_revision: u64,
+    handle_kind_hash: u64,
 }
 
 pub(crate) struct FilteredPropTableCache {
@@ -119,20 +119,8 @@ pub(crate) fn process_tab_scope(tab: usize) -> Option<ProcessDetailsScope> {
     }
 }
 
-pub(crate) fn is_system_thread_row(row: &[String]) -> bool {
-    let path = row
-        .get(6)
-        .map(|value| value.trim().replace('/', "\\").to_ascii_lowercase())
-        .unwrap_or_default();
-    let company = row
-        .get(7)
-        .map(|value| value.trim().to_ascii_lowercase())
-        .unwrap_or_default();
-    path.starts_with("c:\\windows\\") || company.contains("microsoft")
-}
-
 pub(crate) fn is_system_module_row(row: &[String]) -> bool {
-    row.get(7)
+    row.get(crate::domain::process_details::MODULE_COL_COMPANY)
         .map(|value| value.trim().to_ascii_lowercase().contains("microsoft"))
         .unwrap_or(false)
 }
@@ -1097,16 +1085,24 @@ impl App {
             }
         }
         let host = format!("prop{pid}-{tab}");
-        let hide_threads = self.thread_hide_system_module;
+        let handle_kind = self.handle_kind_filters.get(&host).cloned().flatten();
+        let hide_threads = self.thread_hide_system_module || self.thread_non_module_only;
         let hide_modules = self.module_hide_system_module;
         let has_module_overrides = self
             .module_signature_overrides
             .keys()
             .any(|(override_pid, _)| *override_pid == pid);
+        let hide_system_memory = self
+            .table_hide_system_modules
+            .get("p_memory")
+            .copied()
+            .unwrap_or(false);
         let hide_memory = self.memory_hide_uncommitted
             || self.memory_hide_non_exec
-            || self.memory_hide_non_module;
-        let hide_handles = self.handle_hide_unnamed;
+            || self.memory_hide_non_module
+            || self.memory_hide_free
+            || hide_system_memory;
+        let hide_handles = self.handle_hide_unnamed || handle_kind.is_some();
         let filtered = match tab {
             1 => hide_threads,
             2 => hide_modules || has_module_overrides,
@@ -1128,16 +1124,23 @@ impl App {
                 }
             };
             let flags = match tab {
-                1 => u8::from(self.thread_hide_system_module),
+                1 => {
+                    u8::from(self.thread_hide_system_module)
+                        | (u8::from(self.thread_non_module_only) << 1)
+                }
                 2 => u8::from(self.module_hide_system_module),
                 3 => u8::from(self.handle_hide_unnamed),
                 4 => {
                     u8::from(self.memory_hide_uncommitted)
                         | (u8::from(self.memory_hide_non_exec) << 1)
                         | (u8::from(self.memory_hide_non_module) << 2)
+                        | (u8::from(self.memory_hide_free) << 3)
+                        | (u8::from(hide_system_memory) << 4)
                 }
                 _ => 0,
             };
+            let mut kind_hash = std::collections::hash_map::DefaultHasher::new();
+            std::hash::Hash::hash(&handle_kind, &mut kind_hash);
             let key = FilteredTableKey {
                 source,
                 flags,
@@ -1146,6 +1149,7 @@ impl App {
                 } else {
                     0
                 },
+                handle_kind_hash: std::hash::Hasher::finish(&kind_hash),
             };
             let cache_key = (pid, tab);
             let table = match self.filtered_prop_tables.remove(&cache_key) {
@@ -1178,101 +1182,73 @@ impl App {
         match tab {
             1 => {
                 let mut table = details.threads.as_ref().clone();
-                table.rows.retain(|row| !is_system_thread_row(row));
+                table.retain_rows(|index, row| {
+                    crate::domain::process_details::thread_row_visible(
+                        row,
+                        details
+                            .threads
+                            .row_classes
+                            .get(index)
+                            .and_then(|class| class.as_deref()),
+                        self.thread_hide_system_module,
+                        self.thread_non_module_only,
+                    )
+                });
                 Some(table)
             }
             2 => {
-                let mut table = details.modules.as_ref().clone();
-                if table.row_classes.len() < table.rows.len() {
-                    table.row_classes.resize(table.rows.len(), None);
-                }
-                let mut signature_cells = Vec::new();
-                for (index, row) in table.rows.iter_mut().enumerate() {
-                    if let Some(path) = row.get(4) {
-                        let key = (pid, signature::normalize_signature_path(path));
-                        if let Some(result) = self.module_signature_overrides.get(&key) {
-                            if row.len() < 9 {
-                                row.resize(9, String::new());
-                            }
-                            row[8] = tr(result.status.label_zh()).into_owned();
-                            signature_cells.push((index, result.status));
-                        }
-                    }
-                }
-                for (index, status) in signature_cells {
-                    table.set_cell_class(index, 8, Some(status.cell_class()));
-                }
+                let mut table = self.module_rows_for_pid(pid, details.modules.as_ref().clone());
                 if self.module_hide_system_module {
-                    let mut rows = Vec::new();
-                    let mut classes = Vec::new();
-                    let mut cell_classes = Vec::new();
-                    let mut depths = Vec::new();
-                    let mut keys = Vec::new();
-                    for (index, row) in table.rows.iter().enumerate() {
-                        if !is_system_module_row(row) {
-                            rows.push(row.clone());
-                            classes.push(table.row_classes.get(index).cloned().flatten());
-                            cell_classes
-                                .push(table.cell_classes.get(index).cloned().unwrap_or_default());
-                            depths.push(table.depths.get(index).copied().unwrap_or(0));
-                            if let Some(key) = table.row_keys.get(index) {
-                                keys.push(key.clone());
-                            }
-                        }
-                    }
-                    table.rows = rows;
-                    table.row_classes = classes;
-                    table.cell_classes = cell_classes;
-                    table.depths = depths;
-                    table.row_keys = keys;
+                    table.retain_rows(|_, row| !is_system_module_row(row));
                 }
                 Some(table)
             }
             3 => {
                 let mut table = details.handles.as_ref().clone();
-                if self.handle_hide_unnamed {
-                    let mut rows = Vec::new();
-                    let mut keys = Vec::new();
-                    for (index, row) in table.rows.iter().enumerate() {
-                        if row.get(1).is_some_and(|name| !name.trim().is_empty()) {
-                            rows.push(row.clone());
-                            if let Some(key) = table.row_keys.get(index) {
-                                keys.push(key.clone());
-                            }
-                        }
-                    }
-                    table.rows = rows;
-                    table.row_keys = keys;
-                }
+                let host = format!("prop{pid}-3");
+                let handle_kind = self.handle_kind_filters.get(&host).cloned().flatten();
+                table.retain_rows(|index, _| {
+                    let record = details
+                        .handles
+                        .row_keys
+                        .get(index)
+                        .and_then(|key| key.parse::<usize>().ok())
+                        .and_then(|index| details.handle_records.get(index));
+                    crate::domain::process_details::handle_row_visible(
+                        record,
+                        self.handle_hide_unnamed,
+                        handle_kind.as_deref(),
+                    )
+                });
                 Some(table)
             }
             4 => {
                 let mut table = details.memory.as_ref().clone();
-                const EXECUTABLE: u32 = 0x10 | 0x20 | 0x40 | 0x80;
-                let mut rows = Vec::new();
-                let mut keys = Vec::new();
-                for (index, row) in table.rows.iter().enumerate() {
-                    let key = table
+                let hide_system = self
+                    .table_hide_system_modules
+                    .get("p_memory")
+                    .copied()
+                    .unwrap_or(false);
+                table.retain_rows(|index, _| {
+                    let key = details
+                        .memory
                         .row_keys
                         .get(index)
-                        .cloned()
-                        .unwrap_or_else(|| index.to_string());
-                    let keep = key
+                        .map(String::as_str)
+                        .unwrap_or("");
+                    let record = key
                         .parse::<usize>()
                         .ok()
-                        .and_then(|index| details.memory_records.get(index))
-                        .is_none_or(|record| {
-                            (!self.memory_hide_uncommitted || record.state == "MEM_COMMIT")
-                                && (!self.memory_hide_non_exec || record.protect & EXECUTABLE != 0)
-                                && (!self.memory_hide_non_module || record.kind == "MEM_IMAGE")
-                        });
-                    if keep {
-                        rows.push(row.clone());
-                        keys.push(key);
-                    }
-                }
-                table.rows = rows;
-                table.row_keys = keys;
+                        .and_then(|index| details.memory_records.get(index));
+                    crate::domain::process_details::memory_row_visible(
+                        record,
+                        self.memory_hide_uncommitted,
+                        self.memory_hide_non_exec,
+                        self.memory_hide_non_module,
+                        self.memory_hide_free,
+                        hide_system,
+                    )
+                });
                 Some(table)
             }
             _ => None,

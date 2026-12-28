@@ -845,6 +845,9 @@ impl App {
         config.ui.memory_hide_uncommitted = self.memory_hide_uncommitted;
         config.ui.memory_hide_non_exec = self.memory_hide_non_exec;
         config.ui.memory_hide_non_module = self.memory_hide_non_module;
+        config.ui.memory_hide_free = self.memory_hide_free;
+        config.ui.thread_highlight_non_module = self.thread_highlight_non_module;
+        config.ui.thread_non_module_only = self.thread_non_module_only;
         config.ui.last_property_tab = self.last_property_tab;
         config.ui.network_auto_refresh = self.network_auto_refresh;
         config.ui.table_hide_system_modules = self.table_hide_system_modules.clone();
@@ -1659,10 +1662,14 @@ impl Default for App {
             proc_hide_system: config.hide_system_processes,
             proc_brute_pid: config.brute_force_pid,
             thread_hide_system_module: config.ui.thread_hide_system_module,
+            thread_highlight_non_module: config.ui.thread_highlight_non_module,
+            thread_non_module_only: config.ui.thread_non_module_only,
+            handle_kind_filters: HashMap::new(),
             module_hide_system_module: config.ui.module_hide_system_module,
             memory_hide_uncommitted: config.ui.memory_hide_uncommitted,
             memory_hide_non_exec: config.ui.memory_hide_non_exec,
             memory_hide_non_module: config.ui.memory_hide_non_module,
+            memory_hide_free: config.ui.memory_hide_free,
             table_hide_system_modules: config.ui.table_hide_system_modules.clone(),
             gui_global_hooks_only: false,
             module_signature_overrides: HashMap::new(),

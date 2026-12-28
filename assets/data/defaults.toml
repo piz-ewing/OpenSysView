@@ -181,6 +181,9 @@ memory_hide_uncommitted = true
 memory_hide_non_exec = false
 # 内存列表隐藏非模块区域。
 memory_hide_non_module = false
+memory_hide_free = false
+thread_highlight_non_module = true
+thread_non_module_only = false
 # 进程属性窗口默认标签页。
 last_property_tab = 0
 # 网络页自动刷新。

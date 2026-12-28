@@ -4,6 +4,14 @@ use super::*;
 
 use crate::domain::signature;
 
+fn paths_file_name(path: &str) -> String {
+    path.rsplit(['\\', '/'])
+        .next()
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or(path)
+        .to_owned()
+}
+
 impl App {
     pub(super) fn open_env_edit_dialog(
         &mut self,
@@ -959,18 +967,14 @@ impl App {
                 rows.push(row.clone());
                 continue;
             };
-            let keep = (!self.memory_hide_uncommitted || record.state == "MEM_COMMIT")
-                && (!self.memory_hide_non_exec || record.protect & 0xF0 != 0)
-                && (!self.memory_hide_non_module || record.kind == "MEM_IMAGE")
-                && (!hide_system
-                    || record.module.trim().is_empty()
-                    || !record
-                        .module
-                        .trim()
-                        .replace('/', "\\")
-                        .to_ascii_lowercase()
-                        .starts_with("c:\\windows\\"));
-            if keep {
+            if crate::domain::process_details::memory_row_visible(
+                Some(record),
+                self.memory_hide_uncommitted,
+                self.memory_hide_non_exec,
+                self.memory_hide_non_module,
+                self.memory_hide_free,
+                hide_system,
+            ) {
                 rows.push(row.clone());
             }
         }
@@ -1011,6 +1015,12 @@ impl App {
                 ui.request_repaint();
                 true
             }
+            "隐藏释放区域" => {
+                self.memory_hide_free = !self.memory_hide_free;
+                self.save_config();
+                ui.request_repaint();
+                true
+            }
             "查看内存" => {
                 if let Some(record) = record {
                     self.open_memrw_at(ui, Some(pid), Some(record.address));
@@ -1020,8 +1030,65 @@ impl App {
                 }
                 true
             }
+            "OEP对比" => {
+                let Some(record) = record else {
+                    self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+                    return true;
+                };
+                let path = record.module.trim();
+                if path.is_empty() {
+                    self.toast = Some(ToastMessage::warn(t!("no_module_path").to_string()));
+                    return true;
+                }
+                let base = if record.kind == "MEM_IMAGE" {
+                    record.base
+                } else {
+                    record.address
+                };
+                self.open_oep_compare_dialog(ui, pid, path, base, paths_file_name(path));
+                true
+            }
+            "转储为PE" => {
+                let Some(record) = record else {
+                    self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+                    return true;
+                };
+                let mut dump_base = None;
+                let candidates: Vec<u64> = if record.kind == "MEM_IMAGE" {
+                    vec![record.base, record.address]
+                } else {
+                    vec![record.address, record.base]
+                };
+                for candidate in candidates {
+                    if candidate != 0
+                        && crate::windows::process::process_ops::remote_pe_base_info(pid, candidate)
+                            .is_ok()
+                    {
+                        dump_base = Some(candidate);
+                        break;
+                    }
+                }
+                let Some(base) = dump_base else {
+                    self.toast = Some(ToastMessage::warn(t!("invalid_pe_region").to_string()));
+                    return true;
+                };
+                let name = if record.module.trim().is_empty() {
+                    record.area.clone()
+                } else {
+                    paths_file_name(record.module.trim())
+                };
+                self.open_dump_module_pe_dialog(ui, pid, base, name);
+                true
+            }
             "查看进程页表" => {
-                self.kernel_mode_action(KernelAction::ViewProcessPageTable, &format!("PID {pid}"));
+                if crate::windows::kernel::driver_control::driver_available() {
+                    self.kernel_mode_action(
+                        KernelAction::ViewProcessPageTable,
+                        &format!("PID {pid}"),
+                    );
+                } else {
+                    self.toast = Some(ToastMessage::warn(t!("kernel_driver_required").to_string()));
+                }
                 true
             }
             "Dump内存" => {
@@ -1114,6 +1181,14 @@ impl App {
                     .map(|record| record.module.trim())
                     .unwrap_or("");
                 self.ctx_show_in_explorer(path);
+                true
+            }
+            "定位到文件管理" => {
+                let path = record
+                    .as_ref()
+                    .map(|record| record.module.trim())
+                    .unwrap_or("");
+                self.locate_in_file_manager(path);
                 true
             }
             "属性" => {
@@ -1214,9 +1289,22 @@ impl App {
             .iter()
             .map(|(name, _)| tr(name).into_owned())
             .collect();
-        let mut rows = details.handles.rows.clone();
-        if self.handle_hide_unnamed {
-            rows.retain(|row| row.get(1).is_some_and(|name| !name.trim().is_empty()));
+        let handle_kind = self.handle_kind_filters.get(host).cloned().flatten();
+        let mut rows = Vec::new();
+        for (index, row) in details.handles.rows.iter().enumerate() {
+            let record = details
+                .handles
+                .row_keys
+                .get(index)
+                .and_then(|key| key.parse::<usize>().ok())
+                .and_then(|index| details.handle_records.get(index));
+            if crate::domain::process_details::handle_row_visible(
+                record,
+                self.handle_hide_unnamed,
+                handle_kind.as_deref(),
+            ) {
+                rows.push(row.clone());
+            }
         }
         Some(self.project_host_table(host, headers, rows))
     }
@@ -1358,6 +1446,33 @@ impl App {
         }
     }
 
+    pub(super) fn thread_rows_for_host(
+        &self,
+        host: &str,
+    ) -> Option<(Vec<String>, Vec<Vec<String>>)> {
+        let pid = prop_pid(host)?;
+        let details = self.proc_details.get(&pid)?;
+        let mut table = details.threads.as_ref().clone();
+        table.retain_rows(|index, row| {
+            crate::domain::process_details::thread_row_visible(
+                row,
+                details
+                    .threads
+                    .row_classes
+                    .get(index)
+                    .and_then(|class| class.as_deref()),
+                self.thread_hide_system_module,
+                self.thread_non_module_only,
+            )
+        });
+        let headers = table
+            .columns
+            .iter()
+            .map(|(title, _)| tr(title).into_owned())
+            .collect();
+        Some(self.project_host_table(host, headers, table.rows))
+    }
+
     pub(super) fn handle_thread_ctx(
         &mut self,
         ui: &mut Ui<'_>,
@@ -1365,12 +1480,13 @@ impl App {
         label: &str,
         cells: &[String],
     ) -> bool {
+        use crate::domain::process_details::{THREAD_COL_ADDRESS, THREAD_COL_PATH, THREAD_COL_TID};
         let pid = prop_pid(host).unwrap_or(0);
         let tid = cells
-            .get(1)
+            .get(THREAD_COL_TID)
             .and_then(|value| value.trim().parse::<u32>().ok());
         let path = cells
-            .get(6)
+            .get(THREAD_COL_PATH)
             .map(|value| value.trim())
             .filter(|value| !value.is_empty() && *value != "-")
             .map(str::to_owned)
@@ -1481,9 +1597,33 @@ impl App {
             }
             "反汇编地址" => {
                 if pid != 0 {
-                    let address = cells.get(5).and_then(|value| parse_hex_address(value));
+                    let address = cells
+                        .get(THREAD_COL_ADDRESS)
+                        .and_then(|value| parse_hex_address(value));
                     self.open_memrw_disasm(ui, Some(pid), address);
                 }
+            }
+            "查看入口内存区域" => {
+                let address = cells
+                    .get(THREAD_COL_ADDRESS)
+                    .and_then(|value| parse_hex_address(value));
+                if let (Some(pid), Some(address)) = ((pid != 0).then_some(pid), address) {
+                    self.open_memrw_at(ui, Some(pid), Some(address));
+                } else {
+                    self.toast = Some(ToastMessage::warn(
+                        t!("thread_entry_address_unavailable").to_string(),
+                    ));
+                }
+            }
+            "高亮非模块线程" => {
+                self.thread_highlight_non_module = !self.thread_highlight_non_module;
+                self.save_config();
+                ui.request_repaint();
+            }
+            "仅显示非模块线程" => {
+                self.thread_non_module_only = !self.thread_non_module_only;
+                self.save_config();
+                ui.request_repaint();
             }
             "不显示系统模块" => {
                 self.thread_hide_system_module = !self.thread_hide_system_module;
@@ -1516,17 +1656,11 @@ impl App {
                 self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
             }
             "复制全部数据" => {
-                let Some(cached) = self.proc_details.get(&pid) else {
+                let Some((_, rows)) = self.thread_rows_for_host(host) else {
                     log::warn!("线程数据尚未加载");
                     self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
                     return true;
                 };
-                let mut rows = cached.threads.rows.clone();
-                if self.thread_hide_system_module {
-                    rows.retain(|row| {
-                        !crate::ui::windows::process_properties::is_system_thread_row(row)
-                    });
-                }
                 let text = rows
                     .iter()
                     .map(|row| row.join("\t"))
@@ -1541,23 +1675,11 @@ impl App {
                     "导出txt" => "txt",
                     _ => "html",
                 };
-                let Some(cached) = self.proc_details.get(&pid) else {
+                let Some((headers, rows)) = self.thread_rows_for_host(host) else {
                     log::warn!("线程数据尚未加载");
                     self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
                     return true;
                 };
-                let headers: Vec<String> = cached
-                    .threads
-                    .columns
-                    .iter()
-                    .map(|(title, _)| tr(title).into_owned())
-                    .collect();
-                let mut rows = cached.threads.rows.clone();
-                if self.thread_hide_system_module {
-                    rows.retain(|row| {
-                        !crate::ui::windows::process_properties::is_system_thread_row(row)
-                    });
-                }
                 self.pending_proc_export = Some((format.to_owned(), headers, rows));
                 let title = t!("export_data").to_string();
                 let filter_name = match format {
@@ -1789,6 +1911,92 @@ impl App {
         true
     }
 
+    pub(crate) fn module_rows_for_pid(
+        &self,
+        pid: u32,
+        mut table: crate::domain::process_details::DetailTable,
+    ) -> crate::domain::process_details::DetailTable {
+        use crate::domain::process_details::{
+            MODULE_COL_PATH, MODULE_COL_SIGNATURE_STATUS, MODULE_COL_SIGNER,
+        };
+        let mut classes = Vec::new();
+        for (index, row) in table.rows.iter_mut().enumerate() {
+            let Some(path) = row.get(MODULE_COL_PATH) else {
+                continue;
+            };
+            let key = (pid, signature::normalize_signature_path(path));
+            if let Some(result) = self.module_signature_overrides.get(&key) {
+                if row.len() <= MODULE_COL_SIGNER {
+                    row.resize(MODULE_COL_SIGNER + 1, String::new());
+                }
+                row[MODULE_COL_SIGNATURE_STATUS] = tr(result.status.label_zh()).into_owned();
+                row[MODULE_COL_SIGNER] = result
+                    .signer
+                    .clone()
+                    .filter(|signer| !signer.trim().is_empty())
+                    .unwrap_or_else(|| "-".into());
+                classes.push((index, result.status.cell_class()));
+            }
+        }
+        for (index, class) in classes {
+            table.set_cell_class(index, MODULE_COL_SIGNATURE_STATUS, Some(class));
+        }
+        table
+    }
+
+    fn open_oep_compare_dialog(
+        &mut self,
+        ui: &mut Ui<'_>,
+        pid: u32,
+        path: &str,
+        base: u64,
+        name: String,
+    ) {
+        let comparison = crate::windows::process::process_ops::compare_module_oep(pid, base, path);
+        let title = format!("{} - PID {pid} - {name}", t!("oep_compare"));
+        self.open_page_dialog(
+            ui,
+            title,
+            crate::ui::windows::PageDialog::OepCompare {
+                pid,
+                name,
+                base,
+                comparison: Box::new(comparison),
+            },
+        );
+    }
+
+    fn open_dump_module_pe_dialog(&mut self, ui: &mut Ui<'_>, pid: u32, base: u64, name: String) {
+        self.next_dialog_id += 1;
+        let dialog_key = format!("dump-pe-{}", self.next_dialog_id);
+        let title = format!(
+            "{} - PID {pid} - {} @ 0x{base:X}",
+            t!("dump_module_pe_dialog"),
+            if name.trim().is_empty() {
+                "-"
+            } else {
+                name.trim()
+            }
+        );
+        self.open_page_dialog(
+            ui,
+            title,
+            crate::ui::windows::PageDialog::DumpModulePe(DumpPeState {
+                pid,
+                base,
+                name,
+                dialog_key,
+                layout: 0,
+                fix_imports: false,
+                fix_relocs: false,
+                saving: false,
+                status: String::new(),
+                status_ok: true,
+                job: None,
+            }),
+        );
+    }
+
     pub(super) fn module_table_data(
         &mut self,
         pid: u32,
@@ -1798,28 +2006,18 @@ impl App {
             crate::domain::process_details::ProcessDetailsScope::MODULES,
         );
         let details = self.proc_details.get(&pid)?;
-        let table = &details.modules;
-        let headers: Vec<String> = table
+        let mut table = self.module_rows_for_pid(pid, details.modules.as_ref().clone());
+        if self.module_hide_system_module {
+            table.retain_rows(|_, row| {
+                !crate::ui::windows::process_properties::is_system_module_row(row)
+            });
+        }
+        let headers = table
             .columns
             .iter()
             .map(|(title, _)| tr(title).into_owned())
             .collect();
-        let mut rows = table.rows.clone();
-        for row in &mut rows {
-            if let Some(path) = row.get(4) {
-                let key = (pid, signature::normalize_signature_path(path));
-                if let Some(result) = self.module_signature_overrides.get(&key) {
-                    if row.len() < 9 {
-                        row.resize(9, String::new());
-                    }
-                    row[8] = tr(result.status.label_zh()).into_owned();
-                }
-            }
-        }
-        if self.module_hide_system_module {
-            rows.retain(|row| !crate::ui::windows::process_properties::is_system_module_row(row));
-        }
-        Some((headers, rows))
+        Some((headers, table.rows))
     }
 
     pub(crate) fn store_module_signature_results(
@@ -1893,34 +2091,18 @@ impl App {
                     return true;
                 }
                 let base = base.unwrap_or(0);
-                self.next_dialog_id += 1;
-                let dialog_key = format!("dump-pe-{}", self.next_dialog_id);
-                let title = format!(
-                    "{} - PID {pid} - {} @ 0x{base:X}",
-                    t!("dump_module_pe_dialog"),
-                    if name.trim().is_empty() {
-                        "-"
-                    } else {
-                        name.trim()
-                    }
-                );
-                self.open_page_dialog(
-                    ui,
-                    title,
-                    crate::ui::windows::PageDialog::DumpModulePe(DumpPeState {
-                        pid,
-                        base,
-                        name,
-                        dialog_key,
-                        layout: 0,
-                        fix_imports: false,
-                        fix_relocs: false,
-                        saving: false,
-                        status: String::new(),
-                        status_ok: true,
-                        job: None,
-                    }),
-                );
+                self.open_dump_module_pe_dialog(ui, pid, base, name);
+            }
+            "OEP对比" => {
+                let Some(base) = base.filter(|base| *base != 0) else {
+                    self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+                    return true;
+                };
+                if path.is_empty() {
+                    self.toast = Some(ToastMessage::warn(t!("no_module_path").to_string()));
+                    return true;
+                }
+                self.open_oep_compare_dialog(ui, pid, path, base, paths_file_name(path));
             }
             "卸载模块" => {
                 if !self.ui_guard(label, params.require_address(2, "模块基址").map(|_| ())) {

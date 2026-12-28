@@ -70,6 +70,38 @@ impl DetailTable {
     pub fn is_empty(&self) -> bool {
         self.rows.is_empty()
     }
+
+    /// Retains rows by predicate while keeping every parallel row array aligned.
+    pub fn retain_rows(&mut self, mut keep: impl FnMut(usize, &[String]) -> bool) {
+        let had_keys = !self.row_keys.is_empty();
+        let mut rows = Vec::new();
+        let mut row_classes = Vec::new();
+        let mut cell_classes = Vec::new();
+        let mut depths = Vec::new();
+        let mut row_keys = Vec::new();
+        for (index, row) in self.rows.iter().enumerate() {
+            if !keep(index, row) {
+                continue;
+            }
+            rows.push(row.clone());
+            row_classes.push(self.row_classes.get(index).cloned().flatten());
+            cell_classes.push(self.cell_classes.get(index).cloned().unwrap_or_default());
+            depths.push(self.depths.get(index).copied().unwrap_or(0));
+            if had_keys {
+                row_keys.push(
+                    self.row_keys
+                        .get(index)
+                        .cloned()
+                        .unwrap_or_else(|| index.to_string()),
+                );
+            }
+        }
+        self.rows = rows;
+        self.row_classes = row_classes;
+        self.cell_classes = cell_classes;
+        self.depths = depths;
+        self.row_keys = row_keys;
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -106,12 +138,95 @@ pub struct HandleInfo {
 pub struct MemoryInfo {
     pub address: u64,
     pub size: u64,
+    pub base: u64,
     pub protect: u32,
     pub state: String,
     pub kind: String,
+    pub area: String,
     pub module: String,
 }
 
+pub fn memory_row_visible(
+    record: Option<&MemoryInfo>,
+    hide_uncommitted: bool,
+    hide_non_exec: bool,
+    hide_non_module: bool,
+    hide_free: bool,
+    hide_system_modules: bool,
+) -> bool {
+    let Some(record) = record else {
+        return true;
+    };
+    if hide_uncommitted && record.state != "MEM_COMMIT" {
+        return false;
+    }
+    if hide_free && record.state == "MEM_FREE" {
+        return false;
+    }
+    if hide_non_exec && record.protect & 0xF0 == 0 {
+        return false;
+    }
+    if hide_non_module && record.kind != "MEM_IMAGE" {
+        return false;
+    }
+    if hide_system_modules {
+        let module = record.module.trim().replace('/', "\\").to_ascii_lowercase();
+        if module.starts_with("c:\\windows\\") {
+            return false;
+        }
+    }
+    true
+}
+pub fn is_private_executable(record: &MemoryInfo) -> bool {
+    record.state == "MEM_COMMIT" && record.kind == "MEM_PRIVATE" && record.protect & 0xF0 != 0
+}
+
+pub fn thread_is_system(row: &[String]) -> bool {
+    let path = row
+        .get(THREAD_COL_PATH)
+        .map(|value| value.trim().replace('/', "\\").to_ascii_lowercase())
+        .unwrap_or_default();
+    let company = row
+        .get(THREAD_COL_COMPANY)
+        .map(|value| value.trim().to_ascii_lowercase())
+        .unwrap_or_default();
+    path.starts_with("c:\\windows\\") || company.contains("microsoft")
+}
+
+pub fn thread_row_visible(
+    row: &[String],
+    row_class: Option<&str>,
+    hide_system: bool,
+    only_non_module: bool,
+) -> bool {
+    if hide_system && thread_is_system(row) {
+        return false;
+    }
+    if only_non_module
+        && !row_class.is_some_and(|class| {
+            class
+                .split_whitespace()
+                .any(|token| token == "row-non-module")
+        })
+    {
+        return false;
+    }
+    true
+}
+
+pub fn handle_row_visible(
+    record: Option<&HandleInfo>,
+    hide_unnamed: bool,
+    kind: Option<&str>,
+) -> bool {
+    let Some(record) = record else {
+        return true;
+    };
+    if hide_unnamed && record.name.trim().is_empty() {
+        return false;
+    }
+    kind.is_none_or(|kind| record.kind == kind)
+}
 #[derive(Clone, Debug)]
 pub struct Tcp4Connection {
     pub local_addr: u32,
@@ -625,6 +740,12 @@ pub fn basic_table() -> DetailTable {
     DetailTable::new(&[("名称", 170.0), ("值", 520.0)], &[])
 }
 
+pub const THREAD_COL_TID: usize = 1;
+pub const THREAD_COL_ADDRESS: usize = 5;
+pub const THREAD_COL_PATH: usize = 6;
+pub const THREAD_COL_COMPANY: usize = 7;
+pub const THREAD_COL_ENTRY_REGION: usize = 9;
+
 pub fn threads_table() -> DetailTable {
     DetailTable::new(
         &[
@@ -637,10 +758,24 @@ pub fn threads_table() -> DetailTable {
             ("路径", 300.0),
             ("公司", 140.0),
             ("描述", 220.0),
+            ("入口区域", 220.0),
         ],
         &[0, 1, 5],
     )
 }
+
+pub const MODULE_COL_INDEX: usize = 0;
+pub const MODULE_COL_NAME: usize = 1;
+pub const MODULE_COL_BASE: usize = 2;
+pub const MODULE_COL_SIZE: usize = 3;
+pub const MODULE_COL_PATH: usize = 4;
+pub const MODULE_COL_DESCRIPTION: usize = 5;
+pub const MODULE_COL_VERSION: usize = 6;
+pub const MODULE_COL_COMPANY: usize = 7;
+pub const MODULE_COL_SIGNATURE_STATUS: usize = 8;
+pub const MODULE_COL_SIGNER: usize = 9;
+pub const MODULE_COL_MODIFIED: usize = 10;
+pub const MODULE_COL_LOAD_TIME: usize = 11;
 
 pub fn modules_table() -> DetailTable {
     DetailTable::new(
@@ -654,6 +789,9 @@ pub fn modules_table() -> DetailTable {
             ("版本", 90.0),
             ("公司名", 110.0),
             ("签名状态", 88.0),
+            ("签名者", 160.0),
+            ("文件修改时间", 150.0),
+            ("加载时间", 150.0),
         ],
         &[2, 3],
     )
@@ -806,11 +944,128 @@ pub fn thread_peb_table() -> DetailTable {
 pub fn thread_stack_table() -> DetailTable {
     DetailTable::new(
         &[
-            ("序号", 52.0),
-            ("地址", 150.0),
-            ("别名显示", 230.0),
-            ("路径", 420.0),
+            ("偏移", 80.0),
+            ("地址", 230.0),
+            ("符号显示", 170.0),
+            ("附加信息", 280.0),
         ],
-        &[0, 1],
+        &[0, 2],
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn memory(state: &str, kind: &str, protect: u32) -> MemoryInfo {
+        MemoryInfo {
+            address: 0x1000,
+            size: 0x1000,
+            base: 0x1000,
+            protect,
+            state: state.into(),
+            kind: kind.into(),
+            area: "area".into(),
+            module: String::new(),
+        }
+    }
+
+    #[test]
+    fn memory_filter_combinations_and_private_exec_classification() {
+        let free = memory("MEM_FREE", "-", 0);
+        let private_exec = memory("MEM_COMMIT", "MEM_PRIVATE", 0x40);
+        let private_read = memory("MEM_COMMIT", "MEM_PRIVATE", 0x04);
+        let image_exec = memory("MEM_COMMIT", "MEM_IMAGE", 0x20);
+        assert!(is_private_executable(&private_exec));
+        assert!(!is_private_executable(&private_read));
+        assert!(!is_private_executable(&image_exec));
+        assert!(!memory_row_visible(
+            Some(&free),
+            true,
+            false,
+            false,
+            false,
+            false
+        ));
+        assert!(memory_row_visible(
+            Some(&free),
+            false,
+            false,
+            false,
+            false,
+            false
+        ));
+        assert!(!memory_row_visible(
+            Some(&free),
+            false,
+            false,
+            false,
+            true,
+            false
+        ));
+        assert!(memory_row_visible(
+            Some(&private_read),
+            false,
+            false,
+            false,
+            false,
+            false
+        ));
+        assert!(!memory_row_visible(
+            Some(&private_read),
+            false,
+            true,
+            false,
+            false,
+            false
+        ));
+        assert!(memory_row_visible(
+            Some(&image_exec),
+            false,
+            false,
+            true,
+            false,
+            false
+        ));
+        assert!(!memory_row_visible(
+            Some(&private_exec),
+            false,
+            false,
+            true,
+            false,
+            false
+        ));
+    }
+
+    #[test]
+    fn thread_and_handle_filter_helpers() {
+        let mut row = vec![String::new(); 10];
+        row[THREAD_COL_PATH] = "C:\\Windows\\System32\\ntdll.dll".into();
+        row[THREAD_COL_COMPANY] = "Microsoft Corporation".into();
+        assert!(thread_is_system(&row));
+        assert!(!thread_row_visible(&row, None, true, false));
+        let mut external = vec![String::new(); 10];
+        external[THREAD_COL_PATH] = "C:\\Tools\\evil.exe".into();
+        assert!(!thread_row_visible(&external, None, false, true));
+        assert!(thread_row_visible(
+            &external,
+            Some("row-non-module"),
+            false,
+            true
+        ));
+        let handle = HandleInfo {
+            kind: "File".into(),
+            name: "x".into(),
+            handle: 4,
+            access: 1,
+            object: 2,
+        };
+        assert!(handle_row_visible(Some(&handle), false, Some("File")));
+        assert!(!handle_row_visible(Some(&handle), false, Some("Event")));
+        let unnamed = HandleInfo {
+            name: String::new(),
+            ..handle.clone()
+        };
+        assert!(!handle_row_visible(Some(&unnamed), true, None));
+    }
 }

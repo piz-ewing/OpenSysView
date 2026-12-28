@@ -592,6 +592,10 @@ pub(crate) fn request_disconnect() {
 /// 是否仍使用内置 stub 后端；接入真实驱动时改为 `false` 并替换 `backend()`。
 const STUB_DRIVER_BACKEND: bool = true;
 
+pub(crate) fn driver_available() -> bool {
+    !STUB_DRIVER_BACKEND
+}
+
 /// 当前后端实现的唯一工厂；接入真实驱动时只需替换此函数并关闭 `STUB_DRIVER_BACKEND`。
 fn backend() -> DriverControlStub {
     DriverControlStub

@@ -46,6 +46,12 @@ pub enum PageDialog {
         rows: Vec<(String, String)>,
     },
     ChooseColumns(Box<ChooseColumnsState>),
+    OepCompare {
+        pid: u32,
+        name: String,
+        base: u64,
+        comparison: Box<crate::domain::pe_oep::OepComparison>,
+    },
 }
 
 fn dialog_key(host: cpui::Window) -> (&'static str, cpui::Window) {
@@ -135,7 +141,133 @@ impl App {
             PageDialog::WinCheckSec { path, rows } => self.winchecksec_dialog(ui, path, rows),
             PageDialog::PeDetect { path, rows } => self.pe_detect_dialog(ui, path, rows),
             PageDialog::ChooseColumns(state) => self.choose_columns_dialog(ui, state),
+            PageDialog::OepCompare {
+                pid,
+                name,
+                base,
+                comparison,
+            } => self.oep_compare_dialog(ui, *pid, name, *base, comparison),
         }
+    }
+
+    fn oep_compare_dialog(
+        &mut self,
+        ui: &mut Ui<'_>,
+        pid: u32,
+        name: &str,
+        base: u64,
+        comparison: &crate::domain::pe_oep::OepComparison,
+    ) -> bool {
+        use crate::domain::pe_oep::{OepConclusion, section_for_rva};
+        let mut close = false;
+        let format_bytes = |bytes: &[u8]| {
+            bytes
+                .iter()
+                .map(|byte| format!("{byte:02X}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let conclusion = match comparison.conclusion {
+            OepConclusion::Match => t!("oep_match").to_string(),
+            OepConclusion::EntryRvaMismatch => t!("oep_rva_diff").to_string(),
+            OepConclusion::EntryBytesMismatch => t!("oep_bytes_diff").to_string(),
+            OepConclusion::Unreadable => t!("oep_unreadable").to_string(),
+        };
+        let disk_rva = comparison
+            .disk
+            .entry_rva
+            .map(|rva| format!("0x{rva:X}"))
+            .unwrap_or_else(|| "-".into());
+        let memory_rva = comparison
+            .memory
+            .entry_rva
+            .map(|rva| format!("0x{rva:X}"))
+            .unwrap_or_else(|| "-".into());
+        let runtime_entry = comparison
+            .memory
+            .entry_rva
+            .map(|rva| format!("0x{:X}", base.wrapping_add(u64::from(rva))))
+            .unwrap_or_else(|| "-".into());
+        let section = comparison
+            .memory
+            .entry_rva
+            .and_then(|rva| section_for_rva(&comparison.memory.sections, rva))
+            .or_else(|| {
+                comparison
+                    .disk
+                    .entry_rva
+                    .and_then(|rva| section_for_rva(&comparison.disk.sections, rva))
+            })
+            .unwrap_or("-")
+            .to_owned();
+        let disk_bytes = if let Some(error) = &comparison.disk.bytes_error {
+            format!("- ({error})")
+        } else if comparison.disk.bytes.is_empty() {
+            "-".into()
+        } else {
+            format_bytes(&comparison.disk.bytes)
+        };
+        let memory_bytes = if let Some(error) = &comparison.memory.bytes_error {
+            format!("- ({error})")
+        } else if comparison.memory.bytes.is_empty() {
+            "-".into()
+        } else {
+            format_bytes(&comparison.memory.bytes)
+        };
+        let row = |ui: &mut Ui<'_>, label: String, value: String, color: Option<cpui::Color>| {
+            ui.row().w_fill().gap(8).items_start().children(|ui| {
+                ui.text(label).w(150.0);
+                if let Some(color) = color {
+                    ui.text(value).text_color(color);
+                } else {
+                    ui.text(value);
+                }
+            });
+        };
+        ui.column().w_fill().gap(6).children(|ui| {
+            let ok_color = ui.theme().success;
+            let warning_color = ui.theme().warning;
+            let danger_color = ui.theme().danger;
+            ui.text(format!("PID {pid} · {name} @ 0x{base:X}"));
+            row(
+                ui,
+                t!("oep_conclusion").to_string(),
+                conclusion,
+                Some(match comparison.conclusion {
+                    OepConclusion::Match => ok_color,
+                    OepConclusion::Unreadable => warning_color,
+                    _ => danger_color,
+                }),
+            );
+            row(ui, t!("oep_disk_rva").to_string(), disk_rva, None);
+            row(ui, t!("oep_memory_rva").to_string(), memory_rva, None);
+            row(ui, t!("oep_runtime_entry").to_string(), runtime_entry, None);
+            row(ui, t!("oep_section").to_string(), section, None);
+            if let Some(error) = &comparison.disk.error {
+                row(
+                    ui,
+                    t!("oep_disk_error").to_string(),
+                    error.clone(),
+                    Some(warning_color),
+                );
+            }
+            if let Some(error) = &comparison.memory.error {
+                row(
+                    ui,
+                    t!("oep_memory_error").to_string(),
+                    error.clone(),
+                    Some(warning_color),
+                );
+            }
+            row(ui, t!("oep_disk_bytes").to_string(), disk_bytes, None);
+            row(ui, t!("oep_memory_bytes").to_string(), memory_bytes, None);
+            ui.row().w_fill().justify_end().children(|ui| {
+                if ui.button(t!("close")).primary().clicked() {
+                    close = true;
+                }
+            });
+        });
+        close
     }
 
     fn add_atom_dialog(&mut self, ui: &mut Ui<'_>, name: &mut String) -> bool {
@@ -961,6 +1093,10 @@ impl App {
                             let mut changed = false;
                             if self.memory_hide_uncommitted && record.state != "MEM_COMMIT" {
                                 self.memory_hide_uncommitted = false;
+                                changed = true;
+                            }
+                            if self.memory_hide_free && record.state == "MEM_FREE" {
+                                self.memory_hide_free = false;
                                 changed = true;
                             }
                             if self.memory_hide_non_exec && record.protect & 0xF0 == 0 {

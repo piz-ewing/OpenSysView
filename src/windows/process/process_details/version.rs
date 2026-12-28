@@ -10,6 +10,15 @@ pub(crate) fn file_version_info(path: &str) -> VersionInfo {
         return VersionInfo::default();
     }
     let metadata = fs::metadata(path).ok();
+    let modified_text = metadata
+        .as_ref()
+        .and_then(|meta| meta.modified().ok())
+        .map(|time| {
+            crate::windows::format_local_filetime_dash(
+                crate::domain::time::system_time_to_filetime_ticks(time),
+            )
+        })
+        .unwrap_or_default();
     let stamp = metadata.as_ref().map(|meta| {
         let modified = meta
             .modified()
@@ -39,7 +48,8 @@ pub(crate) fn file_version_info(path: &str) -> VersionInfo {
             return info.clone();
         }
         drop(guard);
-        let info = load_file_version_info(path);
+        let mut info = load_file_version_info(path);
+        info.modified = modified_text;
         let mut guard = cache.lock().unwrap_or_else(|error| error.into_inner());
         if guard.entries.contains_key(&key) {
             guard.order.retain(|entry| entry != &key);
@@ -55,7 +65,9 @@ pub(crate) fn file_version_info(path: &str) -> VersionInfo {
         guard.entries.insert(key, (size, modified, info.clone()));
         return info;
     }
-    load_file_version_info(path)
+    let mut info = load_file_version_info(path);
+    info.modified = modified_text;
+    info
 }
 
 pub(crate) fn load_file_version_info(path: &str) -> VersionInfo {

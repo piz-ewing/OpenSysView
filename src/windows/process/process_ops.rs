@@ -1,7 +1,7 @@
 //! 进程控制：结束、挂起/恢复、重启、转储以及进程内存读写。
 use core::ffi::c_void;
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Read, Seek, SeekFrom};
 use std::mem::{self, size_of};
 use std::os::windows::io::AsRawHandle;
 use std::path::Path;
@@ -884,6 +884,197 @@ pub fn dump_module_pe(pid: u32, base: u64) -> io::Result<Vec<u8>> {
     dump_module_pe_with_options(pid, base, 0, false, false)
 }
 
+fn oep_sections(
+    sections: &[crate::windows::system::pe_layout::PeSection],
+) -> Vec<crate::domain::pe_oep::OepSection> {
+    sections
+        .iter()
+        .map(|section| crate::domain::pe_oep::OepSection {
+            name: section.name.clone(),
+            virtual_address: section.virtual_address,
+            span: section.span(),
+        })
+        .collect()
+}
+
+fn read_file_exact_at(file: &mut File, offset: u64, len: usize) -> io::Result<Vec<u8>> {
+    file.seek(SeekFrom::Start(offset))?;
+    let mut bytes = vec![0u8; len];
+    file.read_exact(&mut bytes)?;
+    Ok(bytes)
+}
+
+fn disk_oep_side(path: &str) -> crate::domain::pe_oep::OepSide {
+    use crate::domain::pe_oep::OepSide;
+    let mut side = OepSide::default();
+    let path = path.trim();
+    if path.is_empty() {
+        side.error = Some("module path is empty".into());
+        return side;
+    }
+    let mut file = match File::open(path) {
+        Ok(file) => file,
+        Err(error) => {
+            side.error = Some(error.to_string());
+            return side;
+        }
+    };
+    let parsed = (|| -> io::Result<(u32, u64, Vec<crate::windows::system::pe_layout::PeSection>, u32)> {
+        let dos = read_file_exact_at(&mut file, 0, 0x40)?;
+        let pe_offset = crate::windows::system::pe_layout::pe_offset(&dos)
+            .ok_or_else(|| io::Error::other("invalid DOS header"))?;
+        let header = read_file_exact_at(&mut file, u64::from(pe_offset), 24)?;
+        let header = crate::windows::system::pe_layout::parse_pe_header(&header)
+            .ok_or_else(|| io::Error::other("invalid PE signature"))?;
+        let optional_size = header.optional_size as usize;
+        if optional_size < 64 || optional_size > 0x1000 {
+            return Err(io::Error::other("invalid optional header size"));
+        }
+        let optional =
+            read_file_exact_at(&mut file, u64::from(pe_offset) + 24, optional_size)?;
+        let optional = crate::windows::system::pe_layout::parse_optional(&optional)
+            .ok_or_else(|| io::Error::other("unsupported optional header"))?;
+        let count = (header.section_count as usize).min(1024);
+        let table = read_file_exact_at(
+            &mut file,
+            u64::from(pe_offset) + 24 + optional_size as u64,
+            count * 40,
+        )?;
+        let sections = crate::windows::system::pe_layout::parse_sections(&table, count);
+        Ok((optional.entry_point, optional.image_base, sections, optional.size_of_headers))
+    })();
+    let (entry_rva, image_base, sections, headers_size) = match parsed {
+        Ok(parsed) => parsed,
+        Err(error) => {
+            side.error = Some(error.to_string());
+            return side;
+        }
+    };
+    side.entry_rva = Some(entry_rva);
+    side.image_base = Some(image_base);
+    side.sections = oep_sections(&sections);
+    let file_offset = if (entry_rva as usize) < headers_size as usize {
+        Some(u64::from(entry_rva))
+    } else {
+        sections
+            .iter()
+            .find(|section| {
+                entry_rva >= section.virtual_address
+                    && u64::from(entry_rva)
+                        < u64::from(section.virtual_address)
+                            .saturating_add(u64::from(section.raw_size))
+            })
+            .map(|section| {
+                u64::from(section.raw_pointer) + u64::from(entry_rva - section.virtual_address)
+            })
+    };
+    match file_offset {
+        Some(offset) => match read_file_exact_at(&mut file, offset, 32) {
+            Ok(bytes) => side.bytes = bytes,
+            Err(error) => side.bytes_error = Some(error.to_string()),
+        },
+        None => side.bytes_error = Some("entry point is outside file-backed sections".into()),
+    }
+    side
+}
+
+fn remote_pe_sections(
+    process: &Handle,
+    base: u64,
+) -> io::Result<(u32, u64, Vec<crate::domain::pe_oep::OepSection>)> {
+    let dos = read_remote_bytes(process, base, 0x40)?;
+    let pe_offset = crate::windows::system::pe_layout::pe_offset(&dos)
+        .ok_or_else(|| io::Error::other("invalid DOS header"))?;
+    let header = read_remote_bytes(process, base.wrapping_add(u64::from(pe_offset)), 24)?;
+    let header = crate::windows::system::pe_layout::parse_pe_header(&header)
+        .ok_or_else(|| io::Error::other("invalid PE signature"))?;
+    let optional_size = header.optional_size as usize;
+    if optional_size < 64
+        || optional_size > 0x1000
+        || header.section_count == 0
+        || header.section_count > 1024
+    {
+        return Err(io::Error::other("invalid PE header sizes"));
+    }
+    let optional = read_remote_bytes(
+        process,
+        base.wrapping_add(u64::from(pe_offset) + 24),
+        optional_size,
+    )?;
+    let optional = crate::windows::system::pe_layout::parse_optional(&optional)
+        .ok_or_else(|| io::Error::other("unsupported optional header"))?;
+    let count = header.section_count as usize;
+    let table = read_remote_bytes(
+        process,
+        base.wrapping_add(u64::from(pe_offset) + 24 + optional_size as u64),
+        count * 40,
+    )?;
+    let sections = crate::windows::system::pe_layout::parse_sections(&table, count);
+    Ok((
+        optional.entry_point,
+        optional.image_base,
+        oep_sections(&sections),
+    ))
+}
+
+fn remote_oep_side(pid: u32, base: u64) -> crate::domain::pe_oep::OepSide {
+    use crate::domain::pe_oep::OepSide;
+    let mut side = OepSide::default();
+    let process = match unsafe {
+        Handle::new(OpenProcess(
+            PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_QUERY_LIMITED_INFORMATION,
+            0,
+            pid,
+        ))
+    } {
+        Ok(handle) => handle,
+        Err(error) => {
+            side.error = Some(error.to_string());
+            return side;
+        }
+    };
+    let (entry_rva, image_base, sections) = match remote_pe_sections(&process, base) {
+        Ok(parsed) => parsed,
+        Err(error) => {
+            side.error = Some(error.to_string());
+            return side;
+        }
+    };
+    side.entry_rva = Some(entry_rva);
+    side.image_base = Some(image_base);
+    side.sections = sections;
+    match read_remote_bytes(&process, base.wrapping_add(u64::from(entry_rva)), 32) {
+        Ok(bytes) => side.bytes = bytes,
+        Err(error) => side.bytes_error = Some(error.to_string()),
+    }
+    side
+}
+
+pub fn compare_module_oep(
+    pid: u32,
+    base: u64,
+    disk_path: &str,
+) -> crate::domain::pe_oep::OepComparison {
+    crate::domain::pe_oep::compare(disk_oep_side(disk_path), remote_oep_side(pid, base))
+}
+
+pub fn remote_pe_base_info(pid: u32, base: u64) -> Result<Option<(u32, u64)>, String> {
+    if base == 0 {
+        return Err("invalid PE base".into());
+    }
+    let process = unsafe {
+        Handle::new(OpenProcess(
+            PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_QUERY_LIMITED_INFORMATION,
+            0,
+            pid,
+        ))
+    }
+    .map_err(|error| error.to_string())?;
+    let (entry_rva, image_base, _) =
+        remote_pe_sections(&process, base).map_err(|error| error.to_string())?;
+    Ok(Some((entry_rva, image_base)))
+}
+
 unsafe fn signer_name_from_verify_state(state_data: HANDLE) -> Option<String> {
     if state_data.is_null() {
         return None;
@@ -1040,7 +1231,19 @@ pub fn verify_file_signature(path: &str) -> signature::SignatureResult {
     }
 }
 
-pub fn memory_region_for(pid: u32, address: u64) -> Option<String> {
+#[derive(Clone, Debug, Default)]
+#[allow(dead_code)]
+pub struct MemoryRegionInfo {
+    pub base: u64,
+    pub size: u64,
+    pub allocation_base: u64,
+    pub protect: u32,
+    pub state: u32,
+    pub kind: u32,
+    pub module_path: String,
+}
+
+pub fn memory_region_info(pid: u32, address: u64) -> Option<MemoryRegionInfo> {
     unsafe {
         let raw = OpenProcess(
             PROCESS_QUERY_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ,
@@ -1064,25 +1267,42 @@ pub fn memory_region_for(pid: u32, address: u64) -> Option<String> {
         if written == 0 {
             return None;
         }
-        if mbi.Type != MEM_IMAGE && mbi.Type != MEM_MAPPED {
-            return None;
-        }
-        let mut buffer = vec![0u16; 1024];
-        let len = GetMappedFileNameW(
-            handle.0,
-            address as *const c_void,
-            buffer.as_mut_ptr(),
-            buffer.len() as u32,
-        );
-        if len == 0 {
-            return None;
-        }
-        let nt_path = String::from_utf16_lossy(&buffer[..len as usize]);
-        let map = crate::windows::process::process_details::dos_device_map();
-        Some(crate::windows::process::process_details::nt_to_dos_path(
-            &nt_path, &map,
-        ))
+        let module_path = if mbi.Type == MEM_IMAGE || mbi.Type == MEM_MAPPED {
+            let mut buffer = vec![0u16; 1024];
+            let len = GetMappedFileNameW(
+                handle.0,
+                address as *const c_void,
+                buffer.as_mut_ptr(),
+                buffer.len() as u32,
+            );
+            if len > 0 {
+                let nt_path = String::from_utf16_lossy(&buffer[..len as usize]);
+                let map = crate::windows::process::process_details::dos_device_map();
+                crate::windows::process::process_details::nt_to_dos_path(&nt_path, &map)
+            } else {
+                String::new()
+            }
+        } else {
+            String::new()
+        };
+        Some(MemoryRegionInfo {
+            base: mbi.BaseAddress as usize as u64,
+            size: mbi.RegionSize as u64,
+            allocation_base: mbi.AllocationBase as usize as u64,
+            protect: mbi.Protect,
+            state: mbi.State,
+            kind: mbi.Type,
+            module_path,
+        })
     }
+}
+
+pub fn memory_region_for(pid: u32, address: u64) -> Option<String> {
+    let region = memory_region_info(pid, address)?;
+    if region.kind != MEM_IMAGE && region.kind != MEM_MAPPED {
+        return None;
+    }
+    (!region.module_path.is_empty()).then_some(region.module_path)
 }
 
 pub fn process_bitness(pid: u32) -> u32 {

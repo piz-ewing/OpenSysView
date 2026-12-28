@@ -96,6 +96,79 @@ impl App {
                     || (label == "导出资源..." && !has_bytes)
                     || (label == "导出 PE 图标..." && !has_icon)
             }
+            "p_memory" => {
+                let has_row = cells.is_some();
+                let module_path = cells
+                    .and_then(|cells| cells.get(7))
+                    .map(|value| value.trim())
+                    .filter(|value| !value.is_empty() && *value != "-")
+                    .is_some();
+                let executable = cells
+                    .and_then(|cells| cells.get(3))
+                    .is_some_and(|state| state == "MEM_COMMIT")
+                    && cells
+                        .and_then(|cells| cells.get(2))
+                        .is_some_and(|protect| protect.contains('X'));
+                match label {
+                    "查看内存" | "Dump内存" | "扫描模块内存" | "修改内存属性" => {
+                        !has_row
+                    }
+                    "查看进程页表" => {
+                        !crate::windows::kernel::driver_control::driver_available()
+                    }
+                    "OEP 对比" => !module_path,
+                    "转储为 PE..." => !has_row || !executable,
+                    "扫描文件" | "定位到文件管理" | "定位到资源管理器" | "属性" => {
+                        !module_path
+                    }
+                    _ => false,
+                }
+            }
+            "p_module" => {
+                let base = cells
+                    .and_then(|cells| cells.get(crate::domain::process_details::MODULE_COL_BASE))
+                    .and_then(|value| parse_hex_address(value))
+                    .filter(|address| *address != 0);
+                let path = cells
+                    .and_then(|cells| cells.get(crate::domain::process_details::MODULE_COL_PATH))
+                    .map(|value| value.trim())
+                    .filter(|value| !value.is_empty() && *value != "-")
+                    .is_some();
+                match label {
+                    "OEP 对比" => base.is_none() || !path,
+                    "转储模块 PE" | "转储模块 PE..." | "查看内存" | "卸载模块" => {
+                        base.is_none()
+                    }
+                    "校验签名" | "扫描文件" | "定位到文件管理" | "定位到资源管理器" | "属性" => {
+                        !path
+                    }
+                    _ => false,
+                }
+            }
+            "p_thread" => {
+                let has_row = cells.is_some();
+                let tid = cells
+                    .and_then(|cells| cells.get(crate::domain::process_details::THREAD_COL_TID))
+                    .is_some_and(|value| value.trim().parse::<u32>().is_ok());
+                let address = cells
+                    .and_then(|cells| cells.get(crate::domain::process_details::THREAD_COL_ADDRESS))
+                    .and_then(|value| parse_hex_address(value))
+                    .filter(|address| *address != 0);
+                let path = cells
+                    .and_then(|cells| cells.get(crate::domain::process_details::THREAD_COL_PATH))
+                    .map(|value| value.trim())
+                    .filter(|value| !value.is_empty() && *value != "-")
+                    .is_some();
+                match label {
+                    "挂起线程" | "恢复线程" | "结束线程" | "查看基本信息" | "查看TEB"
+                    | "查看ETHREAD" | "查看线程栈" => !has_row || !tid,
+                    "反汇编地址" | "查看入口内存区域" => address.is_none(),
+                    "扫描文件" | "定位到文件管理" | "定位到资源管理器" | "属性" => {
+                        !path
+                    }
+                    _ => false,
+                }
+            }
             "p_network" => ctx.rows_empty && label == "导出数据",
             "k_av" => {
                 let status = cells
@@ -162,6 +235,9 @@ impl App {
             ("p_memory", "隐藏未提交内存") => Some(self.memory_hide_uncommitted),
             ("p_memory", "隐藏不可执行内存") => Some(self.memory_hide_non_exec),
             ("p_memory", "隐藏非模块内存") => Some(self.memory_hide_non_module),
+            ("p_memory", "隐藏释放区域") => Some(self.memory_hide_free),
+            ("p_thread", "高亮非模块线程") => Some(self.thread_highlight_non_module),
+            ("p_thread", "仅显示非模块线程") => Some(self.thread_non_module_only),
             ("k_port", "动态刷新（1秒）") | ("p_network", "动态刷新（1秒）") => {
                 Some(self.network_auto_refresh)
             }
@@ -181,6 +257,9 @@ impl App {
                 MenuEntry::Item(item) => {
                     if self.table_menu_disabled(ctx.menu_key, &item.action, ctx) {
                         item.enabled = false;
+                        if ctx.menu_key == "p_memory" && item.action == "查看进程页表" {
+                            item.description = Some(t!("kernel_driver_required").to_string());
+                        }
                     }
                     if let Some(checked) = self.table_menu_checked(ctx.menu_key, &item.action) {
                         item.checked = Some(checked);
@@ -393,5 +472,56 @@ mod tests {
         assert!(!item_enabled(&spec, "删除资源..."));
         assert!(!item_enabled(&spec, "导出资源..."));
         assert!(!item_enabled(&spec, "导出 PE 图标..."));
+    }
+
+    #[test]
+    fn memory_menu_has_no_unwired_enabled_items_without_row() {
+        fn collect<'a>(entries: &'a [MenuEntry<String>], out: &mut Vec<&'a MenuItemSpec<String>>) {
+            for entry in entries {
+                match entry {
+                    MenuEntry::Item(item) => out.push(item),
+                    MenuEntry::Submenu { entries, .. } => collect(entries, out),
+                    MenuEntry::Separator => {}
+                }
+            }
+        }
+        let app = App::default();
+        let spec = app.table_menu_spec(&TableMenuContext {
+            menu_key: "p_memory",
+            cells: None,
+            rows_empty: true,
+            empty_table: true,
+        });
+        let mut items = Vec::new();
+        collect(&spec.entries, &mut items);
+        let allowed = [
+            "刷新",
+            "隐藏未提交内存",
+            "隐藏不可执行内存",
+            "隐藏非模块内存",
+            "隐藏释放区域",
+            "不显示系统模块",
+            "定位内存",
+            "复制单格",
+            "复制选中行",
+            "复制全部数据",
+            "导出json",
+            "导出txt",
+            "导出html",
+        ];
+        assert!(!items.is_empty());
+        for item in items {
+            if item.enabled {
+                assert!(
+                    allowed.contains(&item.action.as_str()),
+                    "p_memory item is enabled but unwired: {}",
+                    item.action
+                );
+            }
+        }
+        assert!(!item_enabled(&spec, "查看进程页表"));
+        assert!(!item_enabled(&spec, "Dump内存"));
+        assert!(!item_enabled(&spec, "转储为 PE..."));
+        assert!(!item_enabled(&spec, "OEP 对比"));
     }
 }

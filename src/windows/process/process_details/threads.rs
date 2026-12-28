@@ -2,6 +2,44 @@
 
 use super::*;
 use crate::application::error::BackendError;
+use crate::windows::process::process_ops::MemoryRegionInfo;
+use windows_sys::Win32::System::Memory::{MEM_FREE, MEM_IMAGE, MEM_MAPPED, MEM_PRIVATE};
+
+pub(crate) fn entry_region_label(
+    module: Option<&str>,
+    region: Option<&MemoryRegionInfo>,
+    address: u64,
+    heap_base: u64,
+    stacks: &[(u64, u64, u32)],
+) -> String {
+    if let Some(name) = module.filter(|name| !name.trim().is_empty()) {
+        return name.to_owned();
+    }
+    let Some(region) = region else {
+        return "-".into();
+    };
+    if region.state == MEM_FREE {
+        return "Free".into();
+    }
+    if let Some((_, _, tid)) = stacks
+        .iter()
+        .find(|(limit, end, _)| address >= *limit && address < *end)
+    {
+        return format!("Stack (TID {tid})");
+    }
+    if heap_base != 0 && region.allocation_base == heap_base {
+        return "Heap (Default)".into();
+    }
+    match region.kind {
+        MEM_MAPPED => "Mapped Memory".into(),
+        MEM_IMAGE => "Image".into(),
+        MEM_PRIVATE => format!(
+            "Private Memory (MEM_PRIVATE, {})",
+            crate::windows::process::process_details::protect_name(region.protect)
+        ),
+        _ => "-".into(),
+    }
+}
 
 fn read_process_bytes(handle: HANDLE, address: usize, len: usize) -> Option<Vec<u8>> {
     if len == 0 || address == 0 {
@@ -177,6 +215,16 @@ pub(super) fn collect_threads_filtered(
         .filter(|(tid, _)| only_tid.is_none_or(|wanted| *tid == wanted))
         .collect();
 
+    let heap_base = vm_process
+        .and_then(|handle| unsafe { query_process_basic(handle.0) })
+        .map(|info| info.peb_base_address)
+        .filter(|peb| *peb != 0)
+        .and_then(|peb| vm_process.and_then(|handle| read_mem::<usize>(handle.0, peb + 0x30)))
+        .unwrap_or(0) as u64;
+    let stacks = vm_process
+        .map(|handle| thread_stacks(pid, handle))
+        .unwrap_or_default();
+    let mut region_cache: HashMap<u64, Option<MemoryRegionInfo>> = HashMap::new();
     let stack_process = vm_process.map(|handle| handle.0);
     let stack_state: Result<(), BackendError> = match stack_process {
         None => Err(BackendError::other(
@@ -261,29 +309,45 @@ pub(super) fn collect_threads_filtered(
         let address_text = start_address
             .map(|addr| format!("0x{addr:X}"))
             .unwrap_or_else(|| "-".into());
-        table.push(vec![
-            "-".into(),
-            tid.to_string(),
-            priority.to_string(),
-            switch_text.clone(),
-            state_text.clone(),
-            address_text.clone(),
-            if module_path.is_empty() {
-                "-".into()
-            } else {
-                module_path.clone()
-            },
-            if vi.company.is_empty() {
-                "-".into()
-            } else {
-                vi.company.clone()
-            },
-            if vi.description.is_empty() {
-                "-".into()
-            } else {
-                vi.description.clone()
-            },
-        ]);
+        let non_module = start_address.is_some_and(|address| address != 0) && module.is_none();
+        let entry_region = if !module_name.is_empty() {
+            module_name.clone()
+        } else if let Some(address) = start_address.filter(|address| *address != 0) {
+            let region = region_cache
+                .entry(address)
+                .or_insert_with(|| {
+                    crate::windows::process::process_ops::memory_region_info(pid, address)
+                })
+                .clone();
+            entry_region_label(None, region.as_ref(), address, heap_base, &stacks)
+        } else {
+            "-".into()
+        };
+        let mut row = vec![String::new(); 10];
+        row[0] = "-".into();
+        row[crate::domain::process_details::THREAD_COL_TID] = tid.to_string();
+        row[2] = priority.to_string();
+        row[3] = switch_text.clone();
+        row[4] = state_text.clone();
+        row[crate::domain::process_details::THREAD_COL_ADDRESS] = address_text.clone();
+        row[crate::domain::process_details::THREAD_COL_PATH] = if module_path.is_empty() {
+            "-".into()
+        } else {
+            module_path.clone()
+        };
+        row[crate::domain::process_details::THREAD_COL_COMPANY] = if vi.company.is_empty() {
+            "-".into()
+        } else {
+            vi.company.clone()
+        };
+        row[8] = if vi.description.is_empty() {
+            "-".into()
+        } else {
+            vi.description.clone()
+        };
+        row[crate::domain::process_details::THREAD_COL_ENTRY_REGION] = entry_region;
+        table.row_keys.push(tid.to_string());
+        table.push_row(0, row, non_module.then_some("row-non-module"));
 
         let mut basic = thread_basic_table();
         basic.push(vec!["线程ID".into(), tid.to_string()]);
@@ -521,4 +585,55 @@ pub(super) fn collect_threads_filtered(
         log::warn!("无法打开部分线程；这些线程的详细信息与堆栈将缺失");
     }
     (table, details)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn region(kind: u32, state: u32, protect: u32, allocation_base: u64) -> MemoryRegionInfo {
+        MemoryRegionInfo {
+            base: 0x1000,
+            size: 0x1000,
+            allocation_base,
+            protect,
+            state,
+            kind,
+            module_path: String::new(),
+        }
+    }
+
+    #[test]
+    fn entry_region_labels_cover_modules_private_heap_stack_mapped_free_and_unknown() {
+        let stacks = [(0x2000, 0x3000, 77)];
+        assert_eq!(
+            entry_region_label(Some("ntdll.dll"), None, 0x1234, 0, &stacks),
+            "ntdll.dll"
+        );
+        assert_eq!(entry_region_label(None, None, 0x1234, 0, &stacks), "-");
+        let free = region(0, MEM_FREE, 0, 0);
+        assert_eq!(
+            entry_region_label(None, Some(&free), 0x1234, 0, &stacks),
+            "Free"
+        );
+        let private = region(MEM_PRIVATE, 0x1000, 0x40, 0x1000);
+        assert_eq!(
+            entry_region_label(None, Some(&private), 0x1234, 0, &stacks),
+            "Private Memory (MEM_PRIVATE, RWX)"
+        );
+        assert_eq!(
+            entry_region_label(None, Some(&private), 0x1234, 0x1000, &stacks),
+            "Heap (Default)"
+        );
+        let stack_region = region(MEM_PRIVATE, 0x1000, 0x04, 0x2000);
+        assert_eq!(
+            entry_region_label(None, Some(&stack_region), 0x2100, 0, &stacks),
+            "Stack (TID 77)"
+        );
+        let mapped = region(MEM_MAPPED, 0x1000, 0x04, 0x1000);
+        assert_eq!(
+            entry_region_label(None, Some(&mapped), 0x1234, 0, &stacks),
+            "Mapped Memory"
+        );
+    }
 }

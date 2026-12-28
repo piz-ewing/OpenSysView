@@ -40,7 +40,10 @@ use windows_sys::Win32::{
     UI::WindowsAndMessaging::*,
 };
 
-use super::super::{Handle, filetime_ticks, format_filetime, format_local_filetime, wide};
+use super::super::{
+    Handle, filetime_ticks, format_filetime, format_local_filetime, format_local_filetime_dash,
+    wide,
+};
 use crate::domain::common::encode_hex_upper;
 use crate::domain::process_details::*;
 use crate::messages::tr;
@@ -77,7 +80,7 @@ use windows::{collect_peb, collect_windows};
 mod modules;
 mod threads;
 pub(crate) use modules::list_process_modules;
-use modules::{collect_modules, module_for_address};
+use modules::{attach_load_times, collect_modules, module_for_address};
 use threads::collect_threads;
 
 fn wait_reason_name(reason: u32) -> &'static str {
@@ -194,6 +197,7 @@ pub(crate) struct VersionInfo {
     pub(crate) company: String,
     pub(crate) version: String,
     pub(crate) product_version: String,
+    pub(crate) modified: String,
 }
 
 pub(crate) struct ModuleInfo {
@@ -201,6 +205,7 @@ pub(crate) struct ModuleInfo {
     base: u64,
     size: u64,
     path: String,
+    load_time: String,
 }
 
 fn wide_buf_to_string(buf: &[u16]) -> String {
@@ -766,7 +771,8 @@ fn query_scoped_inner(
         || need_kcb
         || need_peb
         || need_windows
-        || need_network;
+        || need_network
+        || need_modules;
     let process = if need_process_handle {
         match open_process_result(pid, false) {
             Ok(handle) => Some(handle),
@@ -780,7 +786,8 @@ fn query_scoped_inner(
     } else {
         None
     };
-    let need_vm_process = need_basic || need_threads || need_env || need_kcb || need_peb;
+    let need_vm_process =
+        need_basic || need_threads || need_env || need_kcb || need_peb || need_modules;
     let vm_process = if need_vm_process {
         match open_process_result(pid, true) {
             Ok(handle) => Some(handle),
@@ -792,7 +799,7 @@ fn query_scoped_inner(
     } else {
         None
     };
-    let need_peb_address = need_basic || need_env || need_kcb || need_peb;
+    let need_peb_address = need_basic || need_env || need_kcb || need_peb || need_modules;
     let peb_address = if need_peb_address {
         let peb_info = process
             .as_ref()
@@ -813,11 +820,14 @@ fn query_scoped_inner(
     } else {
         String::new()
     };
-    let modules = if (need_modules || need_threads || need_kcb) && !cancelled() {
+    let mut modules = if (need_modules || need_threads || need_kcb) && !cancelled() {
         collect_modules(pid)
     } else {
         Vec::new()
     };
+    if need_modules && !modules.is_empty() {
+        attach_load_times(&mut modules, peb_address, vm_process.as_ref());
+    }
     if cancelled() {
         details.cancelled = true;
         return Ok(details);
@@ -1028,30 +1038,47 @@ fn query_scoped_inner(
             if cancelled() {
                 break;
             }
+            use crate::domain::process_details::{
+                MODULE_COL_BASE, MODULE_COL_COMPANY, MODULE_COL_DESCRIPTION, MODULE_COL_INDEX,
+                MODULE_COL_LOAD_TIME, MODULE_COL_MODIFIED, MODULE_COL_NAME, MODULE_COL_PATH,
+                MODULE_COL_SIGNATURE_STATUS, MODULE_COL_SIGNER, MODULE_COL_SIZE,
+                MODULE_COL_VERSION,
+            };
             let version = version_info_cached(&mut version_cache, &module.path).clone();
-            Arc::make_mut(&mut details.modules).push(vec![
-                index.to_string(),
-                module.name.clone(),
-                format!("0x{:X}", module.base),
-                format!("0x{:X}", module.size),
-                module.path.clone(),
-                if version.description.is_empty() {
-                    "-".into()
-                } else {
-                    version.description
-                },
-                if version.version.is_empty() {
-                    "-".into()
-                } else {
-                    version.version
-                },
-                if version.company.is_empty() {
-                    "-".into()
-                } else {
-                    version.company
-                },
-                String::new(),
-            ]);
+            let mut row = vec![String::new(); MODULE_COL_LOAD_TIME + 1];
+            row[MODULE_COL_INDEX] = index.to_string();
+            row[MODULE_COL_NAME] = module.name.clone();
+            row[MODULE_COL_BASE] = format!("0x{:X}", module.base);
+            row[MODULE_COL_SIZE] = format!("0x{:X}", module.size);
+            row[MODULE_COL_PATH] = module.path.clone();
+            row[MODULE_COL_DESCRIPTION] = if version.description.is_empty() {
+                "-".into()
+            } else {
+                version.description
+            };
+            row[MODULE_COL_VERSION] = if version.version.is_empty() {
+                "-".into()
+            } else {
+                version.version
+            };
+            row[MODULE_COL_COMPANY] = if version.company.is_empty() {
+                "-".into()
+            } else {
+                version.company
+            };
+            row[MODULE_COL_SIGNATURE_STATUS] = String::new();
+            row[MODULE_COL_MODIFIED] = if version.modified.is_empty() {
+                "-".into()
+            } else {
+                version.modified
+            };
+            row[MODULE_COL_LOAD_TIME] = if module.load_time.is_empty() {
+                "-".into()
+            } else {
+                module.load_time.clone()
+            };
+            row[MODULE_COL_SIGNER] = "-".into();
+            Arc::make_mut(&mut details.modules).push(row);
         }
     }
 
@@ -1182,8 +1209,52 @@ mod tests {
 
     #[test]
     fn memory_protection_description_matches_flags() {
-        assert_eq!(protect_text(0x04 | 0x100), "PAGE_READWRITE | PAGE_GUARD");
-        assert_eq!(protect_text(PAGE_EXECUTE_READ), "PAGE_EXECUTE_READ");
+        assert_eq!(protect_text(0x04 | 0x100), "RW-+G");
+        assert_eq!(protect_text(PAGE_EXECUTE_READ), "R-X");
+        assert_eq!(protect_text(PAGE_EXECUTE_READWRITE | PAGE_GUARD), "RWX+G");
+        assert_eq!(protect_text(PAGE_EXECUTE_READ | PAGE_NOCACHE), "R-X+N");
+        assert_eq!(
+            protect_text(PAGE_WRITECOPY | PAGE_GUARD | PAGE_NOCACHE | PAGE_WRITECOMBINE),
+            "RWC+G+N+WC"
+        );
+        for (raw, expected) in [
+            (PAGE_NOACCESS, "---"),
+            (PAGE_READONLY, "R--"),
+            (PAGE_READWRITE, "RW-"),
+            (PAGE_EXECUTE, "--X"),
+            (PAGE_EXECUTE_READ, "R-X"),
+            (PAGE_EXECUTE_READWRITE, "RWX"),
+            (PAGE_WRITECOPY, "RWC"),
+            (PAGE_EXECUTE_WRITECOPY, "RWXC"),
+        ] {
+            assert_eq!(protect_text(raw), expected);
+        }
+    }
+
+    #[test]
+    fn module_only_scope_populates_load_time_with_signer_after_status() {
+        let pid = process::id();
+        let details =
+            query_scoped(pid, ProcessDetailsScope::MODULES).expect("current process modules");
+        let row = details
+            .modules
+            .rows
+            .iter()
+            .find(|row| row.len() > crate::domain::process_details::MODULE_COL_LOAD_TIME)
+            .expect("module row has all columns");
+        assert_eq!(row[crate::domain::process_details::MODULE_COL_SIGNER], "-");
+        assert_ne!(
+            row[crate::domain::process_details::MODULE_COL_LOAD_TIME].trim(),
+            ""
+        );
+        assert_ne!(
+            row[crate::domain::process_details::MODULE_COL_LOAD_TIME].trim(),
+            "-"
+        );
+        assert_ne!(
+            row[crate::domain::process_details::MODULE_COL_MODIFIED].trim(),
+            ""
+        );
     }
 
     #[test]

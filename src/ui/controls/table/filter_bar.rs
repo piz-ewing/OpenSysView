@@ -31,6 +31,44 @@ impl App {
                     .map(|(source, header)| (source + 1, header.clone())),
             )
             .collect();
+        let handle_pid = host
+            .strip_prefix("prop")
+            .and_then(|rest| rest.strip_suffix("-3"))
+            .and_then(|pid| pid.parse::<u32>().ok());
+        let current_handle_kind = self.handle_kind_filters.get(host).cloned().flatten();
+        let mut handle_kind_options: Vec<(usize, String)> = Vec::new();
+        let mut handle_kind_index = 0usize;
+        if let Some(pid) = handle_pid {
+            handle_kind_options.push((0, t!("all_types").to_string()));
+            let mut kinds: Vec<String> = self
+                .proc_details
+                .get(&pid)
+                .map(|details| {
+                    details
+                        .handle_records
+                        .iter()
+                        .map(|record| record.kind.clone())
+                        .filter(|kind| !kind.trim().is_empty())
+                        .collect::<std::collections::BTreeSet<_>>()
+                        .into_iter()
+                        .collect()
+                })
+                .unwrap_or_default();
+            if let Some(current) = current_handle_kind.as_ref()
+                && !kinds.contains(current)
+            {
+                kinds.push(current.clone());
+            }
+            for kind in kinds {
+                handle_kind_options.push((handle_kind_options.len(), kind));
+            }
+            if let Some(current) = current_handle_kind.as_ref() {
+                handle_kind_index = handle_kind_options
+                    .iter()
+                    .position(|(_, label)| label == current)
+                    .unwrap_or(0);
+            }
+        }
         let is_firewall = self.data.table_key_for(host) == Some("firewall");
         let is_ports = self.data.table_key_for(host) == Some("ports");
         let is_monitor = matches!(
@@ -72,6 +110,12 @@ impl App {
                     .response(),
             );
             ui.checkbox(&mut regex, t!("regex"));
+            if handle_pid.is_some() {
+                ui.vertical_separator();
+                ui.text(t!("handle_type").to_string());
+                ui.select(&mut handle_kind_index, &handle_kind_options)
+                    .small();
+            }
             ui.text(count_text).muted();
             if is_ports {
                 ui.vertical_separator();
@@ -107,6 +151,16 @@ impl App {
         self.table_filter_type.insert(host.to_owned(), filter_type);
         self.table_filter.insert(host.to_owned(), filter);
         self.table_regex.insert(regex_key.to_owned(), regex);
+        if handle_pid.is_some() {
+            let next_kind = if handle_kind_index == 0 {
+                None
+            } else {
+                handle_kind_options
+                    .get(handle_kind_index)
+                    .map(|(_, label)| label.clone())
+            };
+            self.handle_kind_filters.insert(host.to_owned(), next_kind);
+        }
         if is_ports {
             self.port_filter_v4 = port_v4;
             self.port_filter_v6 = port_v6;

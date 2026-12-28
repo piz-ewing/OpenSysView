@@ -690,7 +690,10 @@ impl App {
                     class.and_then(|class| {
                         class.split_whitespace().find_map(|token| match token {
                             "row-struct" | "row-group" => Some(struct_color),
-                            "row-yellow" => Some(non_ms_color),
+                            "row-yellow" | "row-private-exec" => Some(non_ms_color),
+                            "row-non-module" if self.thread_highlight_non_module => {
+                                Some(non_ms_color)
+                            }
                             "row-new" => Some(new_color),
                             "row-green" => Some(running_color),
                             "row-gray" => Some(disabled_color),

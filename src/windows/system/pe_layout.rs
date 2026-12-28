@@ -31,6 +31,7 @@ pub(crate) struct PeOptional {
     pub size_of_headers: u32,
     pub file_alignment: u32,
     pub image_base: u64,
+    pub entry_point: u32,
     pub data_directory_start: usize,
 }
 
@@ -111,6 +112,41 @@ pub(crate) fn parse_optional(optional: &[u8]) -> Option<PeOptional> {
         size_of_headers: read_u32(60)?,
         file_alignment: read_u32(36)?.max(1),
         image_base,
+        entry_point: read_u32(16)?,
         data_directory_start,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_optional(magic: u16, entry_point: u32) -> Vec<u8> {
+        let mut data = vec![0u8; 112];
+        data[..2].copy_from_slice(&magic.to_le_bytes());
+        data[16..20].copy_from_slice(&entry_point.to_le_bytes());
+        data[36..40].copy_from_slice(&0x1000u32.to_le_bytes());
+        data[56..60].copy_from_slice(&0x2000u32.to_le_bytes());
+        data[60..64].copy_from_slice(&0x400u32.to_le_bytes());
+        if magic == 0x20b {
+            data[24..32].copy_from_slice(&0x140000000u64.to_le_bytes());
+            data[108..112].copy_from_slice(&16u32.to_le_bytes());
+        } else {
+            data[28..32].copy_from_slice(&0x400000u32.to_le_bytes());
+            data[92..96].copy_from_slice(&16u32.to_le_bytes());
+        }
+        data
+    }
+
+    #[test]
+    fn optional_header_reads_entry_rva_for_pe32_and_pe32_plus() {
+        let pe32 = parse_optional(&sample_optional(0x10b, 0x1234)).unwrap();
+        assert_eq!(pe32.entry_point, 0x1234);
+        assert_eq!(pe32.image_base, 0x400000);
+        assert_eq!(pe32.data_directory_start, 96);
+        let pe64 = parse_optional(&sample_optional(0x20b, 0x5678)).unwrap();
+        assert_eq!(pe64.entry_point, 0x5678);
+        assert_eq!(pe64.image_base, 0x140000000);
+        assert_eq!(pe64.data_directory_start, 112);
+    }
 }
