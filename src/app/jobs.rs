@@ -22,7 +22,321 @@ fn kernel_symbol_table_for_table_key(
     }
 }
 
+#[cfg(test)]
+mod auto_signature_job_tests {
+    use super::*;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    #[test]
+    fn invalidating_process_signatures_cancels_active_and_queued_jobs() {
+        let mut app = App::default();
+        let (token_tx, token_rx) = mpsc::channel();
+        app.auto_signature_job = Some(crate::services::background::OneShot::spawn_cancellable(
+            move |cancel| {
+                let _ = token_tx.send(cancel.clone());
+                while !cancel.is_cancelled() {
+                    std::thread::sleep(Duration::from_millis(2));
+                }
+                Vec::new()
+            },
+        ));
+        app.auto_signature_context = Some(SignatureVerifyContext::Processes {
+            targets: Vec::new(),
+        });
+        app.auto_signature_queue
+            .push_back(PendingAutoSignatureVerify {
+                paths: vec!["stale.exe".to_owned()],
+                context: SignatureVerifyContext::Processes {
+                    targets: Vec::new(),
+                },
+            });
+        let cancel = token_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("active job should start");
+        app.invalidate_process_signature_auto();
+        assert!(app.process_signature_refresh_pending);
+        assert!(app.auto_signature_job.is_none());
+        assert!(app.auto_signature_context.is_none());
+        assert!(app.auto_signature_queue.is_empty());
+        assert!(cancel.is_cancelled());
+    }
+
+    #[test]
+    fn empty_process_list_resets_signature_retry_marker() {
+        let mut app = App::default();
+        app.processes_revision = 5;
+        app.process_signature_seen_revision = 1;
+        app.process_signature_requested = Some(42);
+        app.ensure_process_signatures_auto();
+        assert_eq!(app.process_signature_seen_revision, 5);
+        assert!(app.process_signature_requested.is_none());
+    }
+
+    #[test]
+    fn invalidating_module_signatures_drops_only_that_pid() {
+        let mut app = App::default();
+        for pid in [7, 8] {
+            app.auto_signature_queue
+                .push_back(PendingAutoSignatureVerify {
+                    paths: vec![format!("m{pid}.dll")],
+                    context: SignatureVerifyContext::Modules { pid },
+                });
+        }
+        app.invalidate_module_signature_auto(7);
+        assert!(app.module_signature_due.contains(&7));
+        assert_eq!(app.auto_signature_queue.len(), 1);
+        assert!(matches!(
+            app.auto_signature_queue[0].context,
+            SignatureVerifyContext::Modules { pid: 8 }
+        ));
+    }
+}
+
 impl App {
+    fn auto_signature_pending(&self, matches: impl Fn(&SignatureVerifyContext) -> bool) -> bool {
+        self.auto_signature_context
+            .as_ref()
+            .is_some_and(|context| matches(context))
+            || self
+                .auto_signature_queue
+                .iter()
+                .any(|pending| matches(&pending.context))
+    }
+
+    fn enqueue_auto_signature(&mut self, paths: Vec<String>, context: SignatureVerifyContext) {
+        if paths.is_empty() {
+            return;
+        }
+        self.auto_signature_queue
+            .push_back(PendingAutoSignatureVerify { paths, context });
+        self.start_next_auto_signature_job();
+    }
+
+    fn process_signature_fingerprint(targets: &[ProcessSignatureTarget]) -> u64 {
+        let mut keyed: Vec<(u32, Option<u64>, String)> = targets
+            .iter()
+            .map(|target| {
+                (
+                    target.pid,
+                    target.create_time,
+                    signature::normalize_signature_path(&target.path),
+                )
+            })
+            .collect();
+        keyed.sort();
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        std::hash::Hash::hash(&keyed, &mut hasher);
+        std::hash::Hasher::finish(&hasher)
+    }
+
+    fn pending_process_signature_fingerprint(&self) -> Option<u64> {
+        let fingerprint = |context: &SignatureVerifyContext| match context {
+            SignatureVerifyContext::Processes { targets } => {
+                Some(Self::process_signature_fingerprint(targets))
+            }
+            SignatureVerifyContext::Modules { .. } => None,
+        };
+        self.auto_signature_context
+            .as_ref()
+            .and_then(fingerprint)
+            .or_else(|| {
+                self.auto_signature_queue
+                    .iter()
+                    .find_map(|pending| fingerprint(&pending.context))
+            })
+    }
+
+    fn cancel_auto_signature_jobs(
+        &mut self,
+        mut matches: impl FnMut(&SignatureVerifyContext) -> bool,
+    ) {
+        self.auto_signature_queue
+            .retain(|pending| !matches(&pending.context));
+        let active_matches = self
+            .auto_signature_context
+            .as_ref()
+            .is_some_and(|context| matches(context));
+        if active_matches {
+            self.auto_signature_job = None;
+            self.auto_signature_context = None;
+            self.start_next_auto_signature_job();
+        }
+    }
+
+    fn cancel_process_signature_auto(&mut self) {
+        self.cancel_auto_signature_jobs(|context| {
+            matches!(context, SignatureVerifyContext::Processes { .. })
+        });
+    }
+
+    fn cancel_module_signature_auto(&mut self, pid: u32) {
+        self.cancel_auto_signature_jobs(|context| {
+            matches!(context, SignatureVerifyContext::Modules { pid: pending } if *pending == pid)
+        });
+    }
+
+    pub(crate) fn invalidate_module_signature_auto(&mut self, pid: u32) {
+        self.cancel_module_signature_auto(pid);
+        self.module_signature_due.insert(pid);
+    }
+
+    pub(crate) fn invalidate_process_signature_auto(&mut self) {
+        self.process_signature_refresh_pending = true;
+        self.cancel_process_signature_auto();
+    }
+
+    fn start_next_auto_signature_job(&mut self) {
+        if self.auto_signature_job.is_some() {
+            return;
+        }
+        let Some(pending) = self.auto_signature_queue.pop_front() else {
+            return;
+        };
+        let wake = self.background_wake();
+        self.auto_signature_context = Some(pending.context);
+        self.auto_signature_job = Some(
+            crate::services::background::OneShot::spawn_cancellable_with_wake(
+                move |cancel| {
+                    crate::services::signature::verify_signatures(
+                        &pending.paths,
+                        None,
+                        Some(&cancel),
+                    )
+                },
+                wake,
+            ),
+        );
+    }
+
+    pub(super) fn poll_auto_signature_jobs(&mut self) {
+        use crate::services::background::OneShotPoll;
+        let Some(mut job) = self.auto_signature_job.take() else {
+            self.start_next_auto_signature_job();
+            return;
+        };
+        match job.poll() {
+            OneShotPoll::Pending => self.auto_signature_job = Some(job),
+            OneShotPoll::Ready(results) => {
+                if let Some(context) = self.auto_signature_context.take() {
+                    match context {
+                        SignatureVerifyContext::Modules { pid } => {
+                            self.store_module_signature_results(pid, &results);
+                        }
+                        SignatureVerifyContext::Processes { targets } => {
+                            self.store_process_signature_results(&targets, &results);
+                        }
+                    }
+                }
+                self.start_next_auto_signature_job();
+            }
+            OneShotPoll::Failed => {
+                self.auto_signature_context = None;
+                self.start_next_auto_signature_job();
+            }
+        }
+    }
+
+    pub(crate) fn ensure_process_signatures_auto(&mut self) {
+        if self.process_signature_seen_revision == self.processes_revision
+            && !self.process_signature_refresh_pending
+        {
+            return;
+        }
+        let revision = self.processes_revision;
+        let force = std::mem::take(&mut self.process_signature_refresh_pending);
+        let mut targets = Vec::new();
+        process_domain::collect_signature_targets(&self.processes, &mut targets);
+        if targets.is_empty() {
+            self.cancel_process_signature_auto();
+            self.process_signature_requested = None;
+            self.process_signature_seen_revision = revision;
+            return;
+        }
+        let fingerprint = Self::process_signature_fingerprint(&targets);
+        if !force && self.process_signature_requested == Some(fingerprint) {
+            self.process_signature_seen_revision = revision;
+            return;
+        }
+        if self.auto_signature_pending(|context| {
+            matches!(context, SignatureVerifyContext::Processes { .. })
+        }) {
+            if force {
+                self.cancel_process_signature_auto();
+            } else if self.pending_process_signature_fingerprint() == Some(fingerprint) {
+                self.process_signature_seen_revision = revision;
+                return;
+            } else if self
+                .auto_signature_context
+                .as_ref()
+                .is_some_and(|context| matches!(context, SignatureVerifyContext::Processes { .. }))
+            {
+                return;
+            } else {
+                self.cancel_process_signature_auto();
+            }
+        }
+        self.process_signature_seen_revision = revision;
+        self.process_signature_requested = Some(fingerprint);
+        let mut seen = HashSet::new();
+        let paths: Vec<String> = targets
+            .iter()
+            .filter_map(|target| {
+                let normalized = signature::normalize_signature_path(&target.path);
+                seen.insert(normalized).then(|| target.path.clone())
+            })
+            .collect();
+        self.enqueue_auto_signature(paths, SignatureVerifyContext::Processes { targets });
+    }
+
+    pub(crate) fn ensure_module_signatures_auto(&mut self, pid: u32) {
+        if !self.module_signature_due.contains(&pid) {
+            return;
+        }
+        let paths: Vec<String> = {
+            let Some(details) = self.proc_details.get(&pid) else {
+                return;
+            };
+            if !details
+                .has_loaded_scope(crate::domain::process_details::ProcessDetailsScope::MODULES)
+                || self.data_jobs.is_pending(
+                    &crate::services::background::DataJobKey::ProcessDetails(
+                        pid,
+                        crate::domain::process_details::ProcessDetailsScope::MODULES,
+                    ),
+                )
+            {
+                return;
+            }
+            let mut seen = HashSet::new();
+            details
+                .modules
+                .rows
+                .iter()
+                .filter_map(|row| {
+                    let path = row
+                        .get(crate::domain::process_details::MODULE_COL_PATH)?
+                        .trim();
+                    if path.is_empty() || path == "-" {
+                        return None;
+                    }
+                    let normalized = signature::normalize_signature_path(path);
+                    seen.insert(normalized).then(|| path.to_owned())
+                })
+                .collect()
+        };
+        self.module_signature_due.remove(&pid);
+        if self.auto_signature_pending(|context| {
+            matches!(context, SignatureVerifyContext::Modules { pid: pending } if *pending == pid)
+        }) {
+            self.cancel_module_signature_auto(pid);
+        }
+        if paths.is_empty() {
+            return;
+        }
+        self.enqueue_auto_signature(paths, SignatureVerifyContext::Modules { pid });
+    }
+
     pub(crate) fn submit_signature_verification(
         &mut self,
         pid: u32,
@@ -651,6 +965,7 @@ impl App {
         &mut self,
         correlation_id: u64,
     ) -> Result<(), crate::application::error::AppError> {
+        self.invalidate_process_signature_auto();
         self.pending_process_refresh_correlation = Some(correlation_id);
         if let Some(service) = &self.proc_service {
             service.refresh_with_correlation(correlation_id);
@@ -930,6 +1245,14 @@ impl App {
             .collect();
         for target in targets {
             let normalized = signature::normalize_signature_path(&target.path);
+            let current = crate::domain::process::find_process_by_pid(&self.processes, target.pid)
+                .is_some_and(|node| {
+                    node.create_time == target.create_time
+                        && signature::normalize_signature_path(&node.path) == normalized
+                });
+            if !current {
+                continue;
+            }
             if let Some(result) = by_path.get(&normalized) {
                 self.process_signature_overrides
                     .insert(target.pid, (target.create_time, (*result).clone()));
@@ -1015,6 +1338,33 @@ impl App {
                             .map(|details| details.path.clone())
                             .unwrap_or_default();
                         self.ensure_network_icon(pid, &path);
+                    }
+                    if scope.contains(ProcessDetailsScope::MODULES) {
+                        let live_paths: HashSet<String> = self
+                            .proc_details
+                            .get(&pid)
+                            .map(|details| {
+                                details
+                                    .modules
+                                    .rows
+                                    .iter()
+                                    .filter_map(|row| {
+                                        row.get(crate::domain::process_details::MODULE_COL_PATH)
+                                    })
+                                    .map(|path| signature::normalize_signature_path(path))
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        let before = self.module_signature_overrides.len();
+                        self.module_signature_overrides
+                            .retain(|(override_pid, path), _| {
+                                *override_pid != pid || live_paths.contains(path)
+                            });
+                        if self.module_signature_overrides.len() != before {
+                            self.module_signature_overrides_revision =
+                                self.module_signature_overrides_revision.wrapping_add(1);
+                        }
+                        self.invalidate_module_signature_auto(pid);
                     }
                     self.filtered_prop_tables
                         .retain(|(cache_pid, _), _| *cache_pid != pid);

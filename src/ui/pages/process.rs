@@ -383,6 +383,7 @@ impl App {
                 }
             },
             "刷新" => {
+                self.invalidate_process_signature_auto();
                 if let Some(service) = &self.proc_service {
                     service.refresh();
                 }
@@ -697,6 +698,7 @@ impl App {
     }
 
     pub fn process_page(&mut self, ui: &mut Ui<'_>) {
+        self.ensure_process_signatures_auto();
         let cols = self
             .data
             .tables
@@ -1431,6 +1433,7 @@ impl App {
                                     .clicked()
                             };
                         if refreshed {
+                            self.invalidate_process_signature_auto();
                             if let Some(service) = &self.proc_service {
                                 service.refresh();
                             }

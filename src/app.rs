@@ -63,6 +63,11 @@ pub enum SignatureVerifyContext {
     },
 }
 
+pub struct PendingAutoSignatureVerify {
+    pub paths: Vec<String>,
+    pub context: SignatureVerifyContext,
+}
+
 fn sort_from_preference(preference: SortPreference) -> Sort {
     Sort {
         column: preference.column,
@@ -781,6 +786,14 @@ pub struct App {
         Option<std::sync::Arc<crate::services::signature::SignatureBatchProgress>>,
     pub signature_verify_context: Option<SignatureVerifyContext>,
     pub signature_verify_single: Option<String>,
+    pub auto_signature_job:
+        Option<crate::services::background::OneShot<Vec<signature::SignatureBatchItem>>>,
+    pub auto_signature_context: Option<SignatureVerifyContext>,
+    pub auto_signature_queue: VecDeque<PendingAutoSignatureVerify>,
+    pub process_signature_seen_revision: u64,
+    pub process_signature_requested: Option<u64>,
+    pub process_signature_refresh_pending: bool,
+    pub module_signature_due: HashSet<u32>,
     pub background_file_job: Option<BackgroundFileJob>,
     pub k_fs_tree_job:
         Option<crate::services::background::OneShot<crate::ui::pages::storage::FsTreeBuild>>,

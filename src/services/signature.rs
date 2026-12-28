@@ -163,6 +163,13 @@ struct PendingPath {
     key: io::Result<SignatureCacheKey>,
 }
 
+fn cacheable_signature_status(status: SignatureStatus) -> bool {
+    !matches!(
+        status,
+        SignatureStatus::Inaccessible | SignatureStatus::VerifyFailed
+    )
+}
+
 pub fn verify_signatures(
     paths: &[String],
     progress: Option<&SignatureBatchProgress>,
@@ -237,7 +244,7 @@ pub fn verify_signatures_with_cache(
                     let result = crate::windows::process::process_ops::verify_file_signature(
                         &pending.display,
                     );
-                    if result.status != SignatureStatus::Inaccessible {
+                    if cacheable_signature_status(result.status) {
                         cache.insert(key.clone(), result.clone());
                     }
                     SignatureBatchItem {
@@ -274,6 +281,28 @@ mod tests {
         let mut file = fs::File::create(&path).unwrap();
         file.write_all(b"not a signed executable").unwrap();
         path
+    }
+
+    #[test]
+    fn failed_and_inaccessible_statuses_are_not_cached() {
+        let cache = SignatureCache::new();
+        let key = SignatureCacheKey {
+            normalized_path: r"c:\retry\sample.exe".to_owned(),
+            size: 1,
+            modified_ns: 0,
+        };
+        for status in [
+            SignatureStatus::Valid,
+            SignatureStatus::Unsigned,
+            SignatureStatus::Invalid,
+        ] {
+            assert!(cacheable_signature_status(status));
+        }
+        for status in [SignatureStatus::Inaccessible, SignatureStatus::VerifyFailed] {
+            assert!(!cacheable_signature_status(status));
+        }
+        cache.insert(key.clone(), SignatureResult::unsigned(None));
+        assert!(cache.get(&key).is_some());
     }
 
     #[test]

@@ -492,6 +492,9 @@ impl App {
     }
 
     pub(crate) fn refresh_process_tab(&mut self, pid: u32, tab: usize) {
+        if tab == 2 {
+            self.invalidate_module_signature_auto(pid);
+        }
         let base_loaded = self
             .proc_details
             .get(&pid)
@@ -989,6 +992,9 @@ impl App {
         tab: usize,
         sec_tab: &mut usize,
     ) {
+        if tab == 2 {
+            self.ensure_module_signatures_auto(pid);
+        }
         if self.data_jobs.any_pending() {
             ui.request_repaint_after(Duration::from_millis(100));
         }

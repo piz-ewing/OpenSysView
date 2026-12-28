@@ -100,17 +100,24 @@ impl CpuiApp for App {
             {
                 self.pending_dialog = None;
             }
-            if let Some(window) = self.windows.get(&id) {
-                match &window.kind {
-                    WindowKind::Properties { pid, .. } => {
-                        self.filtered_prop_tables
-                            .retain(|(cache_pid, _), _| cache_pid != pid);
-                    }
-                    WindowKind::EtwEventDetail(detail) => {
-                        self.etw_detail_events.remove(&detail.host);
-                    }
-                    _ => {}
+            let closed_properties_tab =
+                self.windows.get(&id).and_then(|window| match &window.kind {
+                    WindowKind::Properties { pid, tab, .. } => Some((*pid, *tab)),
+                    _ => None,
+                });
+            let closed_etw_host = self.windows.get(&id).and_then(|window| match &window.kind {
+                WindowKind::EtwEventDetail(detail) => Some(detail.host.clone()),
+                _ => None,
+            });
+            if let Some((pid, tab)) = closed_properties_tab {
+                self.filtered_prop_tables
+                    .retain(|(cache_pid, _), _| *cache_pid != pid);
+                if tab == 2 {
+                    self.invalidate_module_signature_auto(pid);
                 }
+            }
+            if let Some(host) = closed_etw_host {
+                self.etw_detail_events.remove(&host);
             }
             self.page_dialogs.remove(&Window::named(("win", id)));
             self.windows.remove(&id);
@@ -223,6 +230,7 @@ impl CpuiApp for App {
         self.start_pending_unlock();
         self.poll_unlock_task();
         self.poll_signature_verify_job();
+        self.poll_auto_signature_jobs();
         self.poll_background_file_job();
         self.poll_console_jobs();
         self.poll_collect_job();
