@@ -59,6 +59,7 @@ struct CachedProcess {
     path: String,
     description: String,
     company: String,
+    version: String,
     command_line: String,
     user: String,
     session: String,
@@ -765,6 +766,7 @@ impl Collector {
                 command_line: "-".into(),
                 description: "-".into(),
                 company: "-".into(),
+                version: "-".into(),
                 start_time: "-".into(),
                 create_time: None,
                 signature: None,
@@ -825,7 +827,7 @@ impl Collector {
                             } else {
                                 String::new()
                             };
-                            let (description, company) =
+                            let (description, company, version) =
                                 crate::windows::process::process_details::version_fields(&path);
                             let command_line =
                                 crate::windows::process::process_details::command_line_for_handle(
@@ -851,6 +853,7 @@ impl Collector {
                                 path,
                                 description,
                                 company,
+                                version,
                                 command_line,
                                 user,
                                 session,
@@ -874,6 +877,9 @@ impl Collector {
                         }
                         if !entry.company.is_empty() {
                             node.company = entry.company;
+                        }
+                        if !entry.version.is_empty() {
+                            node.version = entry.version;
                         }
                         if !entry.command_line.is_empty() {
                             node.command_line = entry.command_line;

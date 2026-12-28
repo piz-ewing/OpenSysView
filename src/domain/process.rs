@@ -28,6 +28,7 @@ pub struct ProcessNode {
     pub command_line: String,
     pub description: String,
     pub company: String,
+    pub version: String,
     pub start_time: String,
     pub suspended: bool,
     pub signature: Option<signature::SignatureResult>,
@@ -43,7 +44,9 @@ pub const PROC_COL_SIGNATURE: usize = 17;
 #[cfg(test)]
 pub const PROC_COL_SIGNER: usize = 18;
 pub const PROC_COL_COMPANY: usize = 19;
-pub const PROC_COLUMN_COUNT: usize = 21;
+#[cfg(test)]
+pub const PROC_COL_VERSION: usize = 21;
+pub const PROC_COLUMN_COUNT: usize = 22;
 pub const PROC_COLUMN_IDS: [&str; PROC_COLUMN_COUNT] = [
     "name",
     "pid",
@@ -66,6 +69,7 @@ pub const PROC_COLUMN_IDS: [&str; PROC_COLUMN_COUNT] = [
     "signer",
     "company",
     "start_time",
+    "version",
 ];
 
 pub fn find_process_by_pid(nodes: &[ProcessNode], pid: u32) -> Option<&ProcessNode> {
@@ -153,6 +157,7 @@ impl ProcessNode {
             command_line: self.command_line.clone(),
             description: self.description.clone(),
             company: self.company.clone(),
+            version: self.version.clone(),
             start_time: self.start_time.clone(),
             suspended: self.suspended,
             signature: self.signature.clone(),
@@ -199,6 +204,7 @@ impl ProcessNode {
                 .unwrap_or_else(|| "-".into()),
             self.company.clone(),
             self.start_time.clone(),
+            self.version.clone(),
         ]
     }
 
@@ -536,6 +542,7 @@ mod tests {
             command_line: "\"demo.exe\" --flag".into(),
             description: "Sample helper".into(),
             company: "Acme Corp".into(),
+            version: "1.2.3.4".into(),
             start_time: "2026/01/02 03:04:05".into(),
             suspended: false,
             signature: None,
@@ -642,6 +649,7 @@ mod tests {
         assert_eq!(cells[PROC_COL_SIGNER], "Acme Corp");
         assert_eq!(cells[1], "1234");
         assert_eq!(cells[PROC_COL_PATH], "C:\\Tools\\demo.exe");
+        assert_eq!(cells[PROC_COL_VERSION], "1.2.3.4");
         assert_eq!(cells.len(), PROC_COLUMN_COUNT);
     }
 

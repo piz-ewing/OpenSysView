@@ -369,6 +369,7 @@ mod tests {
             command_line: "-".into(),
             description: "-".into(),
             company: "-".into(),
+            version: "-".into(),
             start_time: "-".into(),
             suspended: false,
             signature: None,

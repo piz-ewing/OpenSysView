@@ -272,7 +272,7 @@ pub(crate) fn version_info_cached<'a>(
     }
 }
 
-pub(crate) fn version_fields(path: &str) -> (String, String) {
+pub(crate) fn version_fields(path: &str) -> (String, String, String) {
     let info = file_version_info(path);
-    (info.description, info.company)
+    (info.description, info.company, info.version)
 }

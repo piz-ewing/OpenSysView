@@ -574,6 +574,7 @@ mod tests {
             command_line: String::new(),
             description: String::new(),
             company: String::new(),
+            version: String::new(),
             start_time: String::new(),
             suspended: false,
             signature: None,

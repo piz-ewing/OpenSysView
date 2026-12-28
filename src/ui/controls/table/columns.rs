@@ -401,7 +401,7 @@ mod tests {
                 widths: HashMap::from([("pid".into(), 90.0), ("path".into(), 380.0)]),
             },
         );
-        let state = TableColumnState::take(&mut app, "process", 21);
+        let state = TableColumnState::take(&mut app, "process", 22);
         assert_eq!(state.visible[..3], [1, 0, 4]);
         assert_eq!(state.display_of_source(0), Some(1));
         assert_eq!(state.display_of_source(13), None);
@@ -447,7 +447,7 @@ mod tests {
         );
         assert_eq!(visible_column_sources(&app, "sample", 3), vec![2, 0]);
         assert_eq!(
-            column_ids_for("process", 21).first().map(String::as_str),
+            column_ids_for("process", 22).first().map(String::as_str),
             Some("name")
         );
     }

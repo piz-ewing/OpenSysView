@@ -1488,6 +1488,7 @@ mod tests {
             command_line: "demo".into(),
             description: "demo".into(),
             company: "Acme".into(),
+            version: "1.0".into(),
             start_time: "10:00".into(),
             suspended: false,
             signature: None,
