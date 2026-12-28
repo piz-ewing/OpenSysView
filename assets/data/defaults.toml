@@ -4,7 +4,7 @@
 # 修改默认值方案时递增 version，便于追踪默认值方案版本。
 
 # 集中默认值版本。
-version = 1
+version = 2
 
 # 外观默认值：配色、字体与窗口透明度。
 [appearance]
@@ -16,9 +16,20 @@ appearance_scale = 0
 appearance_font = 0
 # 空字符串表示跟随当前主题的默认字体颜色。
 font_color = ""
+# 主题配色覆盖；空字符串表示跟随当前主题。
+theme_accent_light = ""
+theme_accent_dark = ""
+theme_hover_light = ""
+theme_hover_dark = ""
+theme_hover_opacity_light = ""
+theme_hover_opacity_dark = ""
+theme_selection_opacity_light = ""
+theme_selection_opacity_dark = ""
 # 窗口不透明度百分比。
 opacity = "100"
-# 系统配色（浅色模式），索引含义见设置页“系统颜色修改”。
+# 系统颜色预设："default" 跟随主题，或命名预设键名，或 "custom"。
+system_color_preset = "default"
+# 自定义系统配色（浅色模式），索引含义见设置页“系统颜色修改”。
 system_colors_light = [
   "#F03842", # 已删除 / 文件缺失
   "#00FF00", # 新增项目

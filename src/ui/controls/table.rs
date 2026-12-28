@@ -26,7 +26,7 @@ use std::rc::Rc;
 
 use crate::app::{App, PendingDialogAction};
 use crate::data::{Col, TableDef, TreeNode};
-use crate::domain::common::{WildcardMatcher, parse_hex_color_u32};
+use crate::domain::common::WildcardMatcher;
 use crate::domain::process_details::DetailTable;
 use crate::domain::validation::{ActionParams, action_independent_of_row, require_address_value};
 
@@ -41,6 +41,7 @@ use crate::windows::process::process_ops::{
 };
 
 mod actions;
+mod columns;
 mod filter_bar;
 mod input;
 mod menu_spec;
@@ -51,6 +52,7 @@ mod render;
 #[cfg(test)]
 mod system_filter_tests;
 
+pub(crate) use columns::{TableColumnState, header_secondary_clicked, visible_column_sources};
 pub(crate) use menu_spec::TableMenuContext;
 
 fn system_module_columns(cols: &[Col]) -> Option<(usize, Option<usize>)> {
@@ -137,6 +139,7 @@ fn gui_hook_paths(kind: GuiHookKind, cells: &[String]) -> (String, String) {
 
 /// Horizontal cell padding used by cpui's table rows; matches cpui's table column gap.
 pub(crate) const TABLE_HORIZONTAL_PADDING: f32 = 12.0;
+pub(crate) const TABLE_COLUMN_GAP: f32 = 12.0;
 
 /// 树形表格第一列的缩进上限：保证固定内容（展开箭头、图标、最小文本/省略号）
 /// 仍能留在列宽内，避免 cpui 单元格内容溢出到后续列。
@@ -298,37 +301,16 @@ fn parse_pid_cell(value: &str) -> Option<u32> {
     digits.parse::<u32>().ok()
 }
 
-pub(crate) fn parse_color_setting(text: &str, fallback: u32) -> Color {
-    parse_hex_color_u32(text)
-        .map(Color::hex)
-        .unwrap_or_else(|| Color::hex(fallback))
-}
-
-/// 系统配色统一入口：从设置中的浅色/深色系统调色板读取，默认值只来自配置默认表。
+/// 系统配色统一入口：按当前预设 / 主题推导解析后的单个语义颜色。
 pub(crate) fn system_palette_color(
     settings: &crate::services::config::SettingsState,
     dark: bool,
     index: usize,
 ) -> Color {
-    let palette = if dark {
-        &settings.system_colors_dark
-    } else {
-        &settings.system_colors_light
-    };
-    let defaults = crate::services::defaults::load();
-    let default_hex = if dark {
-        &defaults.appearance.system_colors_dark
-    } else {
-        &defaults.appearance.system_colors_light
-    };
-    let fallback = default_hex
+    crate::ui::theme::system_palette::resolve_system_palette(settings, dark)
         .get(index)
-        .and_then(|text| parse_hex_color_u32(text))
-        .unwrap_or(0xFFFFFF);
-    parse_color_setting(
-        palette.get(index).map(String::as_str).unwrap_or(""),
-        fallback,
-    )
+        .copied()
+        .unwrap_or(Color::hex(0xFFFFFF))
 }
 
 /// 行样式类可由空格分隔多个语义类，例如 `"row-yellow row-green-name"`。
@@ -343,11 +325,40 @@ fn fill_row_range(set: &mut BTreeSet<usize>, a: usize, b: usize) {
     set.extend(start..=end);
 }
 
+pub(crate) fn selection_over(base: Color, selection: Color) -> Color {
+    let alpha = selection.a.clamp(0.0, 1.0);
+    let mut color = base.mix(selection.alpha(1.0), alpha);
+    color.a = 1.0;
+    color
+}
+
+pub(crate) fn selection_cell_background(
+    ui: &mut Ui<'_>,
+    background: Color,
+    connect_left: bool,
+    connect_right: bool,
+) {
+    let half = TABLE_COLUMN_GAP / 2.0;
+    ui.container(
+        Style::row()
+            .absolute()
+            .left(if connect_left { -half } else { 0.0 })
+            .right(if connect_right { -half } else { 0.0 })
+            .top(0.0)
+            .bottom(0.0)
+            .bg(background),
+    );
+}
+
 pub(crate) fn table_row_height(ui: &Ui<'_>, base: f32) -> f32 {
     let theme = ui.theme();
     let mut probe = theme.with_text_scale(1.0);
     probe.row_height = base;
     probe.with_text_scale(theme.text_scale).row_height
+}
+
+pub(crate) fn table_header_bottom(rect: Rect, row_height: f32) -> f32 {
+    rect.y + row_height + 4.0
 }
 
 fn build_detail_nodes(

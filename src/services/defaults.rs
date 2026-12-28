@@ -21,7 +21,16 @@ pub struct AppearanceDefaults {
     pub appearance_scale: usize,
     pub appearance_font: usize,
     pub font_color: String,
+    pub theme_accent_light: String,
+    pub theme_accent_dark: String,
+    pub theme_hover_light: String,
+    pub theme_hover_dark: String,
+    pub theme_hover_opacity_light: String,
+    pub theme_hover_opacity_dark: String,
+    pub theme_selection_opacity_light: String,
+    pub theme_selection_opacity_dark: String,
     pub opacity: String,
+    pub system_color_preset: String,
     pub system_colors_light: [String; 15],
     pub system_colors_dark: [String; 15],
 }
@@ -160,6 +169,14 @@ mod tests {
         assert!(!d.paths.repo_dir.is_empty());
         assert!(!d.symbols.microsoft_server.is_empty());
         assert!(!d.symbols.cn_mirror_server.is_empty());
+        assert_eq!(d.version, 2);
+        assert_eq!(d.appearance.system_color_preset, "default");
+        assert!(d.appearance.theme_accent_light.is_empty());
+        assert!(d.appearance.theme_hover_dark.is_empty());
+        assert!(d.appearance.theme_hover_opacity_light.is_empty());
+        assert!(d.appearance.theme_hover_opacity_dark.is_empty());
+        assert!(d.appearance.theme_selection_opacity_light.is_empty());
+        assert!(d.appearance.theme_selection_opacity_dark.is_empty());
         assert_eq!(d.appearance.system_colors_light.len(), 15);
         assert_eq!(d.appearance.system_colors_dark.len(), 15);
         assert_eq!(d.settings.console_log_level, 2);

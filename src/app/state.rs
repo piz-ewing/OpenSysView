@@ -44,12 +44,14 @@ fn about_detail_row(ui: &mut Ui<'_>, label: &str, value: &str) {
 impl App {
     pub fn apply_theme(&mut self, ui: &mut Ui<'_>) {
         let font_color = crate::domain::common::parse_hex_color_u32(&self.settings.font_color);
-        theme::apply(
+        let overrides = theme::ThemeColorOverrides::from_settings(&self.settings);
+        theme::apply_with_overrides(
             ui,
             self.theme_mode,
             self.settings.theme_style as u8,
             self.settings.appearance_scale,
             font_color,
+            &overrides,
         );
         self.apply_wallpaper(ui);
         self.sync_window_opacity(ui);
@@ -527,10 +529,9 @@ impl App {
             Command::Backward => self.navigation_back(),
             Command::Forward => self.navigation_forward(),
             Command::Reset => {
-                self.table_widths.clear();
+                self.table_columns.clear();
                 self.table_gutter.clear();
                 self.table_sort.clear();
-                self.proc_widths.clear();
                 self.proc_sort = None;
                 self.toast = Some(ToastMessage::info(t!("layout_reset").to_string()));
             }
@@ -838,7 +839,6 @@ impl App {
         config.ui.process_regex = self.proc_regex;
         config.ui.process_tree = self.proc_tree;
         config.ui.process_filter_type = self.proc_filter_type;
-        config.ui.process_widths = self.proc_widths.clone();
         config.ui.process_sort = self.proc_sort.map(sort_to_preference);
         config.ui.thread_hide_system_module = self.thread_hide_system_module;
         config.ui.module_hide_system_module = self.module_hide_system_module;
@@ -848,7 +848,7 @@ impl App {
         config.ui.last_property_tab = self.last_property_tab;
         config.ui.network_auto_refresh = self.network_auto_refresh;
         config.ui.table_hide_system_modules = self.table_hide_system_modules.clone();
-        config.ui.table_widths = self.table_widths.clone();
+        config.ui.table_columns = self.table_columns.clone();
         config.ui.table_regex = self.table_regex.clone();
         config.ui.table_sorts = self
             .table_sort
@@ -1588,7 +1588,7 @@ impl Default for App {
             table_selected: HashMap::new(),
             table_selected_key: HashMap::new(),
             table_row_selection_keys: HashMap::new(),
-            table_widths: config.ui.table_widths.clone(),
+            table_columns: config.ui.table_columns.clone(),
             table_gutter: HashMap::new(),
             table_scroll: HashMap::new(),
             table_view_anchors: HashMap::new(),
@@ -1677,7 +1677,6 @@ impl Default for App {
             pending_driver_info_refresh: None,
             proc_cycle: config.refresh_cycle,
             proc_sort: config.ui.process_sort.map(sort_from_preference),
-            proc_widths: config.ui.process_widths.clone(),
             proc_selected: None,
             proc_selected_id: None,
             proc_expanded: HashSet::new(),

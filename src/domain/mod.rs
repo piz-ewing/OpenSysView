@@ -8,6 +8,7 @@ pub mod process;
 pub mod process_details;
 pub mod scanner;
 pub mod signature;
+pub mod table_columns;
 pub mod time;
 pub mod toolrepo;
 pub mod validation;

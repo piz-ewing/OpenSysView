@@ -5,6 +5,7 @@ mod christmas_art;
 mod classic;
 mod cold_moon;
 mod geek;
+pub(crate) mod system_palette;
 pub mod tokens;
 mod utility;
 
@@ -12,8 +13,9 @@ pub use tokens::*;
 
 use crate::ui::icons::Icons;
 use cpui::{Appearance, Bitmap, Color, Theme, Ui};
+use std::hash::{Hash, Hasher};
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, Ordering};
 
 pub const PRESET_COLD_MOON: u8 = 0;
 pub const PRESET_UTILITY: u8 = 1;
@@ -25,7 +27,128 @@ pub const PRESET_CHINA_RED: u8 = 5;
 static PRESET: AtomicU8 = AtomicU8::new(PRESET_COLD_MOON);
 static DARK: AtomicBool = AtomicBool::new(false);
 static FONT_COLOR: AtomicU32 = AtomicU32::new(u32::MAX);
+static HOVER_OPACITY_LIGHT: AtomicU16 = AtomicU16::new(u16::MAX);
+static HOVER_OPACITY_DARK: AtomicU16 = AtomicU16::new(u16::MAX);
+static SELECTION_OPACITY_LIGHT: AtomicU16 = AtomicU16::new(u16::MAX);
+static SELECTION_OPACITY_DARK: AtomicU16 = AtomicU16::new(u16::MAX);
 static SPECS: OnceLock<[ThemeSpec; 12]> = OnceLock::new();
+
+/// User overrides for the palette colors shared across themes (empty/absent follows the theme).
+#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
+pub struct ThemeColorOverrides {
+    pub accent_light: Option<u32>,
+    pub accent_dark: Option<u32>,
+    pub hover_light: Option<u32>,
+    pub hover_dark: Option<u32>,
+    pub hover_opacity_light: Option<u8>,
+    pub hover_opacity_dark: Option<u8>,
+    pub selection_opacity_light: Option<u8>,
+    pub selection_opacity_dark: Option<u8>,
+}
+
+impl ThemeColorOverrides {
+    pub fn from_settings(settings: &crate::services::config::SettingsState) -> Self {
+        let parse = |value: &str| crate::domain::common::parse_hex_color_u32(value);
+        let parse_opacity = |value: &str| {
+            value
+                .trim()
+                .trim_end_matches('%')
+                .parse::<u8>()
+                .ok()
+                .filter(|percent| *percent <= 100)
+        };
+        Self {
+            accent_light: parse(&settings.theme_accent_light),
+            accent_dark: parse(&settings.theme_accent_dark),
+            hover_light: parse(&settings.theme_hover_light),
+            hover_dark: parse(&settings.theme_hover_dark),
+            hover_opacity_light: parse_opacity(&settings.theme_hover_opacity_light),
+            hover_opacity_dark: parse_opacity(&settings.theme_hover_opacity_dark),
+            selection_opacity_light: parse_opacity(&settings.theme_selection_opacity_light),
+            selection_opacity_dark: parse_opacity(&settings.theme_selection_opacity_dark),
+        }
+    }
+
+    fn colors_for(&self, dark: bool) -> (Option<Color>, Option<Color>) {
+        let (accent, hover) = if dark {
+            (self.accent_dark, self.hover_dark)
+        } else {
+            (self.accent_light, self.hover_light)
+        };
+        (accent.map(Color::hex), hover.map(Color::hex))
+    }
+}
+
+fn store_opacity_overrides(overrides: &ThemeColorOverrides) {
+    HOVER_OPACITY_LIGHT.store(
+        overrides.hover_opacity_light.map_or(u16::MAX, u16::from),
+        Ordering::Relaxed,
+    );
+    HOVER_OPACITY_DARK.store(
+        overrides.hover_opacity_dark.map_or(u16::MAX, u16::from),
+        Ordering::Relaxed,
+    );
+    SELECTION_OPACITY_LIGHT.store(
+        overrides
+            .selection_opacity_light
+            .map_or(u16::MAX, u16::from),
+        Ordering::Relaxed,
+    );
+    SELECTION_OPACITY_DARK.store(
+        overrides.selection_opacity_dark.map_or(u16::MAX, u16::from),
+        Ordering::Relaxed,
+    );
+}
+
+fn apply_theme_color_overrides(theme: &mut Theme, dark: bool, overrides: &ThemeColorOverrides) {
+    let (accent, hover) = overrides.colors_for(dark);
+    let selection_opacity = if dark {
+        overrides.selection_opacity_dark
+    } else {
+        overrides.selection_opacity_light
+    };
+    if let Some(accent) = accent {
+        let auto_hover = if dark {
+            accent.mix(Color::hex(0xffffff), 0.16)
+        } else {
+            accent.mix(Color::hex(0x000000), 0.12)
+        };
+        let auto_active = if dark {
+            accent.mix(Color::hex(0x000000), 0.18)
+        } else {
+            accent.mix(Color::hex(0x000000), 0.24)
+        };
+        theme.ring = accent.alpha(theme.ring.a);
+        theme.selection = accent.alpha(theme.selection.a);
+        theme.accent = accent;
+        theme.accent_hover = hover.unwrap_or(auto_hover);
+        theme.accent_active = auto_active;
+    } else if let Some(hover) = hover {
+        theme.accent_hover = hover;
+    }
+    if let Some(percent) = selection_opacity {
+        let alpha = (f32::from(percent) / 100.0).clamp(0.0, 1.0);
+        theme.selection = theme.selection.alpha(alpha);
+    }
+}
+
+fn readable_foreground_on(background: Color) -> Color {
+    let linear = |value: f32| {
+        if value <= 0.04045 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let luminance = 0.2126 * linear(background.r)
+        + 0.7152 * linear(background.g)
+        + 0.0722 * linear(background.b);
+    if luminance > 0.28 {
+        Color::hex(0x000000)
+    } else {
+        Color::hex(0xffffff)
+    }
+}
 
 pub fn scale_factor(index: usize) -> f32 {
     match index {
@@ -88,7 +211,6 @@ type MainOverlayFn = fn(&mut Ui<'_>, &ThemeSpec, &mut Icons);
 type TabDecorFn = fn(&mut Ui<'_>);
 type ButtonDecorFn = fn(&mut Ui<'_>, f32);
 type PageBackgroundFn = fn(&mut Ui<'_>, &mut Icons);
-type SelectedRowDecorFn = fn(&mut Ui<'_>, &mut Icons, f32, f32, f32);
 
 /// 页面内标签（下划线式标签）的配色。
 #[derive(Clone, Copy)]
@@ -135,7 +257,6 @@ pub(super) struct PresetVisuals {
     button_ornament: Option<ButtonOrnamentSpec>,
     button_decor: Option<ButtonDecorFn>,
     page_background: Option<PageBackgroundFn>,
-    selected_row_decor: Option<SelectedRowDecorFn>,
     main_tabs_decor: Option<TabDecorFn>,
     idle_tab_decor: Option<TabDecorFn>,
 }
@@ -156,7 +277,6 @@ impl PresetVisuals {
         button_ornament: None,
         button_decor: None,
         page_background: None,
-        selected_row_decor: None,
         main_tabs_decor: None,
         idle_tab_decor: None,
     };
@@ -400,19 +520,6 @@ pub fn paint_page_background(ui: &mut Ui<'_>, icons: &mut Icons) {
     }
 }
 
-/// 选中行两端的装饰；没有该装饰的主题不做任何事。
-pub fn paint_selected_row_ornament(
-    ui: &mut Ui<'_>,
-    icons: &mut Icons,
-    left: f32,
-    width: f32,
-    height: f32,
-) {
-    if let Some(decor) = preset_assets(current_preset()).visuals.selected_row_decor {
-        decor(ui, icons, left, width, height);
-    }
-}
-
 /// 活动标签的主题装饰（例如积雪帽）。没有该装饰的主题不做任何事。
 pub fn paint_active_tab_decor(ui: &mut Ui<'_>) {
     if let Some(decor) = preset_assets(current_preset()).active_tab_decor {
@@ -494,8 +601,8 @@ pub struct TableColors {
     pub header_bg: Color,
     pub header_fg: Color,
     pub header_divider: Color,
-    pub selected_bg: Color,
     pub selected_fg: Color,
+    pub selected_opacity: f32,
     /// Overlay drawn over a hovered row (for rows that already have their own background).
     pub hover_bg: Color,
 }
@@ -528,6 +635,88 @@ pub fn menu_bar_colors() -> Option<MenuBarColors> {
 pub fn table_colors() -> Option<TableColors> {
     let pair = preset_assets(current_preset()).visuals.table?;
     Some(pick(pair, DARK.load(Ordering::Relaxed)))
+}
+
+/// Selected-row/cell overlay and foreground colors for the active theme.
+pub fn table_selection_colors(theme: cpui::Theme) -> (Color, Color) {
+    table_selection_for(current_preset(), theme)
+}
+
+/// Hover overlay color for table rows, tinted per theme so it never blends into zebra stripes.
+pub fn table_hover_overlay(theme: cpui::Theme) -> Color {
+    table_hover_overlay_for(current_preset(), theme)
+}
+
+fn default_table_hover_opacity_for(preset: u8, dark: bool) -> f32 {
+    let preset = normalize_preset(preset);
+    preset_assets(preset)
+        .visuals
+        .table
+        .map_or(if dark { 0.18 } else { 0.14 }, |pair| {
+            pick(pair, dark).hover_bg.a
+        })
+}
+
+pub(crate) fn default_table_hover_opacity(preset: u8, dark: bool) -> f32 {
+    default_table_hover_opacity_for(preset, dark)
+}
+
+fn table_hover_overlay_for(preset: u8, theme: cpui::Theme) -> Color {
+    let override_percent = if theme.is_dark() {
+        HOVER_OPACITY_DARK.load(Ordering::Relaxed)
+    } else {
+        HOVER_OPACITY_LIGHT.load(Ordering::Relaxed)
+    };
+    let opacity = if override_percent != u16::MAX {
+        (override_percent as f32 / 100.0).clamp(0.0, 1.0)
+    } else {
+        default_table_hover_opacity_for(preset, theme.is_dark())
+    };
+    theme.accent_hover.alpha(opacity)
+}
+
+fn default_table_selection_opacity_for(preset: u8, dark: bool) -> f32 {
+    let preset = normalize_preset(preset);
+    if let Some(pair) = preset_assets(preset).visuals.table {
+        return pick(pair, dark).selected_opacity;
+    }
+    if preset == PRESET_CLASSIC {
+        return 1.0;
+    }
+    preset_theme(preset, dark).selection.a
+}
+
+pub(crate) fn default_table_selection_opacity(preset: u8, dark: bool) -> f32 {
+    default_table_selection_opacity_for(preset, dark)
+}
+
+fn table_selection_for(preset: u8, theme: cpui::Theme) -> (Color, Color) {
+    let preset = normalize_preset(preset);
+    let dark = theme.is_dark();
+    let override_percent = if dark {
+        SELECTION_OPACITY_DARK.load(Ordering::Relaxed)
+    } else {
+        SELECTION_OPACITY_LIGHT.load(Ordering::Relaxed)
+    };
+    let opacity_override =
+        (override_percent != u16::MAX).then(|| (override_percent as f32 / 100.0).clamp(0.0, 1.0));
+    if let Some(pair) = preset_assets(preset).visuals.table {
+        let colors = pick(pair, dark);
+        return (
+            theme
+                .accent
+                .alpha(opacity_override.unwrap_or(colors.selected_opacity)),
+            colors.selected_fg,
+        );
+    }
+    if preset == PRESET_CLASSIC {
+        return (
+            theme.accent.alpha(opacity_override.unwrap_or(1.0)),
+            readable_foreground_on(theme.accent),
+        );
+    }
+    let opacity = opacity_override.unwrap_or(theme.selection.a);
+    (theme.selection.alpha(opacity), theme.foreground)
 }
 
 /// Icon colors for the toolbar when the preset uses a colored toolbar.
@@ -564,9 +753,20 @@ fn preset_theme(preset: u8, dark: bool) -> Theme {
     }
 }
 
-pub fn startup_theme(mode: u8, preset: u8) -> Theme {
-    let dark = mode == 2;
+pub(crate) fn effective_theme(preset: u8, dark: bool, overrides: &ThemeColorOverrides) -> Theme {
     let mut theme = preset_theme(preset, dark);
+    apply_theme_color_overrides(&mut theme, dark, overrides);
+    theme
+}
+
+pub fn startup_theme_with_overrides(
+    mode: u8,
+    preset: u8,
+    overrides: &ThemeColorOverrides,
+) -> Theme {
+    let dark = mode == 2;
+    store_opacity_overrides(overrides);
+    let mut theme = effective_theme(preset, dark, overrides);
     if let Some(rgb) = font_color_override() {
         apply_theme_font_color(&mut theme, Color::hex(rgb));
     }
@@ -579,17 +779,23 @@ fn apply_theme_font_color(theme: &mut Theme, color: Color) {
     theme.muted_foreground = color.mix(theme.background, 0.45);
 }
 
-pub fn apply(ui: &mut Ui<'_>, mode: u8, preset: u8, scale_index: usize, font_color: Option<u32>) {
+pub fn apply_with_overrides(
+    ui: &mut Ui<'_>,
+    mode: u8,
+    preset: u8,
+    scale_index: usize,
+    font_color: Option<u32>,
+    overrides: &ThemeColorOverrides,
+) {
     let preset = normalize_preset(preset);
     let dark = mode == 2;
     PRESET.store(preset, Ordering::Relaxed);
     DARK.store(dark, Ordering::Relaxed);
     FONT_COLOR.store(font_color.unwrap_or(u32::MAX), Ordering::Relaxed);
-    let color_key = font_color.map_or(0, |rgb| (rgb & 0x00ff_ffff) | 0x0100_0000);
-    let desired = (u64::from(mode) << 32)
-        | (u64::from(preset) << 28)
-        | ((scale_index as u64 & 0x7) << 25)
-        | u64::from(color_key);
+    store_opacity_overrides(overrides);
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    (mode, preset, scale_index, font_color, overrides).hash(&mut hasher);
+    let desired = hasher.finish();
     let changed = ui.local_mut(
         ("opensysview-theme-applied",),
         || u64::MAX,
@@ -605,7 +811,7 @@ pub fn apply(ui: &mut Ui<'_>, mode: u8, preset: u8, scale_index: usize, font_col
     if !changed {
         return;
     }
-    let mut theme = preset_theme(preset, dark);
+    let mut theme = effective_theme(preset, dark, overrides);
     if let Some(rgb) = font_color {
         apply_theme_font_color(&mut theme, Color::hex(rgb));
     }
@@ -678,7 +884,6 @@ mod tests {
         let red = china_red.visuals;
         assert!(red.button_ornament.is_some());
         assert!(red.page_background.is_some());
-        assert!(red.selected_row_decor.is_some());
         assert!(red.button_decor.is_some());
         assert!(red.main_tabs_decor.is_some());
         assert!(red.idle_tab_decor.is_some());
@@ -717,5 +922,144 @@ mod tests {
             uses_classic_bitmap_icons(),
             matches!(current_preset(), PRESET_CLASSIC)
         );
+    }
+
+    #[test]
+    fn table_selection_uses_each_preset_color_and_opacity() {
+        let cold = table_selection_for(PRESET_COLD_MOON, cold_moon::theme(false));
+        let utility = table_selection_for(PRESET_UTILITY, utility::theme(false));
+        let classic = table_selection_for(PRESET_CLASSIC, classic::theme(false));
+        let geek = table_selection_for(PRESET_GEEK, geek::theme(false));
+        let christmas = table_selection_for(PRESET_CHRISTMAS, christmas::theme(false));
+        let red = table_selection_for(PRESET_CHINA_RED, china_red::theme(false));
+        assert!((cold.0.a - 0.18).abs() < 0.001);
+        assert!((utility.0.a - 0.20).abs() < 0.001);
+        assert_eq!(classic.0.a, 1.0);
+        assert_eq!(classic.1, Color::hex(0xffffff));
+        assert!((geek.0.a - 0.16).abs() < 0.001);
+        assert!((christmas.0.a - 0.20).abs() < 0.001);
+        assert!((red.0.a - 0.65).abs() < 0.001);
+        assert_ne!(cold.0.r, utility.0.r);
+        assert_ne!(utility.0.r, christmas.0.r);
+    }
+
+    #[test]
+    fn theme_color_overrides_feed_theme_and_table_colors() {
+        let overrides = ThemeColorOverrides {
+            accent_light: Some(0x123456),
+            accent_dark: None,
+            hover_light: Some(0xABCDEF),
+            hover_dark: None,
+            ..Default::default()
+        };
+        let base = cold_moon::theme(false);
+        let theme = effective_theme(PRESET_COLD_MOON, false, &overrides);
+        let accent = Color::hex(0x123456);
+        let hover = Color::hex(0xABCDEF);
+        assert!((theme.accent.r - accent.r).abs() < 0.001);
+        assert!((theme.accent.g - accent.g).abs() < 0.001);
+        assert!((theme.accent_hover.r - hover.r).abs() < 0.001);
+        assert!((theme.selection.r - accent.r).abs() < 0.001);
+        assert!((theme.selection.a - base.selection.a).abs() < 0.001);
+        assert!((theme.ring.a - base.ring.a).abs() < 0.001);
+        let (selected, _) = table_selection_for(PRESET_COLD_MOON, theme);
+        assert!((selected.r - accent.r).abs() < 0.001);
+        assert!((selected.a - base.selection.a).abs() < 0.001);
+        let row_hover = table_hover_overlay_for(PRESET_COLD_MOON, theme);
+        assert!((row_hover.r - hover.r).abs() < 0.001);
+        assert!((row_hover.a - 0.14).abs() < 0.001);
+
+        let classic = effective_theme(PRESET_CLASSIC, false, &overrides);
+        let (selected, foreground) = table_selection_for(PRESET_CLASSIC, classic);
+        assert_eq!(selected.a, 1.0);
+        assert!((selected.r - accent.r).abs() < 0.001);
+        assert_eq!(foreground, readable_foreground_on(accent));
+    }
+
+    #[test]
+    fn hover_opacity_override_changes_table_hover_alpha() {
+        assert!((default_table_hover_opacity(PRESET_COLD_MOON, false) - 0.14).abs() < 0.001);
+        assert!((default_table_hover_opacity(PRESET_COLD_MOON, true) - 0.18).abs() < 0.001);
+        assert!((default_table_hover_opacity(PRESET_CHINA_RED, false) - 0.16).abs() < 0.001);
+        assert!((default_table_hover_opacity(PRESET_CHINA_RED, true) - 0.28).abs() < 0.001);
+        let mut settings = crate::services::config::SettingsState::default();
+        settings.theme_hover_opacity_light = "35".into();
+        settings.theme_hover_opacity_dark = "60%".into();
+        let overrides = ThemeColorOverrides::from_settings(&settings);
+        assert_eq!(overrides.hover_opacity_light, Some(35));
+        assert_eq!(overrides.hover_opacity_dark, Some(60));
+        settings.theme_hover_opacity_light = "101".into();
+        assert_eq!(
+            ThemeColorOverrides::from_settings(&settings).hover_opacity_light,
+            None
+        );
+        store_opacity_overrides(&overrides);
+        let light = table_hover_overlay_for(PRESET_COLD_MOON, cold_moon::theme(false));
+        let dark = table_hover_overlay_for(PRESET_COLD_MOON, cold_moon::theme(true));
+        assert!((light.a - 0.35).abs() < 0.001);
+        assert!((dark.a - 0.60).abs() < 0.001);
+        store_opacity_overrides(&ThemeColorOverrides::default());
+        let restored = table_hover_overlay_for(PRESET_COLD_MOON, cold_moon::theme(false));
+        assert!((restored.a - 0.14).abs() < 0.001);
+    }
+
+    #[test]
+    fn selection_opacity_override_changes_selected_background_alpha() {
+        assert!((default_table_selection_opacity(PRESET_COLD_MOON, false) - 0.18).abs() < 0.001);
+        assert!((default_table_selection_opacity(PRESET_COLD_MOON, true) - 0.24).abs() < 0.001);
+        assert!((default_table_selection_opacity(PRESET_CHINA_RED, false) - 0.65).abs() < 0.001);
+        assert!((default_table_selection_opacity(PRESET_CHINA_RED, true) - 0.42).abs() < 0.001);
+        assert_eq!(default_table_selection_opacity(PRESET_CLASSIC, false), 1.0);
+        let overrides = ThemeColorOverrides {
+            selection_opacity_light: Some(40),
+            selection_opacity_dark: Some(55),
+            ..Default::default()
+        };
+        store_opacity_overrides(&overrides);
+        let china = effective_theme(PRESET_CHINA_RED, false, &overrides);
+        let (china_bg, _) = table_selection_for(PRESET_CHINA_RED, china);
+        assert!((china_bg.a - 0.40).abs() < 0.001);
+        let cold = effective_theme(PRESET_COLD_MOON, false, &overrides);
+        assert!((cold.selection.a - 0.40).abs() < 0.001);
+        let (cold_bg, _) = table_selection_for(PRESET_COLD_MOON, cold);
+        assert!((cold_bg.a - 0.40).abs() < 0.001);
+        let classic = effective_theme(PRESET_CLASSIC, true, &overrides);
+        let (classic_bg, _) = table_selection_for(PRESET_CLASSIC, classic);
+        assert!((classic_bg.a - 0.55).abs() < 0.001);
+        store_opacity_overrides(&ThemeColorOverrides::default());
+        let restored = table_selection_for(PRESET_COLD_MOON, cold_moon::theme(false));
+        assert!((restored.0.a - 0.18).abs() < 0.001);
+    }
+
+    #[test]
+    fn table_hover_is_distinct_from_zebra_stripes_in_every_theme() {
+        let stripes = [Color::hex(0xf5f5f5), Color::hex(0x2d2d30)];
+        for preset in [
+            PRESET_COLD_MOON,
+            PRESET_UTILITY,
+            PRESET_CLASSIC,
+            PRESET_GEEK,
+            PRESET_CHRISTMAS,
+            PRESET_CHINA_RED,
+        ] {
+            for (dark, stripe) in stripes.into_iter().enumerate() {
+                let theme = preset_theme(preset, dark != 0);
+                let hover = table_hover_overlay_for(preset, theme);
+                let row = crate::ui::controls::table::selection_over(stripe, hover);
+                let distance = [
+                    (row.r - stripe.r).abs(),
+                    (row.g - stripe.g).abs(),
+                    (row.b - stripe.b).abs(),
+                ]
+                .into_iter()
+                .fold(0.0f32, f32::max)
+                    * 255.0;
+                assert!(
+                    distance >= 20.0,
+                    "preset {preset} dark={} hover too close to zebra: {distance}",
+                    dark != 0
+                );
+            }
+        }
     }
 }

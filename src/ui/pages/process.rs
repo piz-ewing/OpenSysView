@@ -1,10 +1,10 @@
 use crate::ui::toast::ToastMessage;
+use std::cell::Cell;
 use std::collections::{BTreeSet, HashSet};
 
 use crate::messages::tr;
 use cpui::t;
 use cpui::{FileDialog, IconName, Sort, Style, TableColumn, Ui};
-use std::mem;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -16,8 +16,8 @@ use crate::domain::validation::ActionParams;
 use crate::services::config::AppConfig;
 use crate::ui::controls::menu;
 use crate::ui::controls::table::{
-    TABLE_HORIZONTAL_PADDING, TableMenuContext, clamped_tree_indent, sort_dir,
-    system_palette_color, table_content_width,
+    TABLE_HORIZONTAL_PADDING, TableMenuContext, clamped_tree_indent, selection_over, sort_dir,
+    table_content_width,
 };
 use crate::windows::process::process_ops::{
     process_path, restart_process, resume_process, sanitize_file_stem, suspend_process,
@@ -33,6 +33,12 @@ fn proc_row_height(ui: &Ui<'_>) -> f32 {
     let mut probe = theme.with_text_scale(1.0);
     probe.row_height = PROC_ROW_HEIGHT;
     probe.with_text_scale(theme.text_scale).row_height
+}
+
+fn fill_process_row_range(set: &mut BTreeSet<usize>, a: usize, b: usize) {
+    set.clear();
+    let (start, end) = if a <= b { (a, b) } else { (b, a) };
+    set.extend(start..=end);
 }
 
 fn build_process_view(
@@ -249,13 +255,36 @@ impl App {
                 self.toast = Some(ToastMessage::info(t!("cell_copied").to_string()));
             }
             "复制选中行" => {
-                ui.copy_text(cells.join("\t"));
+                let visible = crate::ui::controls::table::visible_column_sources(
+                    self,
+                    "process",
+                    cells.len(),
+                );
+                let text = visible
+                    .iter()
+                    .filter_map(|&source| cells.get(source))
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join("\t");
+                ui.copy_text(text);
                 self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
             }
             "复制全部数据" => {
+                let visible = crate::ui::controls::table::visible_column_sources(
+                    self,
+                    "process",
+                    cells.len(),
+                );
                 let text = all_rows
                     .iter()
-                    .map(|row| row.cells.join("\t"))
+                    .map(|row| {
+                        visible
+                            .iter()
+                            .filter_map(|&source| row.cells.get(source))
+                            .map(String::as_str)
+                            .collect::<Vec<_>>()
+                            .join("\t")
+                    })
                     .collect::<Vec<_>>()
                     .join("\n");
                 ui.copy_text(text);
@@ -418,13 +447,32 @@ impl App {
                     "导出txt" => "txt",
                     _ => "html",
                 };
+                let visible = crate::ui::controls::table::visible_column_sources(
+                    self,
+                    "process",
+                    proc_domain::PROC_COLUMN_COUNT,
+                );
                 let headers: Vec<String> = self
                     .data
                     .tables
                     .get("process")
-                    .map(|def| def.cols.iter().map(|col| tr(&col.t).into_owned()).collect())
+                    .map(|def| {
+                        visible
+                            .iter()
+                            .filter_map(|&source| def.cols.get(source))
+                            .map(|col| tr(&col.t).into_owned())
+                            .collect()
+                    })
                     .unwrap_or_default();
-                let rows: Vec<Vec<String>> = all_rows.iter().map(|row| row.cells.clone()).collect();
+                let rows: Vec<Vec<String>> = all_rows
+                    .iter()
+                    .map(|row| {
+                        visible
+                            .iter()
+                            .filter_map(|&source| row.cells.get(source).cloned())
+                            .collect()
+                    })
+                    .collect();
                 self.pending_proc_export = Some((format.to_owned(), headers, rows));
                 let title = t!("export_data").to_string();
                 let filter_name = match format {
@@ -655,7 +703,6 @@ impl App {
             .get("process")
             .map(|d| d.cols.clone())
             .unwrap_or_default();
-        let widths = mem::take(&mut self.proc_widths);
         let sort = self.proc_sort;
         let key = proc_domain::ProcessViewKey {
             processes_revision: self.processes_revision,
@@ -714,9 +761,7 @@ impl App {
                                 .h_fill()
                                 .gap(0)
                                 .children_with_response(|ui| {
-                                    self.process_list_pane(
-                                        ui, &cols, rows, count, selected, widths, sort,
-                                    );
+                                    self.process_list_pane(ui, &cols, rows, count, selected, sort);
                                 });
                             self.filter_panel_context = previous_panel;
                             self.mark_filter_panel_present("process-list");
@@ -736,7 +781,7 @@ impl App {
                         .h_fill()
                         .gap(0)
                         .children_with_response(|ui| {
-                            self.process_list_pane(ui, &cols, rows, count, selected, widths, sort);
+                            self.process_list_pane(ui, &cols, rows, count, selected, sort);
                         });
                     self.filter_panel_context = previous_panel;
                     self.mark_filter_panel_present("process-list");
@@ -756,14 +801,18 @@ impl App {
         rows: &[ProcRow],
         count: usize,
         mut selected: Option<usize>,
-        mut widths: Vec<f32>,
         sort: Option<Sort>,
     ) {
         {
             {
-                let columns: Vec<TableColumn> = cols
+                let column_state =
+                    crate::ui::controls::table::TableColumnState::take(self, "process", cols.len());
+                let mut widths = column_state.initial_widths();
+                let visible_sources = column_state.visible.clone();
+                let columns: Vec<TableColumn> = visible_sources
                     .iter()
-                    .map(|c| {
+                    .map(|&source| {
+                        let c = &cols[source];
                         TableColumn::new(&c.t)
                             .w(c.w.max(30.0))
                             .sortable()
@@ -771,7 +820,11 @@ impl App {
                     })
                     .collect();
                 let mut toggles: Vec<String> = Vec::new();
-                let mut sort_state = sort;
+                let mut sort_state = column_state.sort_to_display(sort);
+                let sort_cleared = sort.is_some() && sort_state.is_none();
+                if sort_cleared {
+                    self.proc_sort = None;
+                }
                 let pending_filter_return = self.pending_filter_selection_return("process");
                 if let Some(action) = pending_filter_return {
                     self.proc_selection_ids.clear();
@@ -788,15 +841,16 @@ impl App {
                     }
                 }
                 let dark = ui.theme().is_dark();
-                let exited_color = system_palette_color(&self.settings, dark, 0);
-                let new_color = system_palette_color(&self.settings, dark, 1);
-                let current_color = system_palette_color(&self.settings, dark, 3);
-                let non_ms_color = system_palette_color(&self.settings, dark, 4);
-                let suspended_color = system_palette_color(&self.settings, dark, 6);
+                let palette =
+                    crate::ui::theme::system_palette::resolve_system_palette(&self.settings, dark);
+                let exited_color = palette[0];
+                let new_color = palette[1];
+                let current_color = palette[3];
+                let non_ms_color = palette[4];
+                let suspended_color = palette[6];
                 let table_colors = crate::ui::theme::table_colors();
-                let hover_overlay =
-                    table_colors.map_or(ui.theme().accent.alpha(0.12), |colors| colors.hover_bg);
-                let selection_overlay = ui.theme().accent.alpha(0.14);
+                let hover_overlay = crate::ui::theme::table_hover_overlay(ui.theme());
+                let table_surface = ui.theme().surface;
                 let row_h = proc_row_height(ui);
                 let pending_return_active = pending_filter_return.is_some();
                 let anchor_scroll = if self.proc_scroll_pid.is_none() && !pending_return_active {
@@ -812,16 +866,15 @@ impl App {
                     0.0
                 };
                 let table_width = ui.available_width();
-                let strip_width =
-                    table_content_width(cols.iter().map(|col| col.w.max(30.0)), &widths)
-                        .max(table_width)
-                        + TABLE_HORIZONTAL_PADDING * 2.0;
+                let strip_width = table_content_width(
+                    visible_sources
+                        .iter()
+                        .map(|&source| cols[source].w.max(30.0)),
+                    &widths,
+                )
+                .max(table_width)
+                    + TABLE_HORIZONTAL_PADDING * 2.0;
                 let gutter = self.table_gutter_enabled("process");
-                let name_col_width = widths
-                    .first()
-                    .copied()
-                    .filter(|width| *width >= 0.0)
-                    .unwrap_or_else(|| cols.first().map(|col| col.w.max(30.0)).unwrap_or(250.0));
                 // [OpenSysView cpui extension] 进程列表接入 cpui 原生行多选并同步本应用选择状态。
                 let row_index_by_id: std::collections::HashMap<&str, usize> = rows
                     .iter()
@@ -839,7 +892,16 @@ impl App {
                         proc_selection.insert(row);
                     }
                 }
+                let proc_selection_before = proc_selection.clone();
+                let selected_before = selected;
                 let proc_selection_draw = proc_selection.clone();
+                let rendered_widths = widths.clone();
+                let pointer_pos = ui.input().pointer;
+                let pointer_row = Cell::new(None::<usize>);
+                let pressed_row = Cell::new(None::<usize>);
+                let child_pressed = Cell::new(false);
+                let (row_selected_bg, row_selected_fg) =
+                    crate::ui::theme::table_selection_colors(ui.theme());
                 let mut table_builder = ui
                     .table(&columns, rows.len())
                     .h_fill()
@@ -847,7 +909,9 @@ impl App {
                     .column_widths(&mut widths)
                     .sort(&mut sort_state)
                     .selected(&mut selected)
-                    .selection(&mut proc_selection);
+                    .selection(&mut proc_selection)
+                    .selected_bg(cpui::Color::hex(0).alpha(0.0))
+                    .selected_text_color(row_selected_fg);
                 if gutter {
                     table_builder = table_builder.scrollbar_gutter();
                 }
@@ -855,143 +919,176 @@ impl App {
                     table_builder = table_builder
                         .header_bg(colors.header_bg)
                         .header_text_color(colors.header_fg)
-                        .header_divider(colors.header_divider)
-                        .selected_bg(colors.selected_bg)
-                        .selected_text_color(colors.selected_fg);
+                        .header_divider(colors.header_divider);
                 }
                 if anchor_scroll != 0.0 {
                     table_builder = table_builder.scroll_by(anchor_scroll);
                 }
-                let row_icons = &mut self.icons;
                 let table = table_builder.show(|row, index| {
+                    if let Some((px, py)) = pointer_pos {
+                        let rect = row.response().rect();
+                        if rect.w > 0.0
+                            && rect.h > 0.0
+                            && px >= rect.x
+                            && px <= rect.x + rect.w
+                            && py >= rect.y
+                            && py <= rect.y + rect.h
+                        {
+                            pointer_row.set(Some(index));
+                        }
+                    }
+                    if row.response().pressed() {
+                        pressed_row.set(Some(index));
+                    }
                     let item = &rows[index];
                     let col_count = columns.len();
                     let row_hovered = row.response().hovered();
                     let row_selected = proc_selection_draw.contains(&index);
-                    let row_bg = if row_selected {
-                        None
-                    } else {
-                        match item.highlight {
-                            RowHighlight::New => Some(new_color),
-                            RowHighlight::Exited => Some(exited_color),
-                            RowHighlight::Current => Some(current_color),
-                            RowHighlight::Suspended => Some(suspended_color),
-                            RowHighlight::NonMicrosoft => Some(non_ms_color),
-                            RowHighlight::None => None,
+                    let row_bg = match item.highlight {
+                        RowHighlight::New => Some(new_color),
+                        RowHighlight::Exited => Some(exited_color),
+                        RowHighlight::Current => Some(current_color),
+                        RowHighlight::Suspended => Some(suspended_color),
+                        RowHighlight::NonMicrosoft => Some(non_ms_color),
+                        RowHighlight::None => None,
+                    };
+                    let hover_row_bg =
+                        selection_over(row_bg.unwrap_or(table_surface), hover_overlay);
+                    let paint_row_bg = |ui: &mut Ui<'_>| {
+                        if let Some(bg) = row_bg {
+                            ui.container(
+                                Style::row()
+                                    .absolute()
+                                    .left(-TABLE_HORIZONTAL_PADDING)
+                                    .top(0.0)
+                                    .w(strip_width)
+                                    .h(row_h)
+                                    .bg(bg),
+                            );
+                        }
+                        if row_selected {
+                            ui.container(
+                                Style::row()
+                                    .absolute()
+                                    .left(-TABLE_HORIZONTAL_PADDING)
+                                    .top(0.0)
+                                    .w(strip_width)
+                                    .h(row_h)
+                                    .bg(row_selected_bg),
+                            );
+                        } else if row_hovered {
+                            ui.container(
+                                Style::row()
+                                    .absolute()
+                                    .left(-TABLE_HORIZONTAL_PADDING)
+                                    .top(0.0)
+                                    .w(strip_width)
+                                    .h(row_h)
+                                    .bg(hover_row_bg),
+                            );
                         }
                     };
-                    for col in 0..col_count {
-                        let text = item.cells.get(col).map(String::as_str).unwrap_or("");
-                        if col == 0 {
-                            row.cell(|ui| {
-                                if row_selected {
-                                    crate::ui::theme::paint_selected_row_ornament(
-                                        ui,
-                                        row_icons,
-                                        -TABLE_HORIZONTAL_PADDING,
-                                        table_width,
-                                        row_h,
-                                    );
-                                }
-                                if let Some(bg) = row_bg {
-                                    ui.container(
-                                        Style::row()
-                                            .absolute()
-                                            .left(-TABLE_HORIZONTAL_PADDING)
-                                            .top(0.0)
-                                            .w(strip_width)
-                                            .h(row_h)
-                                            .bg(bg),
-                                    );
-                                    if row_selected {
-                                        ui.container(
-                                            Style::row()
-                                                .absolute()
-                                                .left(-TABLE_HORIZONTAL_PADDING)
-                                                .top(0.0)
-                                                .w(strip_width)
-                                                .h(row_h)
-                                                .bg(selection_overlay),
-                                        );
-                                    } else if row_hovered {
-                                        ui.container(
-                                            Style::row()
-                                                .absolute()
-                                                .left(-TABLE_HORIZONTAL_PADDING)
-                                                .top(0.0)
-                                                .w(strip_width)
-                                                .h(row_h)
-                                                .bg(hover_overlay),
-                                        );
-                                    }
-                                }
-                                let indent = clamped_tree_indent(
-                                    item.depth,
-                                    25.0,
-                                    name_col_width,
-                                    16.0 + 6.0 + 16.0 + 20.0,
-                                );
-                                ui.container(
-                                    Style::row().w(name_col_width).h(row_h).overflow_hidden(),
-                                )
-                                .children(|ui| {
-                                    ui.row()
-                                        .h_fill()
-                                        .w_fill()
-                                        .pl(indent)
-                                        .gap(3)
-                                        .items_center()
-                                        .children(|ui| {
-                                            if item.has_children {
-                                                let arrow =
-                                                    if item.expanded { "▾" } else { "▸" };
-                                                let arrow_hover = ui.theme().muted;
-                                                let clicked = ui
-                                                    .container(
-                                                        Style::row()
-                                                            .w(16.0)
-                                                            .h(16.0)
-                                                            .items_center()
-                                                            .justify_center()
-                                                            .rounded(3.0),
-                                                    )
-                                                    .hover(|s| s.bg(arrow_hover))
-                                                    .children_with_response(|ui| {
-                                                        ui.text(arrow).text_sm();
-                                                    })
-                                                    .1
-                                                    .clicked();
-                                                if clicked {
-                                                    toggles.push(item.id.clone());
-                                                }
-                                            } else {
-                                                ui.container(Style::row().w(16.0).h(16.0));
-                                            }
-                                            if let Some(bitmap) = item.icon.as_ref() {
-                                                ui.image(bitmap).size(16, 16);
-                                            }
-                                            ui.text(text).truncate().w_fill();
-                                        });
-                                });
-                            });
-                        } else {
-                            let signature_color = if !row_selected
-                                && col == proc_domain::PROC_COL_SIGNATURE
-                            {
+                    for display_col in 0..col_count {
+                        let source = visible_sources[display_col];
+                        let cell_width = rendered_widths
+                            .get(display_col)
+                            .copied()
+                            .filter(|width| *width >= 0.0)
+                            .unwrap_or_else(|| cols[source].w.max(30.0));
+                        let text = item.cells.get(source).map(String::as_str).unwrap_or("");
+                        let signature_color =
+                            if !row_selected && source == proc_domain::PROC_COL_SIGNATURE {
                                 item.signature_status.map(|status| {
-                                    system_palette_color(&self.settings, dark, status.color_index())
+                                    palette
+                                        .get(status.color_index())
+                                        .copied()
+                                        .unwrap_or(palette[9])
                                 })
                             } else {
                                 None
                             };
-                            let display =
-                                (col == proc_domain::PROC_COL_SIGNATURE).then(|| tr(text));
-                            let display = display.as_deref().unwrap_or(text);
-                            if let Some(color) = signature_color {
-                                row.text(display).truncate().text_color(color);
-                            } else {
-                                row.text(display).truncate();
-                            }
+                        let display = if source == proc_domain::PROC_COL_SIGNATURE {
+                            tr(text).into_owned()
+                        } else {
+                            text.to_owned()
+                        };
+                        if source == proc_domain::PROC_COL_NAME {
+                            row.cell(|ui| {
+                                if display_col == 0 {
+                                    paint_row_bg(ui);
+                                }
+                                let indent = clamped_tree_indent(
+                                    item.depth,
+                                    25.0,
+                                    cell_width,
+                                    16.0 + 6.0 + 16.0 + 20.0,
+                                );
+                                ui.container(Style::row().w(cell_width).h(row_h).overflow_hidden())
+                                    .children(|ui| {
+                                        ui.row()
+                                            .h_fill()
+                                            .w_fill()
+                                            .pl(indent)
+                                            .gap(3)
+                                            .items_center()
+                                            .children(|ui| {
+                                                if item.has_children {
+                                                    let arrow =
+                                                        if item.expanded { "▾" } else { "▸" };
+                                                    let arrow_hover = ui.theme().muted;
+                                                    let arrow_response = ui
+                                                        .container(
+                                                            Style::row()
+                                                                .w(16.0)
+                                                                .h(16.0)
+                                                                .items_center()
+                                                                .justify_center()
+                                                                .rounded(3.0),
+                                                        )
+                                                        .hover(|s| s.bg(arrow_hover))
+                                                        .children_with_response(|ui| {
+                                                            ui.text(arrow).text_sm();
+                                                        })
+                                                        .1;
+                                                    if arrow_response.pressed() {
+                                                        child_pressed.set(true);
+                                                    }
+                                                    if arrow_response.clicked() {
+                                                        toggles.push(item.id.clone());
+                                                        child_pressed.set(true);
+                                                    }
+                                                } else {
+                                                    ui.container(Style::row().w(16.0).h(16.0));
+                                                }
+                                                if let Some(bitmap) = item.icon.as_ref() {
+                                                    ui.image(bitmap).size(16, 16);
+                                                }
+                                                ui.text(&display).truncate().w_fill();
+                                            });
+                                    });
+                            });
+                        } else if display_col == 0 {
+                            row.cell(|ui| {
+                                paint_row_bg(ui);
+                                ui.container(
+                                    Style::row()
+                                        .w(cell_width)
+                                        .h(row_h)
+                                        .items_center()
+                                        .overflow_hidden(),
+                                )
+                                .children(|ui| {
+                                    if let Some(color) = signature_color {
+                                        ui.text(&display).truncate().text_color(color);
+                                    } else {
+                                        ui.text(&display).truncate();
+                                    }
+                                });
+                            });
+                        } else if let Some(color) = signature_color {
+                            row.text(&display).truncate().text_color(color);
+                        } else {
+                            row.text(&display).truncate();
                         }
                     }
                 });
@@ -1065,6 +1162,60 @@ impl App {
                 if sort_changed {
                     proc_selection.clear();
                 }
+                let pointer_row_idx = if ui.context_menu_open() || !pointer_in_table {
+                    None
+                } else {
+                    pointer_row.get()
+                };
+                let pointer_blank = pointer_in_table
+                    && pointer_row_idx.is_none()
+                    && pointer_pos.is_some_and(|(_, py)| {
+                        py > crate::ui::controls::table::table_header_bottom(
+                            table.response().rect(),
+                            row_h,
+                        )
+                    });
+                if child_pressed.get() {
+                    selected = selected_before;
+                    proc_selection = proc_selection_before.clone();
+                }
+                let mut row_drag =
+                    ui.local_mut(("process_row_drag",), || None::<usize>, |value| *value);
+                if !ui.context_menu_open() && !child_pressed.get() {
+                    if ui.input().pressed && !ui.input().command && !ui.input().shift {
+                        if let Some(row) = pressed_row.get() {
+                            row_drag = Some(row);
+                            proc_selection.clear();
+                            proc_selection.insert(row);
+                            selected = Some(row);
+                        } else {
+                            row_drag = None;
+                            if pointer_blank {
+                                proc_selection.clear();
+                                ui.request_repaint();
+                            }
+                        }
+                    } else if ui.input().down {
+                        if let Some(start) = row_drag
+                            && let Some(row) = pointer_row_idx
+                        {
+                            fill_process_row_range(&mut proc_selection, start, row);
+                        }
+                    } else if let Some(start) = row_drag {
+                        if let Some(row) = pointer_row_idx {
+                            fill_process_row_range(&mut proc_selection, start, row);
+                        }
+                        row_drag = None;
+                    }
+                    if !ui.input().down && !ui.input().pressed {
+                        row_drag = None;
+                    }
+                }
+                ui.local_mut(
+                    ("process_row_drag",),
+                    || None::<usize>,
+                    |value| *value = row_drag,
+                );
                 self.proc_selection_ids = proc_selection
                     .iter()
                     .filter_map(|index| rows.get(*index).map(|row| row.id.clone()))
@@ -1075,11 +1226,45 @@ impl App {
                         .pointer
                         .and_then(|at| ui.table_cell_at(&table, at))
                 {
-                    ui.local_mut(("process_ctx_col",), || 0usize, |slot| *slot = col);
+                    ui.local_mut(
+                        ("process_ctx_col",),
+                        || 0usize,
+                        |slot| {
+                            *slot = visible_sources.get(col).copied().unwrap_or(0);
+                        },
+                    );
                 }
                 let ctx_col = ui.local_mut(("process_ctx_col",), || 0usize, |slot| *slot);
-                self.proc_widths = widths;
-                self.proc_sort = sort_state;
+                let mapped_sort = column_state.sort_from_display(sort_state);
+                let columns_changed = column_state.finish(self, &widths);
+                self.proc_sort = mapped_sort;
+                if columns_changed || sort_changed || sort_cleared {
+                    self.save_config();
+                }
+                let header_hit =
+                    crate::ui::controls::table::header_secondary_clicked(ui, &table, row_h);
+                let effective_widths: Vec<f32> = visible_sources
+                    .iter()
+                    .enumerate()
+                    .map(|(display, &source)| {
+                        widths
+                            .get(display)
+                            .copied()
+                            .filter(|width| *width >= 0.0)
+                            .unwrap_or_else(|| cols[source].w.max(30.0))
+                    })
+                    .collect();
+                let header_clicked = self.handle_header_context_menu(
+                    ui,
+                    "process",
+                    cols,
+                    &table,
+                    &visible_sources,
+                    &effective_widths,
+                    false,
+                    true,
+                    header_hit,
+                );
                 if sort_changed {
                     self.proc_selected = None;
                     self.proc_selected_id = None;
@@ -1100,7 +1285,8 @@ impl App {
                 }
                 let ctx_row_index = table.hovered().or(self.proc_selected);
                 let activated_index = table.activated();
-                if table.response().focused()
+                if !header_clicked
+                    && table.response().focused()
                     && !ui.context_menu_open()
                     && !ui.input().shortcuts.is_empty()
                 {
@@ -1120,15 +1306,19 @@ impl App {
                 }
                 let ctx_row = ctx_row_index.and_then(|index| rows.get(index));
                 let ctx_cells = ctx_row.map(|row| row.cells.clone());
-                let label = menu::context_menu_spec_lazy(ui, &table.response(), || {
-                    let ctx = TableMenuContext {
-                        menu_key: "proc",
-                        cells: ctx_cells.as_deref(),
-                        rows_empty: rows.is_empty(),
-                        empty_table: false,
-                    };
-                    self.table_menu_spec(&ctx)
-                });
+                let label = if header_clicked {
+                    None
+                } else {
+                    menu::context_menu_spec_lazy(ui, &table.response(), || {
+                        let ctx = TableMenuContext {
+                            menu_key: "proc",
+                            cells: ctx_cells.as_deref(),
+                            rows_empty: rows.is_empty(),
+                            empty_table: false,
+                        };
+                        self.table_menu_spec(&ctx)
+                    })
+                };
                 if let Some(label) = label {
                     self.open_proc_ctx(ui, &label, ctx_row, ctx_col, rows);
                 }
@@ -1157,14 +1347,23 @@ impl App {
                     .items_center()
                     .bg(filter_bg)
                     .children(|ui| {
-                        let filter_types: Vec<(usize, String)> =
+                        let mut filter_types: Vec<(usize, String)> =
                             std::iter::once((0usize, tr("所有").into_owned()))
                                 .chain(
-                                    cols.iter()
-                                        .enumerate()
-                                        .map(|(index, col)| (index + 1, tr(&col.t).into_owned())),
+                                    visible_sources.iter().map(|&source| {
+                                        (source + 1, tr(&cols[source].t).into_owned())
+                                    }),
                                 )
                                 .collect();
+                        if self.proc_filter_type > 0
+                            && !visible_sources.contains(&(self.proc_filter_type - 1))
+                            && let Some(col) = cols.get(self.proc_filter_type - 1)
+                        {
+                            filter_types.push((
+                                self.proc_filter_type,
+                                format!("{} ({})", tr(&col.t), t!("hidden_column")),
+                            ));
+                        }
                         ui.select(&mut self.proc_filter_type, &filter_types).small();
                         let placeholder =
                             t!("enter_filter_text_press_enter_to_save_se_5c39372c").to_string();
@@ -1257,5 +1456,113 @@ impl App {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn node(pid: u32, name: &str) -> proc_domain::ProcessNode {
+        proc_domain::ProcessNode {
+            create_time: Some(1),
+            cpu: "0.0".into(),
+            name: name.into(),
+            is_wow64: false,
+            pid: pid.to_string(),
+            ppid: "1".into(),
+            mem: "1 MB".into(),
+            disk_r: "0 B/s".into(),
+            disk_w: "0 B/s".into(),
+            tcp_sent_rate: "-".into(),
+            tcp_received_rate: "-".into(),
+            tcp_sent_total: "-".into(),
+            tcp_received_total: "-".into(),
+            il: "Medium".into(),
+            path: format!(r"C:\Tools\{name}.exe"),
+            session: "1".into(),
+            user: "User".into(),
+            command_line: "demo".into(),
+            description: "demo".into(),
+            company: "Acme".into(),
+            start_time: "10:00".into(),
+            suspended: false,
+            signature: None,
+            icon: None,
+            children: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn process_list_drag_selects_a_row_range() {
+        struct Harness {
+            app: App,
+        }
+        impl cpui::App for Harness {
+            fn ui(&mut self, ui: &mut Ui<'_>) {
+                self.app.process_page(ui);
+            }
+        }
+        let mut app = App::default();
+        app.proc_tree = false;
+        app.proc_hide_system = false;
+        app.proc_exited = false;
+        app.processes = vec![
+            node(101, "a"),
+            node(102, "b"),
+            node(103, "c"),
+            node(104, "d"),
+        ];
+        app.processes_revision = 1;
+        let Ok(mut target) = cpui::Offscreen::new(900.0, 500.0, 1.0) else {
+            return;
+        };
+        let mut ctx = cpui::Context::new(cpui::Theme::light());
+        let mut harness = Harness { app };
+        ctx.input.pointer = None;
+        ctx.frame(&mut target, &mut harness);
+        ctx.frame(&mut target, &mut harness);
+        let rect = harness
+            .app
+            .table_responses
+            .get("process")
+            .expect("process table response")
+            .rect();
+        let row_point = |index: usize| (rect.x + 80.0, rect.y + 24.0 + 24.0 * (index as f32 + 0.5));
+        ctx.input.pointer = Some(row_point(0));
+        ctx.frame(&mut target, &mut harness);
+        ctx.input.pressed = true;
+        ctx.input.down = true;
+        ctx.frame(&mut target, &mut harness);
+        ctx.input.pointer = Some(row_point(2));
+        ctx.frame(&mut target, &mut harness);
+        ctx.input.pressed = false;
+        ctx.input.down = false;
+        ctx.input.released = true;
+        ctx.frame(&mut target, &mut harness);
+        ctx.input.released = false;
+        ctx.frame(&mut target, &mut harness);
+        assert_eq!(harness.app.proc_selection_ids.len(), 3);
+        assert!(
+            harness
+                .app
+                .proc_selection_ids
+                .iter()
+                .any(|id| id.starts_with("a:101:"))
+        );
+        assert!(
+            harness
+                .app
+                .proc_selection_ids
+                .iter()
+                .any(|id| id.starts_with("b:102:"))
+        );
+        assert!(
+            harness
+                .app
+                .proc_selection_ids
+                .iter()
+                .any(|id| id.starts_with("c:103:"))
+        );
     }
 }

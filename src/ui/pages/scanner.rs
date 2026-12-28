@@ -5,7 +5,9 @@ use cpui::{FileDialog, Style, TableColumn, Ui};
 
 use crate::app::{App, PendingDialogAction};
 use crate::ui::controls::menu;
-use crate::ui::controls::table::{TableMenuContext, system_palette_color};
+use crate::ui::controls::table::{
+    TABLE_COLUMN_GAP, TableMenuContext, selection_cell_background, selection_over, table_row_height,
+};
 use crate::ui::{nav_sidebar, page_tabs_muted};
 use crate::windows::system::pe_resources::{ResourceId, ResourceKey};
 
@@ -425,7 +427,17 @@ impl App {
             .get(key)
             .cloned()
             .unwrap_or_default();
-        let alt_color = system_palette_color(&self.settings, ui.theme().is_dark(), 7);
+        let alt_color = crate::ui::theme::system_palette::resolve_system_palette(
+            &self.settings,
+            ui.theme().is_dark(),
+        )[7];
+        let (row_selected_bg, row_selected_fg) =
+            crate::ui::theme::table_selection_colors(ui.theme());
+        let hover_overlay = crate::ui::theme::table_hover_overlay(ui.theme());
+        let table_surface = ui.theme().surface;
+        let foreground = ui.theme().foreground;
+        let row_h = table_row_height(ui, 23.0);
+        let rendered_cell_sel = cell_selection.clone();
         let columns = [
             TableColumn::new("").w(key_width),
             TableColumn::new("").w_fill(),
@@ -434,6 +446,7 @@ impl App {
             .table(&columns, rows.len())
             .header(false)
             .row_height(23)
+            .column_gap(TABLE_COLUMN_GAP)
             .h_fill()
             .cell_selection(&mut cell_selection);
         if striped {
@@ -450,12 +463,41 @@ impl App {
                 .and_then(|row| row.get(1))
                 .map(String::as_str)
                 .unwrap_or("");
-            row.cell(|ui| {
-                ui.text(first).truncate();
-            });
-            row.cell(|ui| {
-                ui.text(second).truncate();
-            });
+            let cell_base = if striped && index % 2 == 1 {
+                alt_color
+            } else {
+                table_surface
+            };
+            let row_hovered = row.response().hovered();
+            let hover_bg = selection_over(cell_base, hover_overlay);
+            let left_selected = rendered_cell_sel.contains(&(index, 0));
+            let right_selected = rendered_cell_sel.contains(&(index, 1));
+            for (col, text) in [(0usize, first), (1usize, second)] {
+                let selected = rendered_cell_sel.contains(&(index, col));
+                let connect_left = col == 1 && left_selected;
+                let connect_right = col == 0 && right_selected;
+                let style = Style::row().w_fill().h(row_h);
+                row.cell(|ui| {
+                    if row_hovered {
+                        selection_cell_background(ui, hover_bg, col == 1, col == 0);
+                    }
+                    if selected {
+                        selection_cell_background(
+                            ui,
+                            selection_over(cell_base, row_selected_bg),
+                            connect_left,
+                            connect_right,
+                        );
+                    }
+                    ui.container(style).children(|ui| {
+                        ui.text(text).truncate().text_color(if selected {
+                            row_selected_fg
+                        } else {
+                            foreground
+                        });
+                    });
+                });
+            }
         });
         let pointer_pos = ui.input().pointer;
         let table_rect = table.response().rect();

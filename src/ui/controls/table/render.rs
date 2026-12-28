@@ -33,13 +33,21 @@ impl App {
         mut sort: Option<&mut Option<Sort>>,
     ) -> FlatTableResult {
         let width_key = table_layout_key(host);
-        let headers: Vec<String> = cols.iter().map(|col| tr(&col.t).into_owned()).collect();
-        let columns: Vec<TableColumn> = cols
+        let column_state = TableColumnState::take(self, &width_key, cols.len());
+        let visible_sources = column_state.visible.clone();
+        let headers: Vec<String> = column_state
+            .visible
+            .iter()
+            .map(|&source| tr(&cols[source].t).into_owned())
+            .collect();
+        let columns: Vec<TableColumn> = column_state
+            .visible
             .iter()
             .zip(headers.iter())
             .enumerate()
-            .map(|(index, (col, header))| {
-                if fill_last_column && index + 1 == cols.len() {
+            .map(|(display, (&source, header))| {
+                let col = &cols[source];
+                if fill_last_column && display + 1 == column_state.len() {
                     TableColumn::new(header).w_fill().sortable().resizable()
                 } else {
                     TableColumn::new(header)
@@ -70,20 +78,23 @@ impl App {
             self.table_selected_key.remove(host);
             self.selected_row_keys.remove(host);
         }
-        let mut widths = self
-            .table_widths
-            .get(&width_key)
-            .cloned()
-            .unwrap_or_default();
+        let mut widths = column_state.initial_widths();
         let gutter = self.table_gutter_enabled(&width_key);
+        let canonical_sort = sort.as_deref().copied().flatten();
+        let mut table_sort = column_state.sort_to_display(canonical_sort);
+        let hidden_sort = canonical_sort.is_some() && table_sort.is_none();
+        let (row_selected_bg, row_selected_fg) =
+            crate::ui::theme::table_selection_colors(ui.theme());
         let mut builder = ui
             .table(&columns, row_count)
             .h_fill()
             .row_height(row_height)
             .column_widths(&mut widths)
-            .selected(selected);
-        if let Some(sort) = sort.as_deref_mut() {
-            builder = builder.sort(sort);
+            .selected(selected)
+            .selected_bg(row_selected_bg)
+            .selected_text_color(row_selected_fg);
+        if sort.is_some() {
+            builder = builder.sort(&mut table_sort);
         }
         if gutter {
             builder = builder.scrollbar_gutter();
@@ -99,11 +110,17 @@ impl App {
             let Some(cells) = rows.get(source) else {
                 return;
             };
-            for column in 0..cols.len() {
-                let text = cells.get(column).map(String::as_str).unwrap_or("");
+            for display in 0..column_state.len() {
+                let source_col = column_state.source(display);
+                let text = cells.get(source_col).map(String::as_str).unwrap_or("");
                 row.text(tr(text)).truncate();
             }
         });
+        if let Some(sort) = sort.as_deref_mut()
+            && (hidden_sort || table.sort_changed())
+        {
+            *sort = column_state.sort_from_display(table_sort);
+        }
         if table.response().focused() && table.response().changed() {
             // 过滤生效后用户又手动选择了表项：丢弃过滤前的选中记录。
             self.filter_selection_before.remove(host);
@@ -132,10 +149,37 @@ impl App {
         self.register_table_response(ui, host, &table.response());
         self.sync_scroll_position(ui, &format!("table:{host}"), &table.response());
         self.update_table_gutter(ui, &width_key, &table.response());
-        self.table_widths.insert(width_key, widths);
+        let row_h = table_row_height(ui, row_height);
+        let header_hit = header_secondary_clicked(ui, &table, row_h);
+        let effective_widths: Vec<f32> = visible_sources
+            .iter()
+            .enumerate()
+            .map(|(display, &source)| {
+                widths
+                    .get(display)
+                    .copied()
+                    .filter(|width| *width >= 0.0)
+                    .unwrap_or_else(|| cols[source].w.max(30.0))
+            })
+            .collect();
+        let columns_changed = column_state.finish(self, &widths);
+        if columns_changed {
+            self.save_config();
+        }
+        self.handle_header_context_menu(
+            ui,
+            &width_key,
+            cols,
+            &table,
+            &visible_sources,
+            &effective_widths,
+            fill_last_column,
+            true,
+            header_hit,
+        );
         FlatTableResult {
             activated: table.activated(),
-            sort_changed: table.sort_changed(),
+            sort_changed: table.sort_changed() || hidden_sort,
             changed: table.changed(),
         }
     }
@@ -284,11 +328,16 @@ impl App {
         let collapsed = self.table_collapsed.get(host).cloned().unwrap_or_default();
         let mut sort = self.table_sort.get(&width_key).copied().flatten();
         let mut selected = self.table_selected.get(host).copied().flatten();
-        let mut widths = self
-            .table_widths
-            .get(&width_key)
-            .cloned()
-            .unwrap_or_default();
+        let column_state = TableColumnState::take(self, &width_key, view.cols.len());
+        let visible_sources = column_state.visible.clone();
+        let mut widths = column_state.initial_widths();
+        let mut table_sort = column_state.sort_to_display(sort);
+        let hidden_sort = sort.is_some() && table_sort.is_none();
+        let mut sort_changed = hidden_sort;
+        if hidden_sort {
+            sort = None;
+            self.table_sort.insert(width_key.clone(), None);
+        }
 
         let hide_key = view.menu.unwrap_or("");
         let hide_system = match hide_key {
@@ -580,20 +629,21 @@ impl App {
             None
         };
 
-        let headers: Vec<String> = view
-            .cols
+        let headers: Vec<String> = visible_sources
             .iter()
-            .map(|col| tr(&col.t).into_owned())
+            .map(|&source| tr(&view.cols[source].t).into_owned())
             .collect();
-        // 始终保持同一父节点承载表体/空态分支，避免过滤结果在空与非空之间切换时
-        // 改变后续过滤栏控件的树位置与焦点 ID。
+        let mut header_hit = false;
+        let mut header_table_response = None;
+        // ʼ�ձ���ͬһ���ڵ���ر���/��̬��֧��������˽���ڿ���ǿ�֮���л�ʱ
+        // �ı�����������ؼ�����λ���뽹�� ID��
         ui.column().w_fill().h_fill().gap(0).children(|ui| {
             if rows.is_empty() {
-                let columns: Vec<TableColumn> = view
-                    .cols
+                let columns: Vec<TableColumn> = visible_sources
                     .iter()
                     .zip(headers.iter())
-                    .map(|(col, header)| {
+                    .map(|(&source, header)| {
+                        let col = &view.cols[source];
                         TableColumn::new(header)
                             .w(col.w.max(30.0))
                             .sortable()
@@ -612,21 +662,28 @@ impl App {
                 let table = builder.show(|_, _| {});
                 self.register_table_response(ui, host, &table.response());
                 self.update_table_gutter(ui, &width_key, &table.response());
-                self.table_widths.insert(width_key.clone(), widths.clone());
+                let row_h = table_row_height(ui, 23.0);
+                let header_clicked = header_secondary_clicked(ui, &table, row_h);
+                header_hit = header_clicked;
+                header_table_response = Some(table);
                 if let Some(menu_key) = view.menu.filter(|key| !key.is_empty()) {
                     let response = table.response();
-                    self.render_empty_table_menu(ui, host, menu_key, &response);
+                    if !header_clicked {
+                        self.render_empty_table_menu(ui, host, menu_key, &response);
+                    }
                 }
             } else {
                 let dark = ui.theme().is_dark();
-                let struct_color = system_palette_color(&self.settings, dark, 3);
-                let non_ms_color = system_palette_color(&self.settings, dark, 4);
-                let exited_color = system_palette_color(&self.settings, dark, 0);
-                let new_color = system_palette_color(&self.settings, dark, 1);
-                let running_color = system_palette_color(&self.settings, dark, 2);
-                let disabled_color = system_palette_color(&self.settings, dark, 6);
-                let muted_color = system_palette_color(&self.settings, dark, 5);
-                let alt_color = system_palette_color(&self.settings, dark, 7);
+                let palette =
+                    crate::ui::theme::system_palette::resolve_system_palette(&self.settings, dark);
+                let struct_color = palette[3];
+                let non_ms_color = palette[4];
+                let exited_color = palette[0];
+                let new_color = palette[1];
+                let running_color = palette[2];
+                let disabled_color = palette[6];
+                let muted_color = palette[5];
+                let alt_color = palette[7];
                 // 行样式类可空格分隔组合，例如 "row-yellow row-green-name"；
                 // 行背景取其中第一个具备背景色的类，名称列绿色由 row-green-name 单独决定。
                 let row_color_for = |class: Option<&str>| {
@@ -656,9 +713,9 @@ impl App {
                     })
                 };
                 let table_colors = crate::ui::theme::table_colors();
-                let hover_overlay =
-                    table_colors.map_or(ui.theme().accent.alpha(0.12), |colors| colors.hover_bg);
-                let selection_overlay = ui.theme().accent.alpha(0.14);
+                let hover_overlay = crate::ui::theme::table_hover_overlay(ui.theme());
+                let (row_selected_bg, row_selected_fg) =
+                    crate::ui::theme::table_selection_colors(ui.theme());
                 let row_h = table_row_height(ui, 23.0);
                 let anchor_scroll =
                     if pending_scroll_row.is_none() && pending_filter_return.is_none() {
@@ -674,16 +731,20 @@ impl App {
                     };
                 let selected_before = selected;
                 let table_width = ui.available_width();
-                let strip_width =
-                    table_content_width(view.cols.iter().map(|col| col.w.max(30.0)), &widths)
-                        .max(table_width)
-                        + TABLE_HORIZONTAL_PADDING * 2.0;
+                let strip_width = table_content_width(
+                    visible_sources
+                        .iter()
+                        .map(|&source| view.cols[source].w.max(30.0)),
+                    &widths,
+                )
+                .max(table_width)
+                    + TABLE_HORIZONTAL_PADDING * 2.0;
                 let gutter = self.table_gutter_enabled(&width_key);
-                let columns: Vec<TableColumn> = view
-                    .cols
+                let columns: Vec<TableColumn> = visible_sources
                     .iter()
                     .zip(headers.iter())
-                    .map(|(col, header)| {
+                    .map(|(&source, header)| {
+                        let col = &view.cols[source];
                         TableColumn::new(header)
                             .w(col.w.max(30.0))
                             .sortable()
@@ -730,7 +791,8 @@ impl App {
                 } else {
                     BTreeSet::new()
                 };
-                cell_selection.retain(|(row, col)| *row < rows.len() && *col < view.cols.len());
+                cell_selection
+                    .retain(|(row, col)| *row < rows.len() && *col < visible_sources.len());
                 if pending_filter_return.is_some() {
                     row_selection.clear();
                     cell_selection.clear();
@@ -745,8 +807,9 @@ impl App {
                 let rendered_row_sel = row_selection.clone();
                 let rendered_cell_sel = cell_selection.clone();
                 let rendered_widths = widths.clone();
-                let mono_flags: Vec<bool> = (0..columns.len())
-                    .map(|col| view.mono_cols.contains(&col))
+                let mono_flags: Vec<bool> = visible_sources
+                    .iter()
+                    .map(|&source| view.mono_cols.contains(&source))
                     .collect();
                 let pointer_pos = ui.input().pointer;
                 let menu_open = ui.context_menu_open();
@@ -758,28 +821,31 @@ impl App {
                 let pressed_row = Cell::new(None::<usize>);
                 // 点击复选框/展开箭头时不改动行/单元格选择。
                 let child_pressed = Cell::new(false);
-                let selected_fg = ui.theme().accent_foreground;
+                let table_surface = ui.theme().surface;
                 let foreground = ui.theme().foreground;
-                let row_selected_fg = table_colors.map(|colors| colors.selected_fg);
                 let mut table_builder = ui
                     .table(&columns, rows.len())
                     .h_fill()
                     .row_height(23)
                     .column_widths(&mut widths)
-                    .sort(&mut sort)
-                    .selected(&mut cpui_selected);
+                    .column_gap(TABLE_COLUMN_GAP)
+                    .sort(&mut table_sort)
+                    .selected(&mut cpui_selected)
+                    .selected_bg(Color::hex(0).alpha(0.0))
+                    .selected_text_color(row_selected_fg);
                 if row_mode {
                     table_builder = table_builder.selection(&mut row_selection);
                 } else {
                     table_builder = table_builder.cell_selection(&mut cell_selection);
                 }
+                if uses_grid && view.striped {
+                    table_builder = table_builder.stripe(alt_color);
+                }
                 if let Some(colors) = table_colors {
                     table_builder = table_builder
                         .header_bg(colors.header_bg)
                         .header_text_color(colors.header_fg)
-                        .header_divider(colors.header_divider)
-                        .selected_bg(colors.selected_bg)
-                        .selected_text_color(colors.selected_fg);
+                        .header_divider(colors.header_divider);
                 }
                 if gutter {
                     table_builder = table_builder.scrollbar_gutter();
@@ -812,28 +878,78 @@ impl App {
                     // selected background: never let a stale selected index leave white text
                     // behind after the background has already moved to the new row.
                     let row_highlighted = row_mode && rendered_row_sel.contains(&index);
-                    let row_bg = if row_highlighted {
-                        None
+                    let row_bg = if uses_grid {
+                        row_color_for(item.row_class)
                     } else {
                         row_color_for(item.row_class)
                             .or_else(|| (view.striped && index % 2 == 1).then_some(alt_color))
                     };
+                    let cell_base_bg = row_bg.unwrap_or_else(|| {
+                        if uses_grid && view.striped && index % 2 == 1 {
+                            alt_color
+                        } else {
+                            table_surface
+                        }
+                    });
+                    let hover_row_bg = selection_over(cell_base_bg, hover_overlay);
                     let name_cell_bg = (!row_highlighted
                         && row_class_has(item.row_class, "row-green-name"))
                     .then_some(running_color);
                     let icon = item.icon.and_then(|path| icons.get(path));
                     let col_count = columns.len();
+                    let paint_row_bg = |ui: &mut Ui<'_>| {
+                        if let Some(bg) = row_bg {
+                            ui.container(
+                                Style::row()
+                                    .absolute()
+                                    .left(-TABLE_HORIZONTAL_PADDING)
+                                    .top(0.0)
+                                    .w(strip_width)
+                                    .h(row_h)
+                                    .bg(bg),
+                            );
+                        }
+                        if row_highlighted {
+                            ui.container(
+                                Style::row()
+                                    .absolute()
+                                    .left(-TABLE_HORIZONTAL_PADDING)
+                                    .top(0.0)
+                                    .w(strip_width)
+                                    .h(row_h)
+                                    .bg(row_selected_bg),
+                            );
+                        } else if row_hovered {
+                            ui.container(
+                                Style::row()
+                                    .absolute()
+                                    .left(-TABLE_HORIZONTAL_PADDING)
+                                    .top(0.0)
+                                    .w(strip_width)
+                                    .h(row_h)
+                                    .bg(hover_row_bg),
+                            );
+                        }
+                    };
                     for col in 0..col_count {
-                        let raw = item.cells.get(col).map(String::as_str).unwrap_or("");
+                        let source = visible_sources[col];
+                        let raw = item.cells.get(source).map(String::as_str).unwrap_or("");
                         let text = tr(raw);
                         let cell_sel = !row_mode && rendered_cell_sel.contains(&(index, col));
+                        let selected_cell_bg =
+                            cell_sel.then(|| selection_over(cell_base_bg, row_selected_bg));
+                        let connect_left =
+                            cell_sel && col > 0 && rendered_cell_sel.contains(&(index, col - 1));
+                        let connect_right = cell_sel
+                            && col + 1 < col_count
+                            && rendered_cell_sel.contains(&(index, col + 1));
                         let cell_width = rendered_widths
                             .get(col)
                             .copied()
                             .filter(|width| *width >= 0.0)
                             .unwrap_or_else(|| {
                                 view.cols
-                                    .get(col)
+                                    .get(source)
                                     .map(|column| column.w.max(30.0))
                                     .unwrap_or(30.0)
                             });
@@ -843,22 +959,19 @@ impl App {
                         let signature_color = (!row_highlighted && !cell_sel)
                             .then(|| {
                                 item.cell_classes
-                                    .and_then(|classes| classes.get(col))
+                                    .and_then(|classes| classes.get(source))
                                     .and_then(|class| class.as_deref())
                                     .and_then(signature::SignatureStatus::from_cell_class)
                                     .map(|status| {
-                                        system_palette_color(
-                                            &self.settings,
-                                            dark,
-                                            status.color_index(),
-                                        )
+                                        palette
+                                            .get(status.color_index())
+                                            .copied()
+                                            .unwrap_or(palette[9])
                                     })
                             })
                             .flatten();
-                        let text_color = if cell_sel {
-                            selected_fg
-                        } else if row_highlighted {
-                            row_selected_fg.unwrap_or(foreground)
+                        let text_color = if cell_sel || row_highlighted {
+                            row_selected_fg
                         } else {
                             signature_color.unwrap_or(foreground)
                         };
@@ -868,7 +981,7 @@ impl App {
                             .items_center()
                             .overflow_hidden();
                         if !cell_sel {
-                            if col == 0
+                            if source == 0
                                 && let Some(bg) = name_cell_bg
                             {
                                 wrap_style = wrap_style.bg(bg);
@@ -876,44 +989,18 @@ impl App {
                                 wrap_style = wrap_style.bg(bg);
                             }
                         }
-                        if col == 0 {
+                        if source == 0 {
                             row.cell(|ui| {
-                                if let Some(bg) = row_bg {
-                                    ui.container(
-                                        Style::row()
-                                            .absolute()
-                                            .left(-TABLE_HORIZONTAL_PADDING)
-                                            .top(0.0)
-                                            .w(strip_width)
-                                            .h(row_h)
-                                            .bg(bg),
-                                    );
-                                    if row_highlighted && !cell_sel {
-                                        ui.container(
-                                            Style::row()
-                                                .absolute()
-                                                .left(-TABLE_HORIZONTAL_PADDING)
-                                                .top(0.0)
-                                                .w(strip_width)
-                                                .h(row_h)
-                                                .bg(selection_overlay),
-                                        );
-                                    } else if row_hovered && !cell_sel {
-                                        ui.container(
-                                            Style::row()
-                                                .absolute()
-                                                .left(-TABLE_HORIZONTAL_PADDING)
-                                                .top(0.0)
-                                                .w(strip_width)
-                                                .h(row_h)
-                                                .bg(hover_overlay),
-                                        );
-                                    }
+                                if col == 0 {
+                                    paint_row_bg(ui);
+                                }
+                                if let Some(bg) = selected_cell_bg {
+                                    selection_cell_background(ui, bg, connect_left, connect_right);
                                 }
                                 ui.container(wrap_style).children(|ui| {
-                                    // 运行中名称列的淡绿色块保持在选中/悬停覆盖层下方，
-                                    // 用同色系叠层保证选中行名称列也被选中色覆盖而不是反过来压住蓝色。
-                                    if col == 0 && name_cell_bg.is_some() && !cell_sel {
+                                    // �����������еĵ���ɫ�鱣����ѡ��/��ͣ���ǲ��·���
+                                    // ��ͬɫϵ���㱣֤ѡ����������Ҳ��ѡ��ɫ���Ƕ����Ƿ�����ѹס��ɫ��
+                                    if name_cell_bg.is_some() && !cell_sel {
                                         if row_highlighted {
                                             ui.container(
                                                 Style::row()
@@ -922,7 +1009,7 @@ impl App {
                                                     .top(0.0)
                                                     .w_fill()
                                                     .h_fill()
-                                                    .bg(selection_overlay),
+                                                    .bg(row_selected_bg),
                                             );
                                         } else if row_hovered {
                                             ui.container(
@@ -1082,10 +1169,16 @@ impl App {
                                 });
                             });
                         } else {
-                            let is_icon_col = view.icon_col.unwrap_or(0) == col && icon.is_some();
-                            let is_check = item.check_col == Some(col);
+                            let is_icon_col = view.icon_col == Some(source) && icon.is_some();
+                            let is_check = item.check_col == Some(source);
                             let is_mono = mono_flags.get(col).copied().unwrap_or(false);
                             row.cell(|ui| {
+                                if col == 0 {
+                                    paint_row_bg(ui);
+                                }
+                                if let Some(bg) = selected_cell_bg {
+                                    selection_cell_background(ui, bg, connect_left, connect_right);
+                                }
                                 ui.container(wrap_style).children(|ui| {
                                     if is_icon_col || is_check {
                                         ui.row().h_fill().gap(4).items_center().children(|ui| {
@@ -1116,6 +1209,13 @@ impl App {
                         }
                     }
                 });
+                if table.sort_changed() || hidden_sort {
+                    sort = column_state.sort_from_display(table_sort);
+                    sort_changed = true;
+                }
+                let header_clicked = header_secondary_clicked(ui, &table, row_h);
+                header_hit = header_clicked;
+                header_table_response = Some(table);
                 if table.response().changed() {
                     // A manual choice cancels any programmatic selection still waiting for a row.
                     self.pending_table_select.remove(host);
@@ -1165,8 +1265,9 @@ impl App {
                 let pointer_blank = !menu_was_open
                     && pointer_in_table
                     && pointer_row_idx.is_none()
-                    && pointer_pos
-                        .is_some_and(|(_, py)| py > table.response().rect().y + row_h + 4.0);
+                    && pointer_pos.is_some_and(|(_, py)| {
+                        py > table_header_bottom(table.response().rect(), row_h)
+                    });
                 if row_mode {
                     selected = cpui_selected;
                 } else if cpui_selected.is_some() {
@@ -1338,14 +1439,13 @@ impl App {
                         ("table_ctx_col", host.to_owned()),
                         || 0usize,
                         |slot| {
-                            *slot = col;
+                            *slot = visible_sources.get(col).copied().unwrap_or(0);
                         },
                     );
                 }
                 let ctx_col =
                     ui.local_mut(("table_ctx_col", host.to_owned()), || 0usize, |slot| *slot);
 
-                self.table_widths.insert(width_key.clone(), widths.clone());
                 self.table_sort.insert(width_key.clone(), sort);
                 if table.sort_changed() {
                     self.table_selected.insert(host.to_owned(), None);
@@ -1477,7 +1577,14 @@ impl App {
                             picked.sort_unstable();
                             for row_index in picked {
                                 if let Some(row) = rows.get(row_index) {
-                                    lines.push(row.cells.join("\t"));
+                                    lines.push(
+                                        visible_sources
+                                            .iter()
+                                            .filter_map(|&source| row.cells.get(source))
+                                            .map(String::as_str)
+                                            .collect::<Vec<_>>()
+                                            .join("\t"),
+                                    );
                                 }
                             }
                         }
@@ -1494,7 +1601,11 @@ impl App {
                                 cols.sort_unstable();
                                 lines.push(
                                     cols.iter()
-                                        .filter_map(|col| row.cells.get(*col))
+                                        .filter_map(|col| {
+                                            visible_sources
+                                                .get(*col)
+                                                .and_then(|source| row.cells.get(*source))
+                                        })
                                         .map(String::as_str)
                                         .collect::<Vec<_>>()
                                         .join("\t"),
@@ -1508,7 +1619,7 @@ impl App {
                             Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
                     }
                 }
-                if !menu_key.is_empty() {
+                if !header_clicked && !menu_key.is_empty() {
                     let label = menu::context_menu_spec_lazy(ui, &table.response(), || {
                         let ctx = TableMenuContext {
                             menu_key: &menu_key,
@@ -1567,11 +1678,48 @@ impl App {
                 }
             }
         });
-        let headers: Vec<String> = view
-            .cols
+        let columns_changed = column_state.finish(self, &widths);
+        if columns_changed || sort_changed {
+            self.save_config();
+        }
+        if let Some(response) = header_table_response {
+            let effective_widths: Vec<f32> = visible_sources
+                .iter()
+                .enumerate()
+                .map(|(display, &source)| {
+                    widths
+                        .get(display)
+                        .copied()
+                        .filter(|width| *width >= 0.0)
+                        .unwrap_or_else(|| view.cols[source].w.max(30.0))
+                })
+                .collect();
+            self.handle_header_context_menu(
+                ui,
+                &width_key,
+                view.cols,
+                &response,
+                &visible_sources,
+                &effective_widths,
+                false,
+                true,
+                header_hit,
+            );
+        }
+        let mut headers: Vec<(usize, String)> = visible_sources
             .iter()
-            .map(|col| tr(&col.t).into_owned())
+            .map(|&source| (source, tr(&view.cols[source].t).into_owned()))
             .collect();
+        let filter_type = self.table_filter_type.get(host).copied().unwrap_or(0);
+        if filter_type > 0
+            && !visible_sources.contains(&(filter_type - 1))
+            && let Some(col) = view.cols.get(filter_type - 1)
+        {
+            headers.push((
+                filter_type - 1,
+                format!("{} ({})", tr(&col.t), t!("hidden_column")),
+            ));
+        }
         let filtered_count = match &rows {
             FlatRows::Tree { rows, .. } => rows.iter().filter(|row| row.depth == 0).count(),
             _ => rows.len(),
@@ -1583,5 +1731,70 @@ impl App {
         if show_filter {
             self.table_filter_bar(ui, host, &width_key, filtered_count, &headers);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn contiguous_selected_cells_fill_the_column_gap() {
+        struct Harness {
+            app: App,
+            table: crate::domain::process_details::DetailTable,
+        }
+        impl cpui::App for Harness {
+            fn ui(&mut self, ui: &mut Ui<'_>) {
+                self.app
+                    .detail_table_grid(ui, "test-grid", &self.table, None, false);
+            }
+        }
+        let mut app = App::default();
+        app.table_cell_selection.insert(
+            "test-grid".to_owned(),
+            (1..7).flat_map(|row| [(row, 0), (row, 1)]).collect(),
+        );
+        let mut table = crate::domain::process_details::DetailTable::new(
+            &[("值", 500.0), ("名称", 260.0)],
+            &[],
+        );
+        for index in 0..10 {
+            table.push(vec![format!("value {index}"), format!("name {index}")]);
+        }
+        let Ok(mut target) = cpui::Offscreen::new(900.0, 500.0, 1.0) else {
+            return;
+        };
+        let mut ctx = cpui::Context::new(cpui::Theme::light());
+        let mut harness = Harness { app, table };
+        ctx.frame(&mut target, &mut harness);
+        ctx.frame(&mut target, &mut harness);
+        let snap = target.snapshot();
+        let gap_x = TABLE_HORIZONTAL_PADDING + 500.0 + TABLE_COLUMN_GAP / 2.0;
+        let gap_filled = (20..200)
+            .filter(|&y| {
+                let p = snap.pixels[y * snap.width as usize + gap_x as usize];
+                let r = (p >> 16) & 0xff;
+                let g = (p >> 8) & 0xff;
+                let b = p & 0xff;
+                !(r > 245 && g > 245 && b > 245)
+            })
+            .count();
+        assert!(
+            gap_filled >= 100,
+            "gap between selected cells stayed empty: {gap_filled}"
+        );
+    }
+
+    #[test]
+    fn selection_over_blends_selection_onto_cell_base() {
+        let base = Color::hex(0xffffff);
+        let half = selection_over(base, Color::hex(0xff0000).alpha(0.5));
+        assert_eq!(half.a, 1.0);
+        assert!((half.r - 1.0).abs() < 0.01);
+        assert!((half.g - 0.5).abs() < 0.01);
+        assert!((half.b - 0.5).abs() < 0.01);
+        let opaque = selection_over(base, Color::hex(0x102030));
+        assert!((opaque.r - Color::hex(0x102030).r).abs() < 0.001);
     }
 }

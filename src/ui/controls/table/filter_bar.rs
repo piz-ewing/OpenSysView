@@ -19,7 +19,7 @@ impl App {
         host: &str,
         regex_key: &str,
         count: usize,
-        headers: &[String],
+        headers: &[(usize, String)],
     ) {
         let mut filter_type = self.table_filter_type.get(host).copied().unwrap_or(0);
         let mut filter = self.table_filter.get(host).cloned().unwrap_or_default();
@@ -28,8 +28,7 @@ impl App {
             .chain(
                 headers
                     .iter()
-                    .enumerate()
-                    .map(|(index, header)| (index + 1, header.clone())),
+                    .map(|(source, header)| (source + 1, header.clone())),
             )
             .collect();
         let is_firewall = self.data.table_key_for(host) == Some("firewall");

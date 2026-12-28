@@ -1378,8 +1378,9 @@ impl App {
             FilterRulesKind::Intercept => t!("intercept_value_placeholder").to_string(),
             _ => t!("filter_value").to_string(),
         };
-        let selected_bg = ui.theme().muted_foreground.alpha(0.15);
-        let hover_bg = ui.theme().muted_foreground.alpha(0.08);
+        let (selected_bg, selected_fg) = crate::ui::theme::table_selection_colors(ui.theme());
+        let foreground = ui.theme().foreground;
+        let hover_bg = crate::ui::theme::table_hover_overlay(ui.theme());
         ui.column().w_fill().h_fill().gap(6.0).children(|ui| {
             match s.kind {
                 FilterRulesKind::Intercept => {
@@ -1456,16 +1457,28 @@ impl App {
                         if selected == Some(index) {
                             style = style.bg(selected_bg);
                         }
+                        let color = if selected == Some(index) {
+                            selected_fg
+                        } else {
+                            foreground
+                        };
                         let (_, response) = ui
                             .container(style)
                             .hover(|style| style.bg(hover_bg))
                             .children_with_response(|ui| {
-                                ui.text(rule.field.as_str()).w(150.0).truncate();
-                                ui.text(rule.condition.as_str()).w(110.0);
-                                ui.text(rule.value.as_str()).w(260.0).truncate();
+                                ui.text(rule.field.as_str())
+                                    .w(150.0)
+                                    .truncate()
+                                    .text_color(color);
+                                ui.text(rule.condition.as_str()).w(110.0).text_color(color);
+                                ui.text(rule.value.as_str())
+                                    .w(260.0)
+                                    .truncate()
+                                    .text_color(color);
                                 ui.text(format!("{} · {}", rule.action, tr(&rule.logic)))
                                     .w_fill()
-                                    .truncate();
+                                    .truncate()
+                                    .text_color(color);
                             });
                         if response.clicked() || response.secondary_clicked() {
                             selected = Some(index);

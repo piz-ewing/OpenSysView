@@ -445,7 +445,8 @@ impl App {
                 self.toast = Some(ToastMessage::info(t!("cell_copied").to_string()));
             }
             "复制选中行" => {
-                ui.copy_text(cells.join("\t"));
+                let text = self.project_host_row_text(host, cells);
+                ui.copy_text(text);
                 self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
             }
             "复制全部数据" => self.copy_table_rows(ui, &rows),
@@ -705,7 +706,8 @@ impl App {
                 self.toast = Some(ToastMessage::info(t!("cell_copied").to_string()));
             }
             "复制选中行" => {
-                ui.copy_text(cells.join("\t"));
+                let text = self.project_host_row_text(host, cells);
+                ui.copy_text(text);
                 self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
             }
             "复制全部数据" => {
@@ -835,7 +837,8 @@ impl App {
                 self.toast = Some(ToastMessage::info(t!("cell_copied").to_string()));
             }
             "复制选中行" => {
-                ui.copy_text(cells.join("\t"));
+                let text = self.project_host_row_text(host, cells);
+                ui.copy_text(text);
                 self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
             }
             "复制全部数据" => {

@@ -45,6 +45,7 @@ pub enum PageDialog {
         path: String,
         rows: Vec<(String, String)>,
     },
+    ChooseColumns(Box<ChooseColumnsState>),
 }
 
 fn dialog_key(host: cpui::Window) -> (&'static str, cpui::Window) {
@@ -133,6 +134,7 @@ impl App {
             PageDialog::SelectPid { pid_input, hex } => self.select_pid_dialog(ui, pid_input, hex),
             PageDialog::WinCheckSec { path, rows } => self.winchecksec_dialog(ui, path, rows),
             PageDialog::PeDetect { path, rows } => self.pe_detect_dialog(ui, path, rows),
+            PageDialog::ChooseColumns(state) => self.choose_columns_dialog(ui, state),
         }
     }
 

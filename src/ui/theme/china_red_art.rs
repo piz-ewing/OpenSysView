@@ -135,45 +135,6 @@ pub(super) fn tabs_lantern(ui: &mut Ui<'_>) {
     }
 }
 
-/// 选中行左右两端的金色角花，使用和按钮相同的两张侧边图。
-pub(super) fn selected_row_ornament(
-    ui: &mut Ui<'_>,
-    icons: &mut Icons,
-    left: f32,
-    width: f32,
-    height: f32,
-) {
-    let width = width.max(32.0);
-    let height = height.max(8.0);
-    let side_width = (height * 0.52).max(8.0);
-    ui.container(
-        Style::row()
-            .absolute()
-            .left(left)
-            .top(0.0)
-            .w(width)
-            .h(height),
-    )
-    .children(|ui| {
-        for (path, on_left) in [
-            ("icons/theme/china_red/button_side_left.png", true),
-            ("icons/theme/china_red/button_side_right.png", false),
-        ] {
-            let Some(bitmap) = icons.get(path) else {
-                continue;
-            };
-            let style = if on_left {
-                Style::row().absolute().left(0.0).top(0.0)
-            } else {
-                Style::row().absolute().right(0.0).top(0.0)
-            };
-            ui.container(style.w(side_width).h(height)).children(|ui| {
-                ui.image(&bitmap).size(side_width, height);
-            });
-        }
-    });
-}
-
 /// 页面内容区的静态背景装饰：右侧龙纹水印。
 pub(super) fn page_background(ui: &mut Ui<'_>, icons: &mut Icons) {
     let height = ui.window_size().1.max(0.0);

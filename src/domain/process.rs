@@ -35,7 +35,6 @@ pub struct ProcessNode {
     pub children: Vec<ProcessNode>,
 }
 
-#[cfg(test)]
 pub const PROC_COL_NAME: usize = 0;
 #[cfg(test)]
 pub const PROC_COL_BITNESS: usize = 12;
@@ -45,6 +44,29 @@ pub const PROC_COL_SIGNATURE: usize = 17;
 pub const PROC_COL_SIGNER: usize = 18;
 pub const PROC_COL_COMPANY: usize = 19;
 pub const PROC_COLUMN_COUNT: usize = 21;
+pub const PROC_COLUMN_IDS: [&str; PROC_COLUMN_COUNT] = [
+    "name",
+    "pid",
+    "ppid",
+    "cpu",
+    "memory",
+    "upload_rate",
+    "download_rate",
+    "upload_total",
+    "download_total",
+    "disk_read",
+    "disk_write",
+    "integrity",
+    "bitness",
+    "path",
+    "session_user",
+    "command_line",
+    "description",
+    "signature_status",
+    "signer",
+    "company",
+    "start_time",
+];
 
 pub fn find_process_by_pid(nodes: &[ProcessNode], pid: u32) -> Option<&ProcessNode> {
     for node in nodes {

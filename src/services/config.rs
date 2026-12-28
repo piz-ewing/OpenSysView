@@ -60,7 +60,16 @@ pub struct SettingsState {
     pub appearance_font: usize,
     /// 空字符串表示跟随当前主题的默认字体颜色。
     pub font_color: String,
+    pub theme_accent_light: String,
+    pub theme_accent_dark: String,
+    pub theme_hover_light: String,
+    pub theme_hover_dark: String,
+    pub theme_hover_opacity_light: String,
+    pub theme_hover_opacity_dark: String,
+    pub theme_selection_opacity_light: String,
+    pub theme_selection_opacity_dark: String,
     pub opacity: String,
+    pub system_color_preset: String,
     pub system_colors_light: Vec<String>,
     pub system_colors_dark: Vec<String>,
     // 快捷键
@@ -106,7 +115,16 @@ impl Default for SettingsState {
             appearance_scale: appearance.appearance_scale,
             appearance_font: appearance.appearance_font,
             font_color: appearance.font_color.clone(),
+            theme_accent_light: appearance.theme_accent_light.clone(),
+            theme_accent_dark: appearance.theme_accent_dark.clone(),
+            theme_hover_light: appearance.theme_hover_light.clone(),
+            theme_hover_dark: appearance.theme_hover_dark.clone(),
+            theme_hover_opacity_light: appearance.theme_hover_opacity_light.clone(),
+            theme_hover_opacity_dark: appearance.theme_hover_opacity_dark.clone(),
+            theme_selection_opacity_light: appearance.theme_selection_opacity_light.clone(),
+            theme_selection_opacity_dark: appearance.theme_selection_opacity_dark.clone(),
             opacity: appearance.opacity.clone(),
+            system_color_preset: appearance.system_color_preset.clone(),
             system_colors_light: appearance.system_colors_light.to_vec(),
             system_colors_dark: appearance.system_colors_dark.to_vec(),
         }
@@ -153,7 +171,16 @@ impl SettingsState {
         self.appearance_scale = appearance.appearance_scale;
         self.appearance_font = appearance.appearance_font;
         self.font_color = appearance.font_color.clone();
+        self.theme_accent_light = appearance.theme_accent_light.clone();
+        self.theme_accent_dark = appearance.theme_accent_dark.clone();
+        self.theme_hover_light = appearance.theme_hover_light.clone();
+        self.theme_hover_dark = appearance.theme_hover_dark.clone();
+        self.theme_hover_opacity_light = appearance.theme_hover_opacity_light.clone();
+        self.theme_hover_opacity_dark = appearance.theme_hover_opacity_dark.clone();
+        self.theme_selection_opacity_light = appearance.theme_selection_opacity_light.clone();
+        self.theme_selection_opacity_dark = appearance.theme_selection_opacity_dark.clone();
         self.opacity = appearance.opacity.clone();
+        self.system_color_preset = appearance.system_color_preset.clone();
         self.system_colors_light = appearance.system_colors_light.to_vec();
         self.system_colors_dark = appearance.system_colors_dark.to_vec();
     }
@@ -174,7 +201,6 @@ pub struct UiConfig {
     pub process_regex: bool,
     pub process_tree: bool,
     pub process_filter_type: usize,
-    pub process_widths: Vec<f32>,
     pub process_sort: Option<SortPreference>,
     pub thread_hide_system_module: bool,
     pub module_hide_system_module: bool,
@@ -185,7 +211,7 @@ pub struct UiConfig {
     pub network_auto_refresh: bool,
     pub table_hide_system_modules: HashMap<String, bool>,
     // 通用列表
-    pub table_widths: HashMap<String, Vec<f32>>,
+    pub table_columns: HashMap<String, crate::domain::table_columns::TableColumnsConfig>,
     pub table_regex: HashMap<String, bool>,
     pub table_sorts: HashMap<String, SortPreference>,
     // 各页面筛选/勾选状态
@@ -216,53 +242,6 @@ pub struct UiConfig {
     pub collect_checked: Vec<Vec<bool>>,
 }
 
-impl UiConfig {
-    fn migrate_process_columns(&mut self) {
-        match self.process_widths.len() {
-            18 => self.migrate_legacy_process_columns(),
-            20 => self.migrate_intermediate_process_columns(),
-            _ => {}
-        }
-    }
-
-    fn migrate_legacy_process_columns(&mut self) {
-        let old = std::mem::take(&mut self.process_widths);
-        let mut widths = Vec::with_capacity(crate::domain::process::PROC_COLUMN_COUNT);
-        widths.extend_from_slice(&old[..12]);
-        widths.push(52.0);
-        widths.extend_from_slice(&old[12..16]);
-        widths.extend([88.0, 160.0]);
-        widths.extend_from_slice(&old[16..]);
-        self.process_widths = widths;
-        if let Some(sort) = self.process_sort.as_mut() {
-            sort.column = match sort.column {
-                0..=11 => sort.column,
-                12..=15 => sort.column + 1,
-                _ => sort.column + 3,
-            };
-        }
-    }
-
-    fn migrate_intermediate_process_columns(&mut self) {
-        let old = std::mem::take(&mut self.process_widths);
-        let mut widths = Vec::with_capacity(crate::domain::process::PROC_COLUMN_COUNT);
-        widths.push(old[0]);
-        widths.extend_from_slice(&old[2..15]);
-        widths.extend_from_slice(&old[15..18]);
-        widths.extend([old[1], 160.0]);
-        widths.extend_from_slice(&old[18..]);
-        self.process_widths = widths;
-        if let Some(sort) = self.process_sort.as_mut() {
-            sort.column = match sort.column {
-                0 => 0,
-                1 => 17,
-                2..=17 => sort.column - 1,
-                _ => sort.column + 1,
-            };
-        }
-    }
-}
-
 impl Default for UiConfig {
     fn default() -> Self {
         let defaults = crate::services::defaults::load();
@@ -276,7 +255,6 @@ impl Default for UiConfig {
             process_regex: ui.process_regex,
             process_tree: ui.process_tree,
             process_filter_type: ui.process_filter_type,
-            process_widths: Vec::new(),
             process_sort: None,
             thread_hide_system_module: ui.thread_hide_system_module,
             module_hide_system_module: ui.module_hide_system_module,
@@ -286,7 +264,7 @@ impl Default for UiConfig {
             last_property_tab: ui.last_property_tab,
             network_auto_refresh: ui.network_auto_refresh,
             table_hide_system_modules: HashMap::new(),
-            table_widths: HashMap::new(),
+            table_columns: HashMap::new(),
             table_regex: HashMap::new(),
             table_sorts: HashMap::new(),
             scan_strings_regex: ui.scan_strings_regex,
@@ -446,6 +424,13 @@ impl AppConfig {
                 defaults_version
             );
         }
+        let saved_preset_missing = saved
+            .get("settings")
+            .and_then(toml::Value::as_table)
+            .is_none_or(|table| !table.contains_key("system_color_preset"));
+        let default_appearance = &crate::services::defaults::load().appearance;
+        let inferred_custom =
+            saved_preset_missing && saved_uses_custom_system_colors(&saved, default_appearance);
         let mut merged = config_to_toml_value(&defaults)?;
         merge_toml_values(&mut merged, saved);
         if let Some(table) = merged.as_table_mut() {
@@ -461,7 +446,7 @@ impl AppConfig {
                 return Ok(defaults);
             }
         };
-        config.normalize();
+        config.normalize_with_preset_migration(saved_preset_missing, inferred_custom);
         Ok(config)
     }
 
@@ -508,7 +493,12 @@ impl AppConfig {
         entries.truncate(HISTORY_LIMIT);
     }
 
+    #[cfg(test)]
     fn normalize(&mut self) {
+        self.normalize_with_preset_migration(false, false);
+    }
+
+    fn normalize_with_preset_migration(&mut self, infer_preset: bool, inferred_custom: bool) {
         self.language = normalize_language(&self.language);
         self.settings.console_log_level = self.settings.console_log_level.min(4);
         self.settings.file_log_level = self.settings.file_log_level.min(4);
@@ -531,6 +521,13 @@ impl AppConfig {
                 && size.height >= 100.0
         });
         let defaults = crate::services::defaults::load();
+        if infer_preset {
+            self.settings.system_color_preset =
+                if inferred_custom { "custom" } else { "default" }.into();
+        }
+        self.settings.system_color_preset =
+            normalize_system_color_preset(&self.settings.system_color_preset);
+        let custom_palette = self.settings.system_color_preset == "custom";
         normalize_system_colors(
             &mut self.settings.system_colors_light,
             &defaults.appearance.system_colors_light,
@@ -539,12 +536,15 @@ impl AppConfig {
             &mut self.settings.system_colors_dark,
             &defaults.appearance.system_colors_dark,
         );
-        self.ui.migrate_process_columns();
         // Migrate the old default disabled/suspended color to the gray shown in the
         // appearance palette; custom colors are preserved.
         if self.settings.system_colors_light[6].eq_ignore_ascii_case("#B2B282") {
             self.settings.system_colors_light[6] =
                 defaults.appearance.system_colors_light[6].clone();
+        }
+        if !custom_palette {
+            self.settings.system_colors_light = defaults.appearance.system_colors_light.to_vec();
+            self.settings.system_colors_dark = defaults.appearance.system_colors_dark.to_vec();
         }
         if self.settings.repo_url == "https://github.com/BlackINT3/OpenArk" {
             self.settings.repo_url = defaults.settings.repo_url.clone();
@@ -560,10 +560,52 @@ impl AppConfig {
     }
 }
 
+fn normalize_system_color_preset(raw: &str) -> String {
+    let key = raw.trim().to_ascii_lowercase();
+    if key == "default" || key == "custom" {
+        return key;
+    }
+    if crate::ui::theme::system_palette::presets()
+        .iter()
+        .any(|preset| preset.key == key)
+    {
+        return key;
+    }
+    "default".into()
+}
+
+fn saved_uses_custom_system_colors(
+    saved: &toml::Value,
+    defaults: &crate::services::defaults::AppearanceDefaults,
+) -> bool {
+    let Some(settings) = saved.get("settings").and_then(toml::Value::as_table) else {
+        return false;
+    };
+    let differs = |key: &str, default_values: &[String; 15]| match settings.get(key) {
+        None => false,
+        Some(toml::Value::Array(items)) => items.iter().enumerate().any(|(index, value)| {
+            let Some(text) = value.as_str() else {
+                return true;
+            };
+            default_values
+                .get(index)
+                .is_none_or(|default| !text.trim().eq_ignore_ascii_case(default.trim()))
+        }),
+        Some(_) => true,
+    };
+    differs("system_colors_light", &defaults.system_colors_light)
+        || differs("system_colors_dark", &defaults.system_colors_dark)
+}
+
 fn normalize_system_colors(colors: &mut Vec<String>, defaults: &[String; 15]) {
     colors.truncate(defaults.len());
     for index in colors.len()..defaults.len() {
         colors.push(defaults[index].clone());
+    }
+    for (index, value) in colors.iter_mut().enumerate() {
+        if crate::domain::common::parse_hex_color_u32(value).is_none() {
+            *value = defaults[index].clone();
+        }
     }
 }
 
@@ -701,6 +743,7 @@ mod tests {
         .unwrap();
         let restored = AppConfig::load(&path).unwrap();
         let defaults = crate::services::defaults::load();
+        assert_eq!(restored.settings.system_color_preset, "custom");
         assert_eq!(restored.settings.system_colors_light.len(), 15);
         assert_eq!(restored.settings.system_colors_dark.len(), 15);
         assert_eq!(restored.settings.system_colors_light[0], "#111111");
@@ -735,6 +778,8 @@ mod tests {
         assert!(content.contains("theme_mode = 2"));
         assert!(!content.contains("process_tree"));
         assert!(!content.contains("system_colors_light"));
+        assert!(!content.contains("system_color_preset"));
+        assert!(!content.contains("theme_accent_light"));
         let restored = AppConfig::load(&path).unwrap();
         assert_eq!(restored.theme_mode, 2);
         assert!(restored.ui.process_tree);
@@ -802,16 +847,18 @@ mod tests {
         let mut config = AppConfig::default();
         assert!(config.ui.process_regex);
         assert!(config.ui.process_tree);
-        config.ui.process_widths = vec![250.0, 62.0, -1.0];
         config.ui.process_sort = Some(super::SortPreference {
             column: 1,
             descending: true,
         });
-        config
-            .ui
-            .table_widths
-            .insert("table-sysinfo".into(), vec![180.0, 500.0]);
-        config.ui.table_widths.insert("prop-7".into(), vec![120.0]);
+        config.ui.table_columns.insert(
+            "table-sysinfo".into(),
+            crate::domain::table_columns::TableColumnsConfig {
+                order: vec!["c0".into(), "c1".into()],
+                hidden: vec!["c2".into()],
+                widths: std::collections::HashMap::from([("c0".into(), 180.0)]),
+            },
+        );
         config.ui.table_regex.insert("table-sysinfo".into(), false);
         config.ui.table_sorts.insert(
             "table-sysinfo".into(),
@@ -825,14 +872,12 @@ mod tests {
         config.save(&path).unwrap();
 
         let restored = AppConfig::load(&path).unwrap();
-        assert_eq!(restored.ui.process_widths, vec![250.0, 62.0, -1.0]);
         assert_eq!(restored.ui.process_sort.unwrap().column, 1);
         assert!(restored.ui.process_sort.unwrap().descending);
-        assert_eq!(
-            restored.ui.table_widths["table-sysinfo"],
-            vec![180.0, 500.0]
-        );
-        assert_eq!(restored.ui.table_widths["prop-7"], vec![120.0]);
+        let columns = &restored.ui.table_columns["table-sysinfo"];
+        assert_eq!(columns.order, vec!["c0", "c1"]);
+        assert_eq!(columns.hidden, vec!["c2"]);
+        assert_eq!(columns.widths["c0"], 180.0);
         assert!(!restored.ui.table_regex["table-sysinfo"]);
         assert!(!restored.ui.table_sorts["table-sysinfo"].descending);
         assert!(!restored.ui.scan_strings_regex);
@@ -844,61 +889,6 @@ mod tests {
 
         fs::remove_file(path).unwrap();
         fs::remove_dir(directory).unwrap();
-    }
-
-    #[test]
-    fn legacy_process_layout_gains_bitness_signature_and_signer_columns() {
-        let mut config = AppConfig::default();
-        config.ui.process_widths = (0..18).map(|index| index as f32).collect();
-        config.ui.process_sort = Some(super::SortPreference {
-            column: 12,
-            descending: true,
-        });
-        config.normalize();
-        let widths = &config.ui.process_widths;
-        assert_eq!(widths.len(), 21);
-        assert_eq!(widths[0], 0.0);
-        assert_eq!(
-            &widths[1..12],
-            &(1..=11).map(|i| i as f32).collect::<Vec<_>>()
-        );
-        assert_eq!(widths[12], 52.0);
-        assert_eq!(
-            &widths[13..17],
-            &(12..16).map(|i| i as f32).collect::<Vec<_>>()
-        );
-        assert_eq!(widths[17], 88.0);
-        assert_eq!(widths[18], 160.0);
-        assert_eq!(&widths[19..], &[16.0, 17.0]);
-        let sort = config.ui.process_sort.unwrap();
-        assert_eq!(sort.column, 13);
-        assert!(sort.descending);
-    }
-
-    #[test]
-    fn intermediate_process_layout_moves_signature_and_adds_signer_before_company() {
-        let mut config = AppConfig::default();
-        config.ui.process_widths = (0..20).map(|index| index as f32).collect();
-        config.ui.process_sort = Some(super::SortPreference {
-            column: 14,
-            descending: true,
-        });
-        config.normalize();
-        let widths = &config.ui.process_widths;
-        assert_eq!(widths.len(), 21);
-        assert_eq!(
-            &widths[..14],
-            &[
-                0.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0
-            ]
-        );
-        assert_eq!(&widths[14..17], &[15.0, 16.0, 17.0]);
-        assert_eq!(widths[17], 1.0);
-        assert_eq!(widths[18], 160.0);
-        assert_eq!(&widths[19..], &[18.0, 19.0]);
-        let sort = config.ui.process_sort.unwrap();
-        assert_eq!(sort.column, 13);
-        assert!(sort.descending);
     }
 
     #[test]
@@ -977,5 +967,128 @@ mod tests {
         assert_eq!(restored.k_etw_rules, vec![rule.clone()]);
         assert_eq!(restored.k_cb_rules, vec![rule.clone()]);
         assert_eq!(restored.k_int_rules, vec![rule]);
+    }
+
+    fn temp_config_path(tag: &str) -> std::path::PathBuf {
+        let directory = env::temp_dir().join(format!(
+            "opensysview-{tag}-{}-{}",
+            process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&directory).unwrap();
+        directory.join("config.toml")
+    }
+
+    #[test]
+    fn named_system_color_preset_saves_only_the_key() {
+        let path = temp_config_path("named-color-preset");
+        let mut config = AppConfig::default();
+        config.settings.system_color_preset = "catppuccin".into();
+        config.save(&path).unwrap();
+        let content = fs::read_to_string(&path).unwrap();
+        assert!(content.contains("system_color_preset = \"catppuccin\""));
+        assert!(!content.contains("system_colors_light"));
+        assert!(!content.contains("system_colors_dark"));
+        let restored = AppConfig::load(&path).unwrap();
+        assert_eq!(restored.settings.system_color_preset, "catppuccin");
+        assert_eq!(
+            restored.settings.system_colors_light,
+            crate::services::defaults::load()
+                .appearance
+                .system_colors_light
+                .to_vec()
+        );
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn custom_system_colors_roundtrip_and_theme_overrides_roundtrip() {
+        let path = temp_config_path("custom-color-preset");
+        let mut config = AppConfig::default();
+        config.settings.system_color_preset = "custom".into();
+        config.settings.system_colors_light[0] = "#123456".into();
+        config.settings.system_colors_dark[14] = "#ABCDEF".into();
+        config.settings.theme_accent_light = "#112233".into();
+        config.settings.theme_hover_dark = "#445566".into();
+        config.settings.theme_hover_opacity_light = "35".into();
+        config.settings.theme_selection_opacity_dark = "45".into();
+        config.save(&path).unwrap();
+        let content = fs::read_to_string(&path).unwrap();
+        assert!(content.contains("system_color_preset = \"custom\""));
+        assert!(content.contains("system_colors_light"));
+        assert!(content.contains("theme_accent_light = \"#112233\""));
+        let restored = AppConfig::load(&path).unwrap();
+        assert_eq!(restored.settings.system_color_preset, "custom");
+        assert_eq!(restored.settings.system_colors_light[0], "#123456");
+        assert_eq!(restored.settings.system_colors_dark[14], "#ABCDEF");
+        assert_eq!(restored.settings.theme_accent_light, "#112233");
+        assert_eq!(restored.settings.theme_hover_dark, "#445566");
+        assert_eq!(restored.settings.theme_hover_opacity_light, "35");
+        assert_eq!(restored.settings.theme_selection_opacity_dark, "45");
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn legacy_default_palette_without_preset_migrates_to_default() {
+        let path = temp_config_path("legacy-default-palette");
+        fs::write(&path, "[settings]\nmcp_port = \"19999\"\n").unwrap();
+        let restored = AppConfig::load(&path).unwrap();
+        assert_eq!(restored.settings.system_color_preset, "default");
+        assert_eq!(restored.settings.mcp_port, "19999");
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn reset_appearance_clears_theme_overrides_and_system_preset() {
+        let mut settings = crate::services::config::SettingsState::default();
+        settings.theme_accent_light = "#112233".into();
+        settings.theme_hover_dark = "#445566".into();
+        settings.system_color_preset = "custom".into();
+        settings.system_colors_light[0] = "#123456".into();
+        settings.reset_appearance();
+        assert!(settings.theme_accent_light.is_empty());
+        assert!(settings.theme_hover_dark.is_empty());
+        assert_eq!(settings.system_color_preset, "default");
+        assert_eq!(
+            settings.system_colors_light[0],
+            crate::services::defaults::load()
+                .appearance
+                .system_colors_light[0]
+        );
+    }
+
+    #[test]
+    fn unknown_preset_and_invalid_custom_color_fall_back_to_defaults() {
+        let path = temp_config_path("invalid-color-preset");
+        fs::write(
+            &path,
+            "[settings]\nsystem_color_preset = \"missing\"\nsystem_colors_light = [\"not-a-color\"]\n",
+        )
+        .unwrap();
+        let restored = AppConfig::load(&path).unwrap();
+        assert_eq!(restored.settings.system_color_preset, "default");
+        assert_eq!(
+            restored.settings.system_colors_light[0],
+            crate::services::defaults::load()
+                .appearance
+                .system_colors_light[0]
+        );
+        fs::write(
+            &path,
+            "[settings]\nsystem_color_preset = \"custom\"\nsystem_colors_light = [\"not-a-color\"]\n",
+        )
+        .unwrap();
+        let restored = AppConfig::load(&path).unwrap();
+        assert_eq!(restored.settings.system_color_preset, "custom");
+        assert_eq!(
+            restored.settings.system_colors_light[0],
+            crate::services::defaults::load()
+                .appearance
+                .system_colors_light[0]
+        );
+        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 }

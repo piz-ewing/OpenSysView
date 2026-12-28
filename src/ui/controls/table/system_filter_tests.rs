@@ -1694,3 +1694,230 @@ fn pressing_a_row_updates_selected_index_with_the_selection_set() {
         Some("k-b")
     );
 }
+
+#[test]
+fn header_right_click_opens_choose_columns_dialog_instead_of_table_menu() {
+    struct Harness {
+        app: crate::app::App,
+        context_open: bool,
+        chooser_open: bool,
+    }
+    impl cpui::App for Harness {
+        fn ui(&mut self, ui: &mut cpui::Ui<'_>) {
+            let def = self
+                .app
+                .data
+                .tables
+                .get("header-test")
+                .unwrap()
+                .as_ref()
+                .clone();
+            self.app.table_pane_def(ui, "table-header-test", &def, true);
+            self.context_open = ui.context_menu_open();
+            self.app.render_page_dialog(ui);
+            self.chooser_open = self.app.page_dialogs.values().any(|slot| {
+                matches!(
+                    slot.dialog,
+                    crate::ui::windows::PageDialog::ChooseColumns(_)
+                )
+            });
+        }
+    }
+    let mut app = crate::app::App::default();
+    let mut def = crate::data::TableDef {
+        menu: Some("proc".into()),
+        cols: vec![
+            crate::data::Col {
+                t: "Name".into(),
+                w: 180.0,
+            },
+            crate::data::Col {
+                t: "PID".into(),
+                w: 80.0,
+            },
+        ],
+        rows: vec![vec!["alpha".into(), "1".into()]],
+        ..Default::default()
+    };
+    def.version = 1;
+    app.data
+        .tables
+        .insert("header-test".into(), std::sync::Arc::new(def));
+    let Ok(mut target) = cpui::Offscreen::new(800.0, 400.0, 1.0) else {
+        return;
+    };
+    let mut ctx = cpui::Context::new(cpui::Theme::light());
+    let mut harness = Harness {
+        app,
+        context_open: false,
+        chooser_open: false,
+    };
+    ctx.input.pointer = None;
+    ctx.frame(&mut target, &mut harness);
+    ctx.frame(&mut target, &mut harness);
+    let rect = harness
+        .app
+        .table_responses
+        .get("table-header-test")
+        .expect("table response registered")
+        .rect();
+    let header_point = (rect.x + 30.0, rect.y + 8.0);
+    ctx.input.pointer = Some(header_point);
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.secondary = true;
+    ctx.frame(&mut target, &mut harness);
+    assert!(
+        !harness.chooser_open,
+        "header right click opens the header menu first"
+    );
+    assert!(
+        !harness.context_open,
+        "header right click must not open the table context menu"
+    );
+    ctx.input.secondary = false;
+    ctx.input.pointer = Some((header_point.0 + 40.0, header_point.1 + 18.0));
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.pressed = true;
+    ctx.input.down = true;
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.pressed = false;
+    ctx.input.down = false;
+    ctx.input.released = true;
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.released = false;
+    ctx.frame(&mut target, &mut harness);
+    assert!(
+        harness.chooser_open,
+        "choosing Select Columns from the header menu opens the dialog"
+    );
+}
+
+#[test]
+fn header_menu_hide_column_uses_the_clicked_header() {
+    struct Harness {
+        app: crate::app::App,
+    }
+    impl cpui::App for Harness {
+        fn ui(&mut self, ui: &mut cpui::Ui<'_>) {
+            let def = self
+                .app
+                .data
+                .tables
+                .get("header-hide-test")
+                .unwrap()
+                .as_ref()
+                .clone();
+            self.app
+                .table_pane_def(ui, "table-header-hide", &def, false);
+        }
+    }
+    let mut app = crate::app::App::default();
+    let def = crate::data::TableDef {
+        cols: vec![
+            crate::data::Col {
+                t: "Name".into(),
+                w: 180.0,
+            },
+            crate::data::Col {
+                t: "PID".into(),
+                w: 80.0,
+            },
+        ],
+        rows: vec![vec!["alpha".into(), "1".into()]],
+        ..Default::default()
+    };
+    app.data
+        .tables
+        .insert("header-hide-test".into(), std::sync::Arc::new(def));
+    let Ok(mut target) = cpui::Offscreen::new(800.0, 400.0, 1.0) else {
+        return;
+    };
+    let mut ctx = cpui::Context::new(cpui::Theme::light());
+    let mut harness = Harness { app };
+    ctx.input.pointer = None;
+    ctx.frame(&mut target, &mut harness);
+    ctx.frame(&mut target, &mut harness);
+    let rect = harness
+        .app
+        .table_responses
+        .get("table-header-hide")
+        .expect("table response registered")
+        .rect();
+    let header_point = (rect.x + 225.0, rect.y + 8.0);
+    ctx.input.pointer = Some(header_point);
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.secondary = true;
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.secondary = false;
+    ctx.input.pointer = Some((header_point.0 + 40.0, header_point.1 + 48.0));
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.pressed = true;
+    ctx.input.down = true;
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.pressed = false;
+    ctx.input.down = false;
+    ctx.input.released = true;
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.released = false;
+    ctx.frame(&mut target, &mut harness);
+    let config = &harness.app.table_columns["table-header-hide"];
+    assert_eq!(config.order, vec!["c0"]);
+    assert_eq!(config.hidden, vec!["c1"]);
+}
+
+#[test]
+fn process_header_right_click_opens_process_column_chooser() {
+    struct Harness {
+        app: crate::app::App,
+        chooser_open: bool,
+    }
+    impl cpui::App for Harness {
+        fn ui(&mut self, ui: &mut cpui::Ui<'_>) {
+            self.app.process_page(ui);
+            self.app.render_page_dialog(ui);
+            self.chooser_open = self.app.page_dialogs.values().any(|slot| {
+                matches!(
+                    slot.dialog,
+                    crate::ui::windows::PageDialog::ChooseColumns(_)
+                )
+            });
+        }
+    }
+    let mut target = match cpui::Offscreen::new(800.0, 500.0, 1.0) {
+        Ok(t) => t,
+        Err(_) => return,
+    };
+    let mut ctx = cpui::Context::new(cpui::Theme::light());
+    let mut harness = Harness {
+        app: crate::app::App::default(),
+        chooser_open: false,
+    };
+    ctx.input.pointer = None;
+    ctx.frame(&mut target, &mut harness);
+    ctx.frame(&mut target, &mut harness);
+    let rect = harness
+        .app
+        .table_responses
+        .get("process")
+        .expect("process table response registered")
+        .rect();
+    let header_point = (rect.x + 40.0, rect.y + 8.0);
+    ctx.input.pointer = Some(header_point);
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.secondary = true;
+    ctx.frame(&mut target, &mut harness);
+    assert!(!harness.chooser_open);
+    ctx.input.secondary = false;
+    ctx.input.pointer = Some((header_point.0 + 40.0, header_point.1 + 18.0));
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.pressed = true;
+    ctx.input.down = true;
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.pressed = false;
+    ctx.input.down = false;
+    ctx.input.released = true;
+    ctx.frame(&mut target, &mut harness);
+    ctx.input.released = false;
+    ctx.frame(&mut target, &mut harness);
+    assert!(harness.chooser_open);
+}

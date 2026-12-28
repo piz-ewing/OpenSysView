@@ -42,8 +42,10 @@ impl App {
         let mut close = false;
 
         let dark = ui.theme().is_dark();
-        let stripe_alt = system_palette_color(&self.settings, dark, 7);
-        let stripe = system_palette_color(&self.settings, dark, 9);
+        let palette =
+            crate::ui::theme::system_palette::resolve_system_palette(&self.settings, dark);
+        let stripe_alt = palette[7];
+        let stripe = palette[9];
         let disabled_fg = ui.theme().muted_foreground;
         let foreground = ui.theme().foreground;
         let accent = ui.theme().accent;

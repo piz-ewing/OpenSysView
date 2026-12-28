@@ -1309,8 +1309,8 @@ impl App {
         let surface = ui.theme().surface;
         let border = ui.theme().border;
         let foreground = ui.theme().foreground;
-        let selected_bg = ui.theme().muted_foreground.alpha(0.18);
-        let hover_bg = ui.theme().muted_foreground.alpha(0.08);
+        let (selected_bg, selected_fg) = crate::ui::theme::table_selection_colors(ui.theme());
+        let hover_bg = crate::ui::theme::table_hover_overlay(ui.theme());
         let mut switch_to: Option<usize> = None;
         ui.column().w_fill().h_fill().gap(6).children(|ui| {
             ui.row().w_fill().h_fill().gap(6).children(|ui| {
@@ -1338,7 +1338,12 @@ impl App {
                                 .container(row_style)
                                 .hover(|style| style.bg(hover_bg))
                                 .children_with_response(|ui| {
-                                    ui.text(label).truncate().text_color(foreground);
+                                    let color = if index == current {
+                                        selected_fg
+                                    } else {
+                                        foreground
+                                    };
+                                    ui.text(label).truncate().text_color(color);
                                 })
                                 .1;
                             if response.clicked() {

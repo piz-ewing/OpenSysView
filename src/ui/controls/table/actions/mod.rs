@@ -51,21 +51,37 @@ impl App {
     ) -> Option<(Vec<String>, Vec<Vec<String>>)> {
         let key = self.data.table_key_for(host)?;
         let def = self.data.tables.get(key)?;
-        let headers = def.cols.iter().map(|col| tr(&col.t).into_owned()).collect();
+        let layout_key = table_layout_key(host);
+        let visible = visible_column_sources(self, &layout_key, def.cols.len());
+        let headers = visible
+            .iter()
+            .filter_map(|&source| def.cols.get(source))
+            .map(|col| tr(&col.t).into_owned())
+            .collect();
+        let project = |cells: &[String]| -> Vec<String> {
+            visible
+                .iter()
+                .filter_map(|&source| cells.get(source).cloned())
+                .collect()
+        };
         let rows = if let Some(nodes) = &def.tree_nodes {
-            fn collect(nodes: &[TreeNode], out: &mut Vec<Vec<String>>) {
+            fn collect(
+                nodes: &[TreeNode],
+                out: &mut Vec<Vec<String>>,
+                project: &impl Fn(&[String]) -> Vec<String>,
+            ) {
                 for node in nodes {
-                    out.push(node.cells.clone());
+                    out.push(project(&node.cells));
                     if let Some(children) = &node.children {
-                        collect(children, out);
+                        collect(children, out, project);
                     }
                 }
             }
             let mut flat = Vec::new();
-            collect(nodes, &mut flat);
+            collect(nodes, &mut flat, &project);
             flat
         } else {
-            def.rows.clone()
+            def.rows.iter().map(|row| project(row)).collect()
         };
         Some((headers, rows))
     }
@@ -1363,10 +1379,24 @@ impl App {
             ui.copy_text(first.clone());
             self.toast = Some(ToastMessage::info(t!("cell_copied").to_string()));
         } else if label == "复制选中行" {
-            ui.copy_text(cells.join("\t"));
+            let visible = visible_column_sources(self, &table_layout_key(host), cells.len());
+            let text = visible
+                .iter()
+                .filter_map(|&source| cells.get(source))
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join("\t");
+            ui.copy_text(text);
             self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
         } else if label == "复制全部数据" {
-            ui.copy_text(cells.join("\t"));
+            let visible = visible_column_sources(self, &table_layout_key(host), cells.len());
+            let text = visible
+                .iter()
+                .filter_map(|&source| cells.get(source))
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join("\t");
+            ui.copy_text(text);
             self.toast = Some(ToastMessage::info(t!("current_row_copied").to_string()));
         } else if label.starts_with("导出") {
             let format = match label {

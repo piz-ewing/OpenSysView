@@ -18,14 +18,15 @@ use crate::app::App;
 use crate::domain::common::parse_hex_u64;
 use crate::services::background::{DataJobKey, MemSymbolOutcome, OneShot, OneShotPoll};
 use crate::ui::controls::menu;
-use crate::ui::controls::table::system_palette_color;
 use crate::windows::memory::memory_backend::{
     MemReadData, MemWriteOutcome, MemoryBackend, MemoryBackendKind, MemoryMode,
     create_memory_backend,
 };
 
+mod column_chooser;
 mod module_search;
 mod page_dialogs;
+pub(crate) use column_chooser::{ChooseColumnsState, ColumnChoice};
 pub use module_search::ModSearchState;
 
 mod handle_editor;

@@ -1,0 +1,234 @@
+# Built-in system color presets derived from Ghostty theme pairs.
+# Source: https://github.com/mbadolato/iTerm2-Color-Schemes/tree/master/ghostty
+# Upstream source names and SPDX licenses are recorded per preset below.
+# Data is converted at runtime into OpenSysView semantic system colors; original palette values are kept verbatim.
+# License notes for schemes marked unknown in the upstream index:
+#   Kanagawa Lotus: MIT (rebelot/kanagawa.nvim); Ayu Light/Ayu: MIT (dempfi/ayu);
+#   Bluloco Light/Bluloco Dark: LGPL-3.0 (uloco/bluloco.nvim).
+
+[[preset]]
+key = "catppuccin"
+name = "Catppuccin"
+license = "MIT"
+light_source = "Catppuccin Latte"
+dark_source = "Catppuccin Mocha"
+[preset.light]
+background = "#EFF1F5"
+foreground = "#4C4F69"
+palette = ["#BCC0CC", "#D20F39", "#40A02B", "#DF8E1D", "#1E66F5", "#EA76CB", "#179299", "#5C5F77", "#ACB0BE", "#E7103F", "#46B02F", "#E49931", "#3878F6", "#EF95D7", "#19A1A8", "#6C6F85"]
+[preset.dark]
+background = "#1E1E2E"
+foreground = "#CDD6F4"
+palette = ["#45475A", "#F38BA8", "#A6E3A1", "#F9E2AF", "#89B4FA", "#F5C2E7", "#94E2D5", "#BAC2DE", "#585B70", "#F7AEC2", "#C2ECBF", "#FCD682", "#AECCFC", "#F398DA", "#B1EAE1", "#A6ADC8"]
+
+[[preset]]
+key = "tokyo_night"
+name = "Tokyo Night"
+license = "Apache-2.0"
+light_source = "TokyoNight Day"
+dark_source = "TokyoNight"
+[preset.light]
+background = "#E1E2E7"
+foreground = "#3760BF"
+palette = ["#E9E9ED", "#F52A65", "#587539", "#8C6C3E", "#2E7DE9", "#9854F1", "#007197", "#6172B0", "#A1A6C5", "#FF4774", "#5C8524", "#A27629", "#358AFF", "#A463FF", "#007EA8", "#3760BF"]
+[preset.dark]
+background = "#1A1B26"
+foreground = "#C0CAF5"
+palette = ["#15161E", "#F7768E", "#9ECE6A", "#E0AF68", "#7AA2F7", "#BB9AF7", "#7DCFFF", "#A9B1D6", "#414868", "#FF899D", "#9FE044", "#FABA4A", "#8DB0FF", "#C7A9FF", "#A4DAFF", "#C0CAF5"]
+
+[[preset]]
+key = "rose_pine"
+name = "Rosé Pine"
+license = "MIT"
+light_source = "Rose Pine Dawn"
+dark_source = "Rose Pine"
+[preset.light]
+background = "#FAF4ED"
+foreground = "#575279"
+palette = ["#F2E9E1", "#B4637A", "#286983", "#EA9D34", "#56949F", "#907AA9", "#D7827E", "#575279", "#9893A5", "#B4637A", "#286983", "#EA9D34", "#56949F", "#907AA9", "#D7827E", "#575279"]
+[preset.dark]
+background = "#191724"
+foreground = "#E0DEF4"
+palette = ["#26233A", "#EB6F92", "#31748F", "#F6C177", "#9CCFD8", "#C4A7E7", "#EBBCBA", "#E0DEF4", "#6E6A86", "#EB6F92", "#31748F", "#F6C177", "#9CCFD8", "#C4A7E7", "#EBBCBA", "#E0DEF4"]
+
+[[preset]]
+key = "nord"
+name = "Nord"
+license = "MIT"
+light_source = "Nord Light"
+dark_source = "Nord"
+[preset.light]
+background = "#E5E9F0"
+foreground = "#414858"
+palette = ["#3B4252", "#BF616A", "#96B17F", "#C5A565", "#81A1C1", "#B48EAD", "#7BB3C3", "#A5ABB6", "#4C566A", "#BF616A", "#96B17F", "#C5A565", "#81A1C1", "#B48EAD", "#82AFAE", "#ECEFF4"]
+[preset.dark]
+background = "#2E3440"
+foreground = "#D8DEE9"
+palette = ["#3B4252", "#BF616A", "#A3BE8C", "#EBCB8B", "#81A1C1", "#B48EAD", "#88C0D0", "#E5E9F0", "#596377", "#BF616A", "#A3BE8C", "#EBCB8B", "#81A1C1", "#B48EAD", "#8FBCBB", "#ECEFF4"]
+
+[[preset]]
+key = "gruvbox"
+name = "Gruvbox"
+license = "MIT"
+light_source = "Gruvbox Light"
+dark_source = "Gruvbox Dark"
+[preset.light]
+background = "#FBF1C7"
+foreground = "#3C3836"
+palette = ["#FBF1C7", "#CC241D", "#98971A", "#D79921", "#458588", "#B16286", "#689D6A", "#7C6F64", "#928374", "#9D0006", "#79740E", "#B57614", "#076678", "#8F3F71", "#427B58", "#3C3836"]
+[preset.dark]
+background = "#282828"
+foreground = "#EBDBB2"
+palette = ["#282828", "#CC241D", "#98971A", "#D79921", "#458588", "#B16286", "#689D6A", "#A89984", "#928374", "#FB4934", "#B8BB26", "#FABD2F", "#83A598", "#D3869B", "#8EC07C", "#EBDBB2"]
+
+[[preset]]
+key = "solarized"
+name = "Solarized"
+license = "GPL-2.0-or-later"
+light_source = "iTerm2 Solarized Light"
+dark_source = "iTerm2 Solarized Dark"
+[preset.light]
+background = "#FDF6E3"
+foreground = "#657B83"
+palette = ["#073642", "#DC322F", "#859900", "#B58900", "#268BD2", "#D33682", "#2AA198", "#BBB5A2", "#002B36", "#CB4B16", "#586E75", "#657B83", "#839496", "#6C71C4", "#93A1A1", "#FDF6E3"]
+[preset.dark]
+background = "#002B36"
+foreground = "#839496"
+palette = ["#073642", "#DC322F", "#859900", "#B58900", "#268BD2", "#D33682", "#2AA198", "#EEE8D5", "#335E69", "#CB4B16", "#586E75", "#657B83", "#839496", "#6C71C4", "#93A1A1", "#FDF6E3"]
+
+[[preset]]
+key = "github"
+name = "GitHub"
+license = "MIT"
+light_source = "GitHub Light Default"
+dark_source = "GitHub Dark Default"
+[preset.light]
+background = "#FFFFFF"
+foreground = "#1F2328"
+palette = ["#1F2328", "#CF222E", "#116329", "#4D2D00", "#0969DA", "#8250DF", "#1B7C83", "#59636E", "#393F46", "#A40E26", "#1A7F37", "#633C01", "#218BFF", "#A475F9", "#3192AA", "#818B98"]
+[preset.dark]
+background = "#0D1117"
+foreground = "#F0F6FC"
+palette = ["#2F3742", "#FF7B72", "#3FB950", "#D29922", "#58A6FF", "#BE8FFF", "#39C5CF", "#F0F6FC", "#656C76", "#FFA198", "#56D364", "#E3B341", "#79C0FF", "#D2A8FF", "#56D4DD", "#FFFFFF"]
+
+[[preset]]
+key = "one_half"
+name = "One Half"
+license = "MIT"
+light_source = "One Half Light"
+dark_source = "One Half Dark"
+[preset.light]
+background = "#FAFAFA"
+foreground = "#383A42"
+palette = ["#383A42", "#E45649", "#50A14F", "#C18401", "#0184BC", "#A626A4", "#0997B3", "#BABABA", "#4F525E", "#E06C75", "#98C379", "#D8B36E", "#61AFEF", "#C678DD", "#56B6C2", "#FFFFFF"]
+[preset.dark]
+background = "#282C34"
+foreground = "#DCDFE4"
+palette = ["#282C34", "#E06C75", "#98C379", "#E5C07B", "#61AFEF", "#C678DD", "#56B6C2", "#DCDFE4", "#5D677A", "#E06C75", "#98C379", "#E5C07B", "#61AFEF", "#C678DD", "#56B6C2", "#DCDFE4"]
+
+[[preset]]
+key = "atom_one"
+name = "Atom One"
+license = "MIT"
+light_source = "Atom One Light"
+dark_source = "Atom One Dark"
+[preset.light]
+background = "#FAFAFA"
+foreground = "#383A42"
+palette = ["#000000", "#DE3E35", "#3F953A", "#D2B67C", "#2F5AF3", "#950095", "#0184BC", "#BBBBBB", "#000000", "#DE3E35", "#3F953A", "#D2B67C", "#2F5AF3", "#A00095", "#0184BC", "#FFFFFF"]
+[preset.dark]
+background = "#21252B"
+foreground = "#ABB2BF"
+palette = ["#21252B", "#E06C75", "#98C379", "#E5C07B", "#61AFEF", "#C678DD", "#56B6C2", "#ABB2BF", "#767676", "#E06C75", "#98C379", "#E5C07B", "#61AFEF", "#C678DD", "#56B6C2", "#ABB2BF"]
+
+[[preset]]
+key = "everforest"
+name = "Everforest"
+license = "MIT"
+light_source = "Everforest Light Med"
+dark_source = "Everforest Dark Hard"
+[preset.light]
+background = "#EFEBD4"
+foreground = "#5C6A72"
+palette = ["#7A8478", "#E67E80", "#9AB373", "#C1A266", "#7FBBB3", "#D699B6", "#83C092", "#B2AF9F", "#A6B0A0", "#F85552", "#8DA101", "#DFA000", "#3A94C5", "#DF69BA", "#35A77C", "#FFFBEF"]
+[preset.dark]
+background = "#1E2326"
+foreground = "#D3C6AA"
+palette = ["#7A8478", "#E67E80", "#A7C080", "#DBBC7F", "#7FBBB3", "#D699B6", "#83C092", "#F2EFDF", "#A6B0A0", "#F85552", "#8DA101", "#DFA000", "#3A94C5", "#DF69BA", "#35A77C", "#FFFBEF"]
+
+[[preset]]
+key = "kanagawa"
+name = "Kanagawa"
+license = "MIT"
+light_source = "Kanagawa Lotus"
+dark_source = "Kanagawa Wave"
+[preset.light]
+background = "#F2ECBC"
+foreground = "#545464"
+palette = ["#1F1F28", "#C84053", "#6F894E", "#77713F", "#4D699B", "#B35B79", "#597B75", "#545464", "#8A8980", "#D7474B", "#6E915F", "#836F4A", "#6693BF", "#624C83", "#5E857A", "#43436C"]
+[preset.dark]
+background = "#1F1F28"
+foreground = "#DCD7BA"
+palette = ["#090618", "#C34043", "#76946A", "#C0A36E", "#7E9CD8", "#957FB8", "#6A9589", "#C8C093", "#727169", "#E82424", "#98BB6C", "#E6C384", "#7FB4CA", "#938AA9", "#7AA89F", "#DCD7BA"]
+
+[[preset]]
+key = "ayu"
+name = "Ayu"
+license = "MIT"
+light_source = "Ayu Light"
+dark_source = "Ayu"
+[preset.light]
+background = "#F8F9FA"
+foreground = "#5C6166"
+palette = ["#000000", "#EA6C6D", "#6CBF43", "#ECA944", "#3199E1", "#9E75C7", "#46BA94", "#BABABA", "#686868", "#F07171", "#86B300", "#F2AE49", "#399EE6", "#A37ACC", "#4CBF99", "#D1D1D1"]
+[preset.dark]
+background = "#0B0E14"
+foreground = "#BFBDB6"
+palette = ["#11151C", "#EA6C73", "#7FD962", "#F9AF4F", "#53BDFA", "#CDA1FA", "#90E1C6", "#C7C7C7", "#686868", "#F07178", "#AAD94C", "#FFB454", "#59C2FF", "#D2A6FF", "#95E6CB", "#FFFFFF"]
+
+[[preset]]
+key = "selenized"
+name = "Selenized"
+license = "MIT"
+light_source = "Selenized Light"
+dark_source = "Selenized Dark"
+[preset.light]
+background = "#FBF3DB"
+foreground = "#53676D"
+palette = ["#ECE3CC", "#D2212D", "#489100", "#AD8900", "#0072D4", "#CA4898", "#009C8F", "#53676D", "#909995", "#CC1729", "#428B00", "#A78300", "#006DCE", "#C44392", "#00978A", "#3A4D53"]
+[preset.dark]
+background = "#103C48"
+foreground = "#ADBCBC"
+palette = ["#184956", "#FA5750", "#75B938", "#DBB32D", "#4695F7", "#F275BE", "#41C7B9", "#ADBCBC", "#72898F", "#FF665C", "#84C747", "#EBC13D", "#58A3FF", "#FF84CD", "#53D6C7", "#CAD8D9"]
+
+[[preset]]
+key = "tomorrow"
+name = "Tomorrow"
+license = "MIT"
+light_source = "Tomorrow"
+dark_source = "Tomorrow Night"
+[preset.light]
+background = "#FFFFFF"
+foreground = "#4D4D4C"
+palette = ["#000000", "#C82829", "#718C00", "#EAB700", "#4271AE", "#8959A8", "#3E999F", "#BFBFBF", "#000000", "#C82829", "#718C00", "#EAB700", "#4271AE", "#8959A8", "#3E999F", "#FFFFFF"]
+[preset.dark]
+background = "#1D1F21"
+foreground = "#C5C8C6"
+palette = ["#000000", "#CC6666", "#B5BD68", "#F0C674", "#81A2BE", "#B294BB", "#8ABEB7", "#FFFFFF", "#4C4C4C", "#CC6666", "#B5BD68", "#F0C674", "#81A2BE", "#B294BB", "#8ABEB7", "#FFFFFF"]
+
+[[preset]]
+key = "bluloco"
+name = "Bluloco"
+license = "LGPL-3.0"
+light_source = "Bluloco Light"
+dark_source = "Bluloco Dark"
+[preset.light]
+background = "#F9F9F9"
+foreground = "#373A41"
+palette = ["#373A41", "#D52753", "#23974A", "#DF631C", "#275FE4", "#823FF1", "#27618D", "#BABBC2", "#676A77", "#FF6480", "#3CBC66", "#C5A332", "#0099E1", "#CE33C0", "#6D93BB", "#D3D3D3"]
+[preset.dark]
+background = "#282C34"
+foreground = "#B9C0CB"
+palette = ["#41444D", "#FC2F52", "#25A45C", "#FF936A", "#3476FF", "#7A82DA", "#4483AA", "#CDD4E0", "#8F9AAE", "#FF6480", "#3FC56B", "#F9C859", "#10B1FE", "#FF78F8", "#5FB9BC", "#FFFFFF"]
+
+

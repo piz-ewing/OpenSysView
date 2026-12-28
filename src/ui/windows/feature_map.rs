@@ -4,7 +4,6 @@ use cpui::{Style, TableColumn, Ui};
 
 use super::WindowKind;
 use crate::app::App;
-use crate::ui::controls::table::system_palette_color;
 
 #[derive(Clone, Copy, Debug)]
 enum PageTarget {
@@ -503,11 +502,13 @@ impl App {
         let mut close = false;
         let map_history = self.map_history.clone();
         let dark = ui.theme().is_dark();
-        let background = system_palette_color(&self.settings, dark, 9);
-        let alt_background = system_palette_color(&self.settings, dark, 7);
-        let group_background = system_palette_color(&self.settings, dark, 2);
+        let palette =
+            crate::ui::theme::system_palette::resolve_system_palette(&self.settings, dark);
+        let background = palette[9];
+        let alt_background = palette[7];
+        let group_background = palette[2];
         let group_text = ui.theme().foreground;
-        let error_color = system_palette_color(&self.settings, dark, 0);
+        let error_color = palette[0];
 
         ui.column().fill().gap(0).bg(background).children(|ui| {
             ui.row()

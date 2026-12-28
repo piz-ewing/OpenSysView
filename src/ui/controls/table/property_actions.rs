@@ -64,7 +64,7 @@ impl App {
             .iter()
             .map(|(name, _)| tr(name).into_owned())
             .collect();
-        Some((headers, details.memscan.rows.clone()))
+        Some(self.project_host_table(host, headers, details.memscan.rows.clone()))
     }
 
     pub(super) fn handle_prop_memscan_ctx(
@@ -97,7 +97,8 @@ impl App {
                 true
             }
             "复制选中行" => {
-                ui.copy_text(cells.join("\t"));
+                let text = self.project_host_row_text(host, cells);
+                ui.copy_text(text);
                 self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
                 true
             }
@@ -145,7 +146,7 @@ impl App {
             .iter()
             .map(|(name, _)| tr(name).into_owned())
             .collect();
-        Some((headers, details.peb.rows.clone()))
+        Some(self.project_host_table(host, headers, details.peb.rows.clone()))
     }
 
     pub(super) fn handle_prop_peb_ctx(
@@ -172,7 +173,8 @@ impl App {
                 true
             }
             "复制选中行" => {
-                ui.copy_text(cells.join("\t"));
+                let text = self.project_host_row_text(host, cells);
+                ui.copy_text(text);
                 self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
                 true
             }
@@ -214,7 +216,7 @@ impl App {
             .iter()
             .map(|(name, _)| tr(name).into_owned())
             .collect();
-        Some((headers, details.kcb.rows.clone()))
+        Some(self.project_host_table(host, headers, details.kcb.rows.clone()))
     }
 
     pub(super) fn handle_prop_kcb_ctx(
@@ -330,7 +332,7 @@ impl App {
             .iter()
             .map(|(name, _)| tr(name).into_owned())
             .collect();
-        Some((headers, details.env.rows.clone()))
+        Some(self.project_host_table(host, headers, details.env.rows.clone()))
     }
 
     pub(super) fn handle_prop_env_ctx(
@@ -487,7 +489,7 @@ impl App {
             .iter()
             .map(|(name, _)| tr(name).into_owned())
             .collect();
-        Some((headers, details.windows.rows.clone()))
+        Some(self.project_host_table(host, headers, details.windows.rows.clone()))
     }
 
     pub(super) fn handle_prop_window_ctx(
@@ -770,7 +772,7 @@ impl App {
             .iter()
             .map(|(name, _)| tr(name).into_owned())
             .collect();
-        Some((headers, details.network.rows.clone()))
+        Some(self.project_host_table(host, headers, details.network.rows.clone()))
     }
 
     pub(super) fn handle_prop_network_ctx(
@@ -972,7 +974,7 @@ impl App {
                 rows.push(row.clone());
             }
         }
-        Some((headers, rows))
+        Some(self.project_host_table(host, headers, rows))
     }
 
     pub(super) fn handle_prop_memory_ctx(
@@ -1216,7 +1218,7 @@ impl App {
         if self.handle_hide_unnamed {
             rows.retain(|row| row.get(1).is_some_and(|name| !name.trim().is_empty()));
         }
-        Some((headers, rows))
+        Some(self.project_host_table(host, headers, rows))
     }
 
     pub(super) fn handle_prop_handle_ctx(
@@ -1509,7 +1511,8 @@ impl App {
                 self.toast = Some(ToastMessage::info(t!("cell_copied").to_string()));
             }
             "复制选中行" => {
-                ui.copy_text(cells.join("\t"));
+                let text = self.project_host_row_text(host, cells);
+                ui.copy_text(text);
                 self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
             }
             "复制全部数据" => {
@@ -1615,7 +1618,7 @@ impl App {
         } else {
             table.rows.clone()
         };
-        Some((headers, rows))
+        Some(self.project_host_table(host, headers, rows))
     }
 
     pub(super) fn thread_info_edit_address(&mut self, host: &str, cells: &[String]) -> Option<u64> {
@@ -1685,7 +1688,8 @@ impl App {
                     ui.copy_text(text);
                     self.toast = Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
                 } else {
-                    ui.copy_text(cells.join("\t"));
+                    let text = self.project_host_row_text(host, cells);
+                    ui.copy_text(text);
                     self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
                 }
             }
@@ -1999,7 +2003,8 @@ impl App {
                 self.ctx_show_in_explorer(&path);
             }
             "复制全部数据" => {
-                if let Some((_, rows)) = self.module_table_data(pid) {
+                if let Some((headers, rows)) = self.module_table_data(pid) {
+                    let (_, rows) = self.project_host_table(host, headers, rows);
                     let text = rows
                         .iter()
                         .map(|row| row.join("\t"))
@@ -2008,7 +2013,8 @@ impl App {
                     ui.copy_text(text);
                     self.toast = Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
                 } else {
-                    ui.copy_text(cells.join("\t"));
+                    let text = self.project_host_row_text(host, cells);
+                    ui.copy_text(text);
                     self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
                 }
             }
@@ -2025,6 +2031,7 @@ impl App {
                     ));
                     return true;
                 };
+                let (headers, rows) = self.project_host_table(host, headers, rows);
                 self.pending_proc_export = Some((format.to_owned(), headers, rows));
                 let title = t!("export_data").to_string();
                 let filter_name = match format {

@@ -15,7 +15,7 @@ use cpui::{Error, FontSpec, Locale, Options, run};
 
 use crate::app::window_title;
 use crate::services::config::{AppConfig, config_path};
-use crate::ui::theme::{scale_factor, startup_theme};
+use crate::ui::theme::{ThemeColorOverrides, scale_factor, startup_theme_with_overrides};
 
 const UI_FONTS: [&str; 4] = [
     "Microsoft YaHei UI",
@@ -125,7 +125,11 @@ fn main() -> Result<(), Error> {
     };
     let scale = scale_factor(config.settings.appearance_scale);
     let primary = selected_font(config.settings.appearance_font);
-    let theme = startup_theme(config.theme_mode, config.settings.theme_style as u8);
+    let theme = startup_theme_with_overrides(
+        config.theme_mode,
+        config.settings.theme_style as u8,
+        &ThemeColorOverrides::from_settings(&config.settings),
+    );
     let (default_width, default_height) =
         if config.main_window_width > 0.0 && config.main_window_height > 0.0 {
             crate::windows::system::window::clamp_to_work_area(
