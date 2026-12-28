@@ -39,6 +39,30 @@ fn color_to_hex(color: Color) -> String {
     )
 }
 
+fn reset_system_color_arrays(settings: &mut crate::services::config::SettingsState) {
+    let appearance = &crate::services::defaults::load().appearance;
+    settings.system_colors_light = appearance.system_colors_light.to_vec();
+    settings.system_colors_dark = appearance.system_colors_dark.to_vec();
+}
+
+fn choose_system_color_preset(settings: &mut crate::services::config::SettingsState, preset: &str) {
+    settings.system_color_preset = preset.to_owned();
+    reset_system_color_arrays(settings);
+}
+
+fn freeze_custom_system_colors(
+    settings: &mut crate::services::config::SettingsState,
+    light: &[Color; 15],
+    dark: &[Color; 15],
+) {
+    if settings.system_color_preset == "custom" {
+        return;
+    }
+    settings.system_colors_light = light.iter().map(|color| color_to_hex(*color)).collect();
+    settings.system_colors_dark = dark.iter().map(|color| color_to_hex(*color)).collect();
+    settings.system_color_preset = "custom".into();
+}
+
 fn settings_group(
     ui: &mut Ui<'_>,
     title: impl std::fmt::Display,
@@ -72,6 +96,106 @@ fn settings_form_row(
         ui.text(label.to_string()).w(150.0).text_color(foreground);
         content(ui);
     });
+}
+
+fn theme_color_row(
+    ui: &mut Ui<'_>,
+    label: &str,
+    light: &mut String,
+    dark: &mut String,
+    light_default: Color,
+    dark_default: Color,
+) -> bool {
+    let mut light_color = parse_hex_color(light).unwrap_or(light_default);
+    let mut dark_color = parse_hex_color(dark).unwrap_or(dark_default);
+    let mut light_changed = false;
+    let mut dark_changed = false;
+    let mut reset = false;
+    ui.row().w_fill().gap(8).items_center().children(|ui| {
+        ui.text(label).w(220.0);
+        ui.container(Style::row().w(190.0).items_center())
+            .children(|ui| {
+                if ui.color_picker(&mut light_color).changed() {
+                    light_changed = true;
+                }
+            });
+        ui.container(Style::row().w(190.0).items_center())
+            .children(|ui| {
+                if ui.color_picker(&mut dark_color).changed() {
+                    dark_changed = true;
+                }
+            });
+        if ui.button(t!("default").to_string()).small().clicked() {
+            reset = true;
+        }
+    });
+    if reset {
+        light.clear();
+        dark.clear();
+        return true;
+    }
+    if light_changed {
+        *light = color_to_hex(light_color);
+    }
+    if dark_changed {
+        *dark = color_to_hex(dark_color);
+    }
+    light_changed || dark_changed
+}
+
+fn parse_hover_percent(value: &str) -> Option<u32> {
+    value
+        .trim()
+        .trim_end_matches('%')
+        .parse::<u32>()
+        .ok()
+        .filter(|percent| *percent <= 100)
+}
+
+fn theme_percent_row(
+    ui: &mut Ui<'_>,
+    label: &str,
+    light: &mut String,
+    dark: &mut String,
+    light_default: u32,
+    dark_default: u32,
+) {
+    let mut light_percent = parse_hover_percent(light).unwrap_or(light_default);
+    let mut dark_percent = parse_hover_percent(dark).unwrap_or(dark_default);
+    let mut light_changed = false;
+    let mut dark_changed = false;
+    let mut reset = false;
+    ui.row().w_fill().gap(8).items_center().children(|ui| {
+        ui.text(label).w(220.0);
+        ui.container(Style::row().w(190.0).gap(4.0).items_center())
+            .children(|ui| {
+                if ui.slider(&mut light_percent, 0..=100).w(136.0).changed() {
+                    light_changed = true;
+                }
+                ui.text(format!("{light_percent}%")).w(42.0);
+            });
+        ui.container(Style::row().w(190.0).gap(4.0).items_center())
+            .children(|ui| {
+                if ui.slider(&mut dark_percent, 0..=100).w(136.0).changed() {
+                    dark_changed = true;
+                }
+                ui.text(format!("{dark_percent}%")).w(42.0);
+            });
+        if ui.button(t!("default").to_string()).small().clicked() {
+            reset = true;
+        }
+    });
+    if reset {
+        light.clear();
+        dark.clear();
+        return;
+    }
+    if light_changed {
+        *light = light_percent.to_string();
+    }
+    if dark_changed {
+        *dark = dark_percent.to_string();
+    }
 }
 
 fn settings_path_row(
@@ -162,6 +286,17 @@ impl App {
             || self.settings.theme_style != settings_snapshot.theme_style
             || self.settings.appearance_scale != settings_snapshot.appearance_scale
             || self.settings.font_color != settings_snapshot.font_color
+            || self.settings.theme_accent_light != settings_snapshot.theme_accent_light
+            || self.settings.theme_accent_dark != settings_snapshot.theme_accent_dark
+            || self.settings.theme_hover_light != settings_snapshot.theme_hover_light
+            || self.settings.theme_hover_dark != settings_snapshot.theme_hover_dark
+            || self.settings.theme_hover_opacity_light
+                != settings_snapshot.theme_hover_opacity_light
+            || self.settings.theme_hover_opacity_dark != settings_snapshot.theme_hover_opacity_dark
+            || self.settings.theme_selection_opacity_light
+                != settings_snapshot.theme_selection_opacity_light
+            || self.settings.theme_selection_opacity_dark
+                != settings_snapshot.theme_selection_opacity_dark
             || self.settings.opacity != settings_snapshot.opacity;
         if appearance_changed {
             self.apply_theme(ui);
@@ -737,33 +872,132 @@ impl App {
                             }
                         });
                     });
+                    let overrides =
+                        crate::ui::theme::ThemeColorOverrides::from_settings(&self.settings);
+                    let light_base = crate::ui::theme::effective_theme(
+                        self.settings.theme_style as u8,
+                        false,
+                        &overrides,
+                    );
+                    let dark_base = crate::ui::theme::effective_theme(
+                        self.settings.theme_style as u8,
+                        true,
+                        &overrides,
+                    );
+                    settings_group(ui, t!("theme_colors"), |ui| {
+                        ui.row().w_fill().gap(8).items_center().children(|ui| {
+                            ui.text(t!("item")).w(220.0);
+                            ui.text(t!("light_mode")).w(190.0);
+                            ui.text(t!("dark_mode")).w(190.0);
+                        });
+                        theme_color_row(
+                            ui,
+                            &t!("accent_color").to_string(),
+                            &mut self.settings.theme_accent_light,
+                            &mut self.settings.theme_accent_dark,
+                            light_base.accent,
+                            dark_base.accent,
+                        );
+                        theme_color_row(
+                            ui,
+                            &t!("hover_color").to_string(),
+                            &mut self.settings.theme_hover_light,
+                            &mut self.settings.theme_hover_dark,
+                            light_base.accent_hover,
+                            dark_base.accent_hover,
+                        );
+                        let style = self.settings.theme_style as u8;
+                        let light_opacity =
+                            (crate::ui::theme::default_table_hover_opacity(style, false) * 100.0)
+                                .round() as u32;
+                        let dark_opacity =
+                            (crate::ui::theme::default_table_hover_opacity(style, true) * 100.0)
+                                .round() as u32;
+                        theme_percent_row(
+                            ui,
+                            &t!("hover_opacity").to_string(),
+                            &mut self.settings.theme_hover_opacity_light,
+                            &mut self.settings.theme_hover_opacity_dark,
+                            light_opacity,
+                            dark_opacity,
+                        );
+                        let light_selection =
+                            (crate::ui::theme::default_table_selection_opacity(style, false)
+                                * 100.0)
+                                .round() as u32;
+                        let dark_selection = (crate::ui::theme::default_table_selection_opacity(
+                            style, true,
+                        ) * 100.0)
+                            .round() as u32;
+                        theme_percent_row(
+                            ui,
+                            &t!("selection_opacity").to_string(),
+                            &mut self.settings.theme_selection_opacity_light,
+                            &mut self.settings.theme_selection_opacity_dark,
+                            light_selection,
+                            dark_selection,
+                        );
+                    });
                     settings_group(ui, t!("system_colors"), |ui| {
+                        let presets = crate::ui::theme::system_palette::presets();
+                        let current_key = self
+                            .settings
+                            .system_color_preset
+                            .trim()
+                            .to_ascii_lowercase();
+                        let is_custom = current_key == "custom";
+                        let mut options = Vec::with_capacity(presets.len() + 2);
+                        options.push((0usize, t!("color_preset_default").to_string()));
+                        for (index, preset) in presets.iter().enumerate() {
+                            options.push((index + 1, preset.name.clone()));
+                        }
+                        let custom_index = options.len();
+                        if is_custom {
+                            options.push((custom_index, t!("custom").to_string()));
+                        }
+                        let mut selected = if is_custom {
+                            custom_index
+                        } else {
+                            presets
+                                .iter()
+                                .position(|preset| preset.key.eq_ignore_ascii_case(&current_key))
+                                .map_or(0, |index| index + 1)
+                        };
+                        let mut chosen_preset: Option<String> = None;
+                        settings_form_row(ui, t!("color_preset"), |ui| {
+                            let before = selected;
+                            ui.select(&mut selected, &options).small().w_fill();
+                            if selected != before {
+                                chosen_preset = Some(if selected == 0 {
+                                    "default".into()
+                                } else if selected <= presets.len() {
+                                    presets[selected - 1].key.clone()
+                                } else {
+                                    "custom".into()
+                                });
+                            }
+                        });
+                        if let Some(preset) = chosen_preset {
+                            choose_system_color_preset(&mut self.settings, &preset);
+                        }
+                        let resolved_light =
+                            crate::ui::theme::system_palette::resolve_system_palette(
+                                &self.settings,
+                                false,
+                            );
+                        let resolved_dark =
+                            crate::ui::theme::system_palette::resolve_system_palette(
+                                &self.settings,
+                                true,
+                            );
                         ui.row().w_fill().gap(8).items_center().children(|ui| {
                             ui.text(t!("item")).w(220.0);
                             ui.text(t!("light_mode")).w(190.0);
                             ui.text(t!("dark_mode")).w(190.0);
                         });
                         for (index, label) in COLOR_ITEMS.iter().enumerate() {
-                            let mut light_color =
-                                parse_hex_color(&self.settings.system_colors_light[index])
-                                    .or_else(|| {
-                                        parse_hex_color(
-                                            &crate::services::defaults::load()
-                                                .appearance
-                                                .system_colors_light[index],
-                                        )
-                                    })
-                                    .unwrap_or(ui.theme().surface);
-                            let mut dark_color =
-                                parse_hex_color(&self.settings.system_colors_dark[index])
-                                    .or_else(|| {
-                                        parse_hex_color(
-                                            &crate::services::defaults::load()
-                                                .appearance
-                                                .system_colors_dark[index],
-                                        )
-                                    })
-                                    .unwrap_or(ui.theme().background);
+                            let mut light_color = resolved_light[index];
+                            let mut dark_color = resolved_dark[index];
                             let mut light_changed = false;
                             let mut dark_changed = false;
                             ui.row().w_fill().gap(8).items_center().children(|ui| {
@@ -781,12 +1015,20 @@ impl App {
                                         }
                                     });
                             });
-                            if light_changed {
-                                self.settings.system_colors_light[index] =
-                                    color_to_hex(light_color);
-                            }
-                            if dark_changed {
-                                self.settings.system_colors_dark[index] = color_to_hex(dark_color);
+                            if light_changed || dark_changed {
+                                freeze_custom_system_colors(
+                                    &mut self.settings,
+                                    &resolved_light,
+                                    &resolved_dark,
+                                );
+                                if light_changed {
+                                    self.settings.system_colors_light[index] =
+                                        color_to_hex(light_color);
+                                }
+                                if dark_changed {
+                                    self.settings.system_colors_dark[index] =
+                                        color_to_hex(dark_color);
+                                }
                             }
                         }
                     });
@@ -811,5 +1053,56 @@ impl App {
                 }
             });
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::services::config::SettingsState;
+    use crate::ui::theme::system_palette::resolve_system_palette;
+
+    #[test]
+    fn hover_opacity_percent_accepts_valid_values_only() {
+        assert_eq!(parse_hover_percent("35"), Some(35));
+        assert_eq!(parse_hover_percent(" 28% "), Some(28));
+        assert_eq!(parse_hover_percent("0"), Some(0));
+        assert_eq!(parse_hover_percent("100"), Some(100));
+        assert_eq!(parse_hover_percent("101"), None);
+        assert_eq!(parse_hover_percent(""), None);
+        assert_eq!(parse_hover_percent("-5"), None);
+        assert_eq!(parse_hover_percent("abc"), None);
+    }
+
+    #[test]
+    fn editing_a_preset_color_freezes_both_modes_into_custom() {
+        let mut settings = SettingsState::default();
+        settings.system_color_preset = "catppuccin".into();
+        let light = resolve_system_palette(&settings, false);
+        let dark = resolve_system_palette(&settings, true);
+        freeze_custom_system_colors(&mut settings, &light, &dark);
+        assert_eq!(settings.system_color_preset, "custom");
+        assert_eq!(settings.system_colors_light.len(), 15);
+        assert_eq!(settings.system_colors_dark.len(), 15);
+        assert_eq!(settings.system_colors_light[0], color_to_hex(light[0]));
+        assert_eq!(settings.system_colors_dark[14], color_to_hex(dark[14]));
+    }
+
+    #[test]
+    fn choosing_a_preset_clears_custom_arrays() {
+        let mut settings = SettingsState::default();
+        settings.system_color_preset = "custom".into();
+        settings.system_colors_light[0] = "#123456".into();
+        choose_system_color_preset(&mut settings, "nord");
+        assert_eq!(settings.system_color_preset, "nord");
+        assert_eq!(
+            settings.system_colors_light,
+            crate::services::defaults::load()
+                .appearance
+                .system_colors_light
+                .to_vec()
+        );
+        choose_system_color_preset(&mut settings, "default");
+        assert_eq!(settings.system_color_preset, "default");
     }
 }
