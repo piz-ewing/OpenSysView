@@ -59,4 +59,4 @@ OpenSysView 源于长期使用 [OpenArk](http://openark.blackint3.com:88/zh/) �
 
 ## License
 
-本项目基于 **MITNC-1.0** 协议开源，完整条款请参阅仓库中的 [`LICENSE.txt`](https://github.com/piz-ewing/OpenSysView/blob/main/LICENSE.txt)。
+本项目基于 **MITNC-1.1** 协议开源，完整条款请参阅仓库中的 [`LICENSE.txt`](https://github.com/piz-ewing/OpenSysView/blob/main/LICENSE.txt)。

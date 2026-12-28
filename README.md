@@ -10,7 +10,7 @@
   <img alt="Rust" src="https://img.shields.io/badge/Rust-Edition%202024-DEA584?style=flat-square" />
   <img alt="UI" src="https://img.shields.io/badge/UI-CPUI%20Native-22C55E?style=flat-square" />
   <img alt="MCP" src="https://img.shields.io/badge/MCP-Streamable%20HTTP-7C3AED?style=flat-square" />
-  <img alt="License" src="https://img.shields.io/badge/license-MITNC--1.0-3B82F6?style=flat-square" />
+  <img alt="License" src="https://img.shields.io/badge/license-MITNC--1.1-3B82F6?style=flat-square" />
 </p>
 
 <p align="center">
@@ -79,4 +79,4 @@ upx --best .\target\release\OpenSysView.exe
 
 ## License
 
-本项目基于 **MITNC-1.0** 协议开源，完整条款请参阅 [`LICENSE.txt`](LICENSE.txt)。
+本项目基于 **MITNC-1.1** 协议开源，完整条款请参阅 [`LICENSE.txt`](LICENSE.txt)。

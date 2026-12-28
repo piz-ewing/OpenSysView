@@ -2,7 +2,7 @@
 name = "opensysview"
 version = "0.1.2"
 edition = "2024"
-license = "LicenseRef-MITNC-1.0"
+license-file = "LICENSE.txt"
 repository = "https://github.com/piz-ewing/OpenSysView"
 
 [features]

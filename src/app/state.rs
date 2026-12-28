@@ -1091,7 +1091,7 @@ impl App {
                                 .text_sm()
                                 .text_color(theme.muted_foreground);
                         });
-                        about_badge(ui, "MITNC-1.0", theme.muted_foreground, theme.muted);
+                        about_badge(ui, "MITNC-1.1", theme.muted_foreground, theme.muted);
                     });
                     ui.text(t!("about_description"))
                         .w_fill()
@@ -1114,7 +1114,7 @@ impl App {
                             "Windows 10/11 64-bit",
                         );
                         about_divider(ui);
-                        about_detail_row(ui, &t!("about_license").to_string(), "MITNC-1.0");
+                        about_detail_row(ui, &t!("about_license").to_string(), "MITNC-1.1");
                         about_divider(ui);
                         about_detail_row(ui, &t!("about_build").to_string(), "Rust · 2026");
                         about_divider(ui);
