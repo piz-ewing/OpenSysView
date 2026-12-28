@@ -610,6 +610,7 @@ impl App {
                 } else {
                     String::new()
                 };
+                let output_len = s.output.len();
                 let response = ui
                     .text_input(&mut s.output)
                     .multiline(1)
@@ -620,6 +621,11 @@ impl App {
                     .h_fill()
                     .placeholder(placeholder)
                     .response();
+                if s.output_jump_pending {
+                    ui.select_text(&response, output_len..output_len);
+                    s.output_jump_pending = false;
+                    ui.request_repaint();
+                }
                 Some(response)
             }
         };
@@ -711,19 +717,29 @@ impl App {
         // Command row
         ui.row().w_fill().gap(4).items_center().children(|ui| {
             ui.text(t!("command_2")).text_sm();
-            let submitted = ui
+            let input_response = ui
                 .text_input(&mut s.cmd)
                 .placeholder(t!("memrw_command_hint"))
                 .mono()
                 .small()
                 .w_fill()
-                .submitted();
+                .response();
+            crate::ui::controls::command_history::handle_history_keys(
+                ui,
+                &mut s.cmd,
+                &input_response,
+                &s.cmd_history,
+                &mut s.cmd_hist_idx,
+            );
+            let submitted = input_response.submitted();
             let run_clicked = ui.button(t!("run")).small().clicked();
             if submitted || run_clicked {
                 mem_execute_command(self, s, pid);
             }
             if ui.button(t!("help")).small().clicked() {
                 s.cmd = ".help".into();
+                let end = s.cmd.len();
+                ui.select_text(&input_response, end..end);
                 mem_execute_command(self, s, pid);
             }
         });

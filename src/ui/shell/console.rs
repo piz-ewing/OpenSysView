@@ -1,6 +1,6 @@
 use crate::messages::tr;
 use cpui::t;
-use cpui::{Color, FileDialog, Key, Theme, Ui};
+use cpui::{Color, FileDialog, Theme, Ui};
 
 use crate::app::App;
 use crate::ui::controls::menu::{self, MenuEntry, MenuItemSpec, MenuSpec};
@@ -79,6 +79,7 @@ impl App {
         let full_text = lines.join("\n");
         let mut console_theme = ui.theme();
         console_theme.selection = console_selection_color(&console_theme);
+        let mut output_scroll_response = None;
         ui.column()
             .w_fill()
             .h_fill()
@@ -94,34 +95,39 @@ impl App {
                         .p(6)
                         .selectable_text()
                         .children(|ui| {
-                            ui.scroll().w_fill().h_fill().stick_to_end().children(|ui| {
-                                ui.rich_text::<()>(|t| {
-                                    for (index, line) in lines.iter().enumerate() {
-                                        if index > 0 {
-                                            t.text("\n").mono();
-                                        }
-                                        match console_level_span(line) {
-                                            Some((start, end, color)) => {
-                                                if start > 0 {
-                                                    t.text(&line[..start]).mono();
+                            let scroll_response =
+                                ui.scroll().w_fill().h_fill().stick_to_end().children(|ui| {
+                                    ui.rich_text::<()>(|t| {
+                                        for (index, line) in lines.iter().enumerate() {
+                                            if index > 0 {
+                                                t.text("\n").mono();
+                                            }
+                                            match console_level_span(line) {
+                                                Some((start, end, color)) => {
+                                                    if start > 0 {
+                                                        t.text(&line[..start]).mono();
+                                                    }
+                                                    t.text(&line[start..end])
+                                                        .mono()
+                                                        .text_color(color);
+                                                    if end < line.len() {
+                                                        t.text(&line[end..]).mono();
+                                                    }
                                                 }
-                                                t.text(&line[start..end]).mono().text_color(color);
-                                                if end < line.len() {
-                                                    t.text(&line[end..]).mono();
+                                                None => {
+                                                    t.text(line).mono();
                                                 }
                                             }
-                                            None => {
-                                                t.text(line).mono();
-                                            }
                                         }
-                                    }
-                                })
-                                .text_sm()
-                                .text_color(CONSOLE_TEXT)
-                                .w_fill()
-                                .selectable()
-                                .response()
-                            })
+                                    })
+                                    .text_sm()
+                                    .text_color(CONSOLE_TEXT)
+                                    .w_fill()
+                                    .selectable()
+                                    .response()
+                                });
+                            output_scroll_response = Some(scroll_response);
+                            scroll_response
                         });
                     let action = menu::context_menu_spec_lazy(ui, &output_response, || {
                         let mut spec = MenuSpec::new();
@@ -172,39 +178,26 @@ impl App {
                             .small()
                             .w_fill()
                             .response();
+                        crate::ui::controls::command_history::handle_history_keys(
+                            ui,
+                            &mut self.console_input,
+                            &input_response,
+                            &self.console_history,
+                            &mut self.console_hist_idx,
+                        );
                         let submitted = input_response.submitted();
-                        let input_focused = input_response.focused();
-                        if input_focused {
-                            if ui.take_key(Key::Up) && !self.console_history.is_empty() {
-                                let next = match self.console_hist_idx {
-                                    Some(index) => index.saturating_sub(1),
-                                    None => self.console_history.len() - 1,
-                                };
-                                self.console_hist_idx = Some(next);
-                                self.console_input =
-                                    self.console_history.get(next).cloned().unwrap_or_default();
-                            }
-                            if ui.take_key(Key::Down)
-                                && let Some(index) = self.console_hist_idx
-                            {
-                                if index + 1 < self.console_history.len() {
-                                    let next = index + 1;
-                                    self.console_hist_idx = Some(next);
-                                    self.console_input =
-                                        self.console_history.get(next).cloned().unwrap_or_default();
-                                } else {
-                                    self.console_hist_idx = None;
-                                    self.console_input.clear();
-                                }
-                            }
-                        }
                         if ui.button(t!("command_help")).small().clicked() {
                             self.console_input = ".help".into();
+                            let end = self.console_input.len();
+                            ui.select_text(&input_response, end..end);
                         }
                         if submitted {
                             let cmd = self.console_input.clone();
                             self.console_input.clear();
                             self.run_console(&cmd);
+                            if let Some(response) = output_scroll_response {
+                                ui.scroll_to_end(&response);
+                            }
                         }
                     });
             });

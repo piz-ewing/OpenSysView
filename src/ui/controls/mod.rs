@@ -1,3 +1,4 @@
+pub mod command_history;
 pub mod completion;
 pub mod menu;
 pub mod progress;

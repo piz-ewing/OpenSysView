@@ -20,7 +20,6 @@ use crate::windows::process::process_details::{query_memory_cancellable, query_s
 use crate::windows::system::gui;
 
 const CONSOLE_CAPACITY: usize = 5000;
-const HISTORY_MAX_RECORDS: usize = 2000;
 const MAX_CONSOLE_READ: usize = 1024 * 1024;
 const MAX_CONSOLE_JOBS: usize = 8;
 const CONSOLE_COMMAND_TIMEOUT: Duration = Duration::from_secs(60);
@@ -28,13 +27,6 @@ const CONSOLE_COMMAND_OUTPUT_LIMIT: usize = 256 * 1024;
 const CONSOLE_COMMAND_LINE_LIMIT: usize = 2000;
 
 impl App {
-    fn trim_console_history(&mut self) {
-        if self.console_history.len() > HISTORY_MAX_RECORDS {
-            let overflow = self.console_history.len() - HISTORY_MAX_RECORDS;
-            self.console_history.drain(..overflow);
-        }
-    }
-
     pub(super) fn push_console_line(&mut self, line: String) {
         self.console_output.push(line);
         if self.console_output.len() > CONSOLE_CAPACITY {
@@ -92,16 +84,9 @@ impl App {
         if command.is_empty() {
             return;
         }
-        if self
-            .console_history
-            .last()
-            .is_none_or(|last| !last.eq_ignore_ascii_case(&command))
-        {
-            self.console_history.push(command.clone());
-            self.trim_console_history();
-        }
+        crate::ui::controls::command_history::remember_command(&mut self.console_history, &command);
         self.console_hist_idx = None;
-        self.push_console_line(format!("C:\\> {command}"));
+        self.push_console_line(format!("> {command}"));
 
         let (head, rest) = command
             .split_once(char::is_whitespace)
@@ -112,7 +97,7 @@ impl App {
             "help" => self.console_help(rest),
             "cls" => {
                 self.console_output.clear();
-                self.push_console_line(format!("C:\\> {command}"));
+                self.push_console_line(format!("> {command}"));
             }
             "history" => self.console_history_cmd(rest),
             "ps" => self.console_ps(rest),
@@ -1203,5 +1188,18 @@ mod tests {
         );
         assert!(parse_hex_payload("0x").is_err());
         assert!(parse_hex_payload("abc").is_err());
+    }
+
+    #[test]
+    fn console_echo_uses_short_prompt_and_records_history() {
+        let mut app = App::default();
+        app.run_console("history");
+        assert!(app.console_output.iter().any(|line| line == "> history"));
+        assert!(app.console_history.contains(&"history".to_owned()));
+        assert!(
+            app.console_output
+                .iter()
+                .all(|line| !line.starts_with("C:\\>"))
+        );
     }
 }

@@ -873,6 +873,7 @@ pub(in crate::ui::windows) fn mem_format_command_output(
             s.output.push('\n');
         }
     }
+    s.output_jump_pending = true;
     s.view = 3;
 }
 
@@ -1016,12 +1017,18 @@ pub(in crate::ui::windows) fn mem_execute_command(app: &mut App, s: &mut MemRwSt
         return;
     }
     s.cmd.clear();
+    crate::ui::controls::command_history::remember_command(&mut s.cmd_history, &cmd);
+    s.cmd_hist_idx = None;
     let lower = cmd.to_ascii_lowercase();
     if lower == ".cls" || lower == "cls" {
         s.output.clear();
+        s.output.push_str(&format!("> {cmd}\n"));
+        s.output_jump_pending = true;
         s.view = 3;
         return;
     }
+    s.output.push_str(&format!("> {cmd}\n"));
+    s.output_jump_pending = true;
     if lower == ".help" || lower == "help" || lower == "?" {
         let help = if s.section_mode {
             t!("section_command_help").to_string()

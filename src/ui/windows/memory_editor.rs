@@ -172,7 +172,10 @@ pub struct MemRwState {
     pub pid: String,
     pub view: usize,
     pub cmd: String,
+    pub cmd_history: Vec<String>,
+    pub cmd_hist_idx: Option<usize>,
     pub output: String,
+    pub output_jump_pending: bool,
     pub status: String,
     pub status_ok: bool,
     pub status_warn: bool,
@@ -243,7 +246,10 @@ impl Default for MemRwState {
             pid: "4".into(),
             view: 0,
             cmd: String::new(),
+            cmd_history: Vec::new(),
+            cmd_hist_idx: None,
             output: String::new(),
+            output_jump_pending: false,
             status: String::new(),
             status_ok: true,
             status_warn: false,
@@ -312,3 +318,29 @@ pub use jobs::MemDisasmLine;
 pub(super) use jobs::*;
 pub(super) use panels::*;
 pub(super) use views::*;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn memory_command_echoes_command_records_history_and_jumps_to_end() {
+        let mut app = crate::app::App::default();
+        let mut state = MemRwState::default();
+        state.cmd = ".help".into();
+        mem_execute_command(&mut app, &mut state, 4);
+        assert_eq!(state.view, 3);
+        assert!(state.output.starts_with("> .help\n"));
+        assert_eq!(state.cmd_history, vec![".help"]);
+        assert!(state.cmd.is_empty());
+        assert!(state.cmd_hist_idx.is_none());
+        assert!(state.output_jump_pending);
+
+        state.output_jump_pending = false;
+        state.cmd = ".cls".into();
+        mem_execute_command(&mut app, &mut state, 4);
+        assert_eq!(state.output, "> .cls\n");
+        assert_eq!(state.cmd_history, vec![".help", ".cls"]);
+        assert!(state.output_jump_pending);
+    }
+}
