@@ -221,20 +221,40 @@ impl App {
         }
     }
 
-    pub fn submit_driver_dispatch_symbols(
-        &mut self,
-        host: &str,
-        address: Option<u64>,
-        driver_path: Option<&str>,
-    ) {
+    fn dispatch_symbol_entries(&self, window_id: u64) -> Vec<(u64, String)> {
+        let Some(window) = self.windows.get(&window_id) else {
+            return Vec::new();
+        };
+        let WindowKind::DrvInfo(info) = &window.kind else {
+            return Vec::new();
+        };
+        info.dispatch
+            .iter()
+            .filter_map(|row| {
+                let address = row
+                    .get(1)
+                    .and_then(|value| crate::domain::common::parse_hex_u64(value.trim()))?;
+                if address < 0x10000 {
+                    return None;
+                }
+                let hint = row.get(2).cloned().unwrap_or_default();
+                Some((address, hint))
+            })
+            .collect()
+    }
+
+    pub(crate) fn submit_driver_dispatch_symbols(&mut self, host: &str) {
         let window_id = host
             .rsplit_once('-')
             .and_then(|(_, suffix)| suffix.parse::<u64>().ok())
             .unwrap_or(0);
+        let entries = self.dispatch_symbol_entries(window_id);
+        if entries.is_empty() {
+            return;
+        }
         let request = crate::application::kernel::DriverDispatchSymbolsRequest {
             window_id,
-            address: address.unwrap_or(0),
-            driver_path: driver_path.unwrap_or("").trim().to_owned(),
+            entries,
             origin: None,
         };
         let _ = self.execute_user(Ok(request));
@@ -243,25 +263,25 @@ impl App {
     pub(crate) fn submit_driver_dispatch_symbols_job(
         &mut self,
         window_id: u64,
-        address: u64,
-        driver_path: &str,
+        entries: Vec<(u64, String)>,
     ) {
         use crate::services::background::{DataJobKey, DataJobValue};
-        let key = DataJobKey::DriverDispatchSymbols(window_id, address);
+        let key = DataJobKey::DriverDispatchSymbols(window_id);
         if self.data_jobs.is_pending(&key) {
             self.notify_toast(Some(ToastMessage::info(t!("memrw_symbols_loading").to_string())));
             return;
         }
-        let driver_path = driver_path.trim().to_owned();
+        if entries.is_empty() {
+            return;
+        }
         let cache_dir = self.settings.symbol_cache_dir.clone();
         let symbol_repo = self.k_sym_repo;
         self.submit_data_job(
             key,
             move || -> Result<DataJobValue, crate::application::error::AppError> {
                 Ok(DataJobValue::DriverDispatchSymbols(
-                    Self::resolve_kernel_address_symbols(
-                        address,
-                        &driver_path,
+                    crate::services::background::resolve_kernel_entries(
+                        entries,
                         &cache_dir,
                         symbol_repo,
                     ),
@@ -270,50 +290,6 @@ impl App {
             false,
         );
         self.notify_toast(Some(ToastMessage::info(t!("memrw_symbols_loading").to_string())));
-    }
-
-    pub(crate) fn finish_driver_dispatch_symbols(
-        &mut self,
-        window_id: u64,
-        address: u64,
-        result: crate::services::background::SymbolLoadResult,
-    ) {
-        let symbol = result
-            .symbols
-            .iter()
-            .find(|(addr, _)| *addr == address)
-            .map(|(_, name)| name.clone());
-        let mut resolved = 0usize;
-        if let Some(symbol) = symbol.as_ref()
-            && let Some(window) = self.windows.get_mut(&window_id)
-            && let WindowKind::DrvInfo(info) = &mut window.kind
-        {
-            for row in &mut info.dispatch {
-                if row.get(1).and_then(|value| parse_hex_u64(value.trim())) == Some(address) {
-                    if row.len() < 4 {
-                        row.resize(4, "-".to_owned());
-                    }
-                    row[3] = symbol.clone();
-                    resolved += 1;
-                }
-            }
-        }
-        if resolved > 0 {
-            log::info!("符号加载完成");
-            self.notify_toast(Some(ToastMessage::info(
-                t!("memrw_symbols_loaded", count = resolved).to_string(),
-            )));
-        } else {
-            let error = result
-                .errors
-                .first()
-                .cloned()
-                .unwrap_or_else(|| "未找到符号".to_owned());
-            log::error!("加载符号失败：{error}");
-            self.notify_toast(Some(ToastMessage::error(
-                t!("memrw_symbols_failed", error = error.as_str()).to_string(),
-            )));
-        }
     }
 
     pub fn submit_driver_dispatch_action(&mut self, host: &str, cells: &[String], enabled: bool) {
@@ -633,26 +609,7 @@ impl App {
     /// 进入驱动 IO 派遣表时，仅从本地 PDB 缓存弱加载地址符号，不触发下载。
     pub(crate) fn schedule_driver_dispatch_weak_symbols(&mut self, window_id: u64) {
         use crate::services::background::DataJobKey;
-        let Some(window) = self.windows.get(&window_id) else {
-            return;
-        };
-        let WindowKind::DrvInfo(info) = &window.kind else {
-            return;
-        };
-        let entries: Vec<(u64, String)> = info
-            .dispatch
-            .iter()
-            .filter_map(|row| {
-                let address = row
-                    .get(1)
-                    .and_then(|value| crate::domain::common::parse_hex_u64(value.trim()))?;
-                if address < 0x10000 {
-                    return None;
-                }
-                let hint = row.get(2).cloned().unwrap_or_default();
-                Some((address, hint))
-            })
-            .collect();
+        let entries = self.dispatch_symbol_entries(window_id);
         if entries.is_empty() {
             return;
         }

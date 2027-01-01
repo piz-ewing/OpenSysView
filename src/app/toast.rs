@@ -136,7 +136,7 @@ impl App {
             | DataJobKey::DriverIoDispatch(id)
             | DataJobKey::MinifilterOps(id)
             | DataJobKey::DriverDispatch(id, _)
-            | DataJobKey::DriverDispatchSymbols(id, _)
+            | DataJobKey::DriverDispatchSymbols(id)
             | DataJobKey::DriverDispatchWeakSymbols(id)
             | DataJobKey::NdisProperties(id)
             | DataJobKey::EtwStackSymbols(id, _) => Some(Self::child_window(*id)),
@@ -268,10 +268,12 @@ mod tests {
         // 普通数据任务按提交时的 Invocation 归属。
         let user = Invocation::User { window: Window::MAIN };
         assert_eq!(
-            app.data_job_toast_window(&DataJobKey::KernelTableSymbols(
-                crate::services::background::KernelSymbolTable::NotifyCallbacks,
-                0,
-            ), &user),
+            app.data_job_toast_window(
+                &DataJobKey::KernelTableSymbols(
+                    crate::services::background::KernelSymbolTable::NotifyCallbacks,
+                ),
+                &user,
+            ),
             Window::MAIN
         );
     }

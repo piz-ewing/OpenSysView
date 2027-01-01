@@ -8,8 +8,7 @@ use crate::application::operation::{
 #[derive(Clone, Debug)]
 pub struct DriverDispatchSymbolsRequest {
     pub window_id: u64,
-    pub address: u64,
-    pub driver_path: String,
+    pub entries: Vec<(u64, String)>,
     pub origin: Option<UiOrigin>,
 }
 
@@ -22,11 +21,9 @@ impl OperationRequest for DriverDispatchSymbolsRequest {
     }
 
     fn execute(self, ctx: &mut OperationContext<'_>) -> Result<OperationCompletion<()>, AppError> {
-        ctx.runtime.app_mut().submit_driver_dispatch_symbols_job(
-            self.window_id,
-            self.address,
-            &self.driver_path,
-        );
+        ctx.runtime
+            .app_mut()
+            .submit_driver_dispatch_symbols_job(self.window_id, self.entries.clone());
         Ok(OperationCompletion::Submitted)
     }
 }

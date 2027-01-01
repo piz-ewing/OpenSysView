@@ -341,69 +341,6 @@ impl App {
         );
     }
 
-    /// 按内核地址（或路径提示）定位所属内核模块，并下载/解析单个地址的符号。
-    pub(crate) fn resolve_kernel_address_symbols(
-        address: u64,
-        path_hint: &str,
-        cache_dir: &str,
-        symbol_repo: usize,
-    ) -> crate::services::background::SymbolLoadResult {
-        use crate::services::background::SymbolLoadResult;
-        let path_hint = path_hint.trim();
-        let path_hint = if path_hint == "-" { "" } else { path_hint };
-        let modules = crate::windows::kernel::drivers::system_module_images();
-        let module = modules
-            .iter()
-            .find(|(_, base, size, _)| {
-                *size > 0 && address >= *base && address < base.saturating_add(*size as u64)
-            })
-            .or_else(|| {
-                (!path_hint.is_empty())
-                    .then(|| {
-                        modules
-                            .iter()
-                            .find(|(_, _, _, path)| path.eq_ignore_ascii_case(path_hint))
-                    })
-                    .flatten()
-            });
-        let Some((_, module_base, module_size, module_path)) = module.cloned() else {
-            return SymbolLoadResult {
-                errors: vec!["未找到所属的内核模块".to_owned()],
-                ..Default::default()
-            };
-        };
-        let module_path = if module_path.trim().is_empty() {
-            path_hint.to_owned()
-        } else {
-            module_path
-        };
-        match crate::windows::process::process_details::resolve_kernel_symbols_with_cache(
-            &module_path,
-            module_base,
-            module_size as u64,
-            &[address],
-            cache_dir,
-            symbol_repo,
-        ) {
-            Ok(results) => {
-                let symbols: Vec<(u64, String)> = results
-                    .into_iter()
-                    .filter_map(|(addr, name)| name.map(|name| (addr, name)))
-                    .collect();
-                let errors = if symbols.is_empty() {
-                    vec!["未找到符号".to_owned()]
-                } else {
-                    Vec::new()
-                };
-                SymbolLoadResult { symbols, errors }
-            }
-            Err(error) => SymbolLoadResult {
-                errors: vec![error.to_string()],
-                ..Default::default()
-            },
-        }
-    }
-
     fn apply_rounded_window_corners(ui: &mut Ui<'_>) {
         use cpui::raw_window_handle::{HasWindowHandle, RawWindowHandle};
         use windows_sys::Win32::Graphics::Dwm::{

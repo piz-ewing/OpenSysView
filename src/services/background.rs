@@ -473,11 +473,7 @@ impl KernelSymbolTable {
     }
 }
 
-/// 按内核模块缓存弱加载一组地址的符号；缓存缺失的模块直接跳过，不触发下载。
-pub fn resolve_cached_kernel_entries(
-    entries: Vec<(u64, String)>,
-    cache_dir: &str,
-) -> Vec<(u64, String)> {
+fn group_kernel_entries(entries: Vec<(u64, String)>) -> Vec<((String, u64, u64), Vec<u64>)> {
     if entries.is_empty() {
         return Vec::new();
     }
@@ -516,10 +512,22 @@ pub fn resolve_cached_kernel_entries(
             .or_default()
             .push(address);
     }
-    let mut symbols = HashMap::new();
-    for ((path, base, size), mut addresses) in groups {
+    let mut grouped: Vec<((String, u64, u64), Vec<u64>)> = groups.into_iter().collect();
+    grouped.sort_by(|left, right| left.0.cmp(&right.0));
+    for (_, addresses) in &mut grouped {
         addresses.sort_unstable();
         addresses.dedup();
+    }
+    grouped
+}
+
+/// 弱加载：仅按内核模块从本地 PDB 缓存解析一组地址的符号，不触发下载。
+pub fn resolve_cached_kernel_entries(
+    entries: Vec<(u64, String)>,
+    cache_dir: &str,
+) -> Vec<(u64, String)> {
+    let mut symbols = HashMap::new();
+    for ((path, base, size), addresses) in group_kernel_entries(entries) {
         match crate::windows::process::process_details::resolve_kernel_symbols_from_cache(
             &path, base, size, &addresses, cache_dir,
         ) {
@@ -537,6 +545,36 @@ pub fn resolve_cached_kernel_entries(
     let mut symbols: Vec<(u64, String)> = symbols.into_iter().collect();
     symbols.sort_by_key(|(address, _)| *address);
     symbols
+}
+
+/// 强加载：按内核模块解析一组地址的符号；缓存缺失时下载 PDB 后解析。
+pub fn resolve_kernel_entries(
+    entries: Vec<(u64, String)>,
+    cache_dir: &str,
+    symbol_repo: usize,
+) -> SymbolLoadResult {
+    let mut symbols = HashMap::new();
+    let mut errors = Vec::new();
+    for ((path, base, size), addresses) in group_kernel_entries(entries) {
+        match crate::windows::process::process_details::resolve_kernel_symbols_with_cache(
+            &path, base, size, &addresses, cache_dir, symbol_repo,
+        ) {
+            Ok(results) => {
+                for (address, name) in results {
+                    if let Some(name) = name {
+                        symbols.insert(address, name);
+                    }
+                }
+            }
+            Err(error) => {
+                log::debug!("内核符号解析失败（{path}）：{error}");
+                errors.push(format!("{path}: {error}"));
+            }
+        }
+    }
+    let mut symbols: Vec<(u64, String)> = symbols.into_iter().collect();
+    symbols.sort_by_key(|(address, _)| *address);
+    SymbolLoadResult { symbols, errors }
 }
 
 /// 后台符号解析结果：解析成功的 `(地址, 符号名)` 与按模块汇总的错误信息。
@@ -629,7 +667,7 @@ pub enum DataJobKey {
     DriverIoDispatch(u64),
     MinifilterOps(u64),
     DriverDispatch(u64, bool),
-    DriverDispatchSymbols(u64, u64),
+    DriverDispatchSymbols(u64),
     NotifyAction(crate::windows::kernel::driver_control::NotifyAction),
     NetDispatch(crate::windows::kernel::driver_control::KernelTable, bool),
     WfpFilterDelete(u64),
@@ -638,7 +676,7 @@ pub enum DataJobKey {
     SpiList,
     SpiAction(crate::windows::network::spi::SpiAction),
     GuiHookAction(crate::windows::kernel::driver_control::GuiHookKind),
-    KernelTableSymbols(KernelSymbolTable, u64),
+    KernelTableSymbols(KernelSymbolTable),
     KernelTableWeakSymbols(KernelSymbolTable),
     DriverDispatchWeakSymbols(u64),
     EtwStackSymbols(u64, u32),

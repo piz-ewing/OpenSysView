@@ -382,21 +382,13 @@ impl OperationRequest for RemoveGuiHookRequest {
 #[derive(Clone, Debug)]
 pub struct KernelTableSymbolsRequest {
     pub table: crate::services::background::KernelSymbolTable,
-    pub address: u64,
-    pub path_hint: String,
     pub origin: Option<UiOrigin>,
 }
 
 impl KernelTableSymbolsRequest {
-    pub fn new(
-        table: crate::services::background::KernelSymbolTable,
-        address: u64,
-        path_hint: impl Into<String>,
-    ) -> Self {
+    pub fn new(table: crate::services::background::KernelSymbolTable) -> Self {
         Self {
             table,
-            address,
-            path_hint: path_hint.into(),
             origin: None,
         }
     }
@@ -411,11 +403,9 @@ impl OperationRequest for KernelTableSymbolsRequest {
     }
 
     fn execute(self, ctx: &mut OperationContext<'_>) -> Result<OperationCompletion<()>, AppError> {
-        ctx.runtime.app_mut().submit_kernel_table_symbols_job(
-            self.table,
-            self.address,
-            &self.path_hint,
-        );
+        ctx.runtime
+            .app_mut()
+            .submit_kernel_table_symbols_job(self.table);
         Ok(OperationCompletion::Submitted)
     }
 }

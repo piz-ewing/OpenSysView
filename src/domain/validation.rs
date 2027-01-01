@@ -108,6 +108,8 @@ pub fn action_independent_of_row(label: &str) -> bool {
             | "导入日志"
             | "导出日志"
             | "校验所有签名"
+            | "加载符号"
+            | "Load Symbols"
     )
 }
 
@@ -133,5 +135,11 @@ mod tests {
     fn verify_all_signatures_does_not_require_a_selected_row() {
         assert!(action_independent_of_row("校验所有签名"));
         assert!(!action_independent_of_row("校验签名"));
+    }
+
+    #[test]
+    fn load_symbols_does_not_require_a_selected_row() {
+        assert!(action_independent_of_row("加载符号"));
+        assert!(action_independent_of_row("Load Symbols"));
     }
 }

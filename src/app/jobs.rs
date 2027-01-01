@@ -446,12 +446,20 @@ impl App {
     pub(crate) fn submit_kernel_table_symbols(
         &mut self,
         table: crate::services::background::KernelSymbolTable,
-        address: u64,
-        path_hint: &str,
     ) {
-        let request =
-            crate::application::kernel::KernelTableSymbolsRequest::new(table, address, path_hint);
+        let request = crate::application::kernel::KernelTableSymbolsRequest::new(table);
         let _ = self.execute_user(Ok(request));
+    }
+
+    pub(crate) fn submit_kernel_table_symbols_for_host(&mut self, host: &str) -> bool {
+        let Some(key) = self.data.table_key_for(host).map(str::to_owned) else {
+            return false;
+        };
+        let Some(table) = kernel_symbol_table_for_table_key(&key) else {
+            return false;
+        };
+        self.submit_kernel_table_symbols(table);
+        true
     }
 
     pub(crate) fn kernel_mode_action(
@@ -602,29 +610,50 @@ impl App {
         );
     }
 
-    /// 异步解析系统回调表中的内核地址符号（回调入口 / 定时器入口）。
+    fn kernel_table_symbol_entries(
+        &self,
+        table: crate::services::background::KernelSymbolTable,
+    ) -> Vec<(u64, String)> {
+        let Some(def) = self.data.tables.get(table.table_key()) else {
+            return Vec::new();
+        };
+        let path_col = table.path_column();
+        def.rows
+            .iter()
+            .filter_map(|row| {
+                let address = table.primary_address(row)?;
+                if address < 0x10000 {
+                    return None;
+                }
+                let hint = row.get(path_col).cloned().unwrap_or_default();
+                Some((address, hint))
+            })
+            .collect()
+    }
+
+    /// 强加载：下载缺失 PDB 并在后台解析整张内核表的符号。
     pub(crate) fn submit_kernel_table_symbols_job(
         &mut self,
         table: crate::services::background::KernelSymbolTable,
-        address: u64,
-        path_hint: &str,
     ) {
         use crate::services::background::{DataJobKey, DataJobValue};
-        let key = DataJobKey::KernelTableSymbols(table, address);
+        let key = DataJobKey::KernelTableSymbols(table);
         if self.data_jobs.is_pending(&key) {
             self.notify_toast(Some(ToastMessage::info(t!("memrw_symbols_loading").to_string())));
             return;
         }
-        let path_hint = path_hint.trim().to_owned();
+        let entries = self.kernel_table_symbol_entries(table);
+        if entries.is_empty() {
+            return;
+        }
         let cache_dir = self.settings.symbol_cache_dir.clone();
         let symbol_repo = self.k_sym_repo;
         self.submit_data_job(
             key,
             move || -> Result<DataJobValue, crate::application::error::AppError> {
                 Ok(DataJobValue::KernelTableSymbols(
-                    Self::resolve_kernel_address_symbols(
-                        address,
-                        &path_hint,
+                    crate::services::background::resolve_kernel_entries(
+                        entries,
                         &cache_dir,
                         symbol_repo,
                     ),
@@ -635,28 +664,13 @@ impl App {
         self.notify_toast(Some(ToastMessage::info(t!("memrw_symbols_loading").to_string())));
     }
 
-    /// 进入包含内核地址的列表时，仅从本地 PDB 缓存弱加载符号，不触发下载。
+    /// 弱加载：进入包含内核地址的列表时仅从本地 PDB 缓存解析符号，不触发下载。
     pub(crate) fn schedule_kernel_table_weak_symbols(
         &mut self,
         table: crate::services::background::KernelSymbolTable,
     ) {
         use crate::services::background::{DataJobKey, DataJobValue};
-        let Some(def) = self.data.tables.get(table.table_key()) else {
-            return;
-        };
-        let path_col = table.path_column();
-        let entries: Vec<(u64, String)> = def
-            .rows
-            .iter()
-            .filter_map(|row| {
-                let address = table.primary_address(row)?;
-                if address < 0x10000 {
-                    return None;
-                }
-                let hint = row.get(path_col).cloned().unwrap_or_default();
-                Some((address, hint))
-            })
-            .collect();
+        let entries = self.kernel_table_symbol_entries(table);
         if entries.is_empty() {
             return;
         }
@@ -681,7 +695,7 @@ impl App {
         );
     }
 
-    pub(crate) fn apply_kernel_table_weak_symbols(
+    pub(crate) fn apply_kernel_table_symbols(
         &mut self,
         table: crate::services::background::KernelSymbolTable,
         symbols: &[(u64, String)],
@@ -710,13 +724,13 @@ impl App {
         resolved
     }
 
-    pub(crate) fn finish_driver_dispatch_weak_symbols(
+    pub(crate) fn apply_driver_dispatch_symbols(
         &mut self,
         window_id: u64,
         symbols: &[(u64, String)],
-    ) {
+    ) -> usize {
         if symbols.is_empty() {
-            return;
+            return 0;
         }
         let mut resolved = 0usize;
         if let Some(window) = self.windows.get_mut(&window_id)
@@ -739,39 +753,17 @@ impl App {
                 resolved += 1;
             }
         }
-        if resolved > 0 {
-            log::debug!("Weak-loaded driver dispatch symbols: {resolved}");
-        }
+        resolved
     }
 
-    pub(crate) fn finish_kernel_table_symbols(
+    fn symbol_load_toast(
         &mut self,
-        table: crate::services::background::KernelSymbolTable,
-        address: u64,
-        result: crate::services::background::SymbolLoadResult,
+        label: &str,
+        result: &crate::services::background::SymbolLoadResult,
+        resolved: usize,
     ) {
-        let symbol = result
-            .symbols
-            .iter()
-            .find(|(addr, _)| *addr == address)
-            .map(|(_, name)| name.clone());
-        let mut resolved = 0usize;
-        if let Some(symbol) = symbol.as_ref()
-            && let Some(def) = self.data.table_mut(table.table_key())
-        {
-            let symbol_col = table.symbol_column();
-            for row in &mut def.rows {
-                if table.row_matches_address(row, address) {
-                    if row.len() <= symbol_col {
-                        row.resize(symbol_col + 1, String::new());
-                    }
-                    row[symbol_col] = symbol.clone();
-                    resolved += 1;
-                }
-            }
-        }
         if resolved > 0 {
-            log::info!("符号加载完成");
+            log::info!("Loaded {resolved} symbols for {label}");
             self.notify_toast(Some(ToastMessage::info(
                 t!("memrw_symbols_loaded", count = resolved).to_string(),
             )));
@@ -780,12 +772,31 @@ impl App {
                 .errors
                 .first()
                 .cloned()
-                .unwrap_or_else(|| "未找到符号".to_owned());
-            log::error!("加载符号失败：{error}");
+                .unwrap_or_else(|| t!("memrw_no_symbols").to_string());
+            log::error!("Failed to load symbols for {label}: {error}");
             self.notify_toast(Some(ToastMessage::error(
                 t!("memrw_symbols_failed", error = error.as_str()).to_string(),
             )));
         }
+    }
+
+    pub(crate) fn finish_kernel_table_symbols(
+        &mut self,
+        table: crate::services::background::KernelSymbolTable,
+        result: crate::services::background::SymbolLoadResult,
+    ) {
+        let resolved = self.apply_kernel_table_symbols(table, &result.symbols);
+        let label = format!("kernel table {}", table.table_key());
+        self.symbol_load_toast(&label, &result, resolved);
+    }
+
+    pub(crate) fn finish_driver_dispatch_symbols(
+        &mut self,
+        window_id: u64,
+        result: crate::services::background::SymbolLoadResult,
+    ) {
+        let resolved = self.apply_driver_dispatch_symbols(window_id, &result.symbols);
+        self.symbol_load_toast("driver dispatch table", &result, resolved);
     }
 
     pub(crate) fn submit_hosts_read_job(&mut self, label: String, path: String) {
@@ -1794,15 +1805,14 @@ impl App {
                     self.notify_toast(Some(ToastMessage::error(error.to_string())));
                 }
                 (
-                    DataJobKey::DriverDispatchSymbols(window_id, address),
+                    DataJobKey::DriverDispatchSymbols(window_id),
                     Ok(DataJobValue::DriverDispatchSymbols(result)),
                 ) => {
-                    self.finish_driver_dispatch_symbols(window_id, address, result);
+                    self.finish_driver_dispatch_symbols(window_id, result);
                 }
-                (DataJobKey::DriverDispatchSymbols(window_id, address), Err(error)) => {
+                (DataJobKey::DriverDispatchSymbols(window_id), Err(error)) => {
                     self.finish_driver_dispatch_symbols(
                         window_id,
-                        address,
                         SymbolLoadResult {
                             errors: vec![error.to_string()],
                             ..Default::default()
@@ -1928,15 +1938,14 @@ impl App {
                     self.notify_toast(Some(ToastMessage::error(message)));
                 }
                 (
-                    DataJobKey::KernelTableSymbols(table, address),
+                    DataJobKey::KernelTableSymbols(table),
                     Ok(DataJobValue::KernelTableSymbols(result)),
                 ) => {
-                    self.finish_kernel_table_symbols(table, address, result);
+                    self.finish_kernel_table_symbols(table, result);
                 }
-                (DataJobKey::KernelTableSymbols(table, address), Err(error)) => {
+                (DataJobKey::KernelTableSymbols(table), Err(error)) => {
                     self.finish_kernel_table_symbols(
                         table,
-                        address,
                         SymbolLoadResult {
                             errors: vec![error.to_string()],
                             ..Default::default()
@@ -1947,7 +1956,7 @@ impl App {
                     DataJobKey::KernelTableWeakSymbols(table),
                     Ok(DataJobValue::KernelTableSymbols(result)),
                 ) => {
-                    let resolved = self.apply_kernel_table_weak_symbols(table, &result.symbols);
+                    let resolved = self.apply_kernel_table_symbols(table, &result.symbols);
                     if resolved > 0 {
                         log::debug!(
                             "Weak-loaded kernel table symbols for {}: {resolved}",
@@ -1962,7 +1971,13 @@ impl App {
                     DataJobKey::DriverDispatchWeakSymbols(window_id),
                     Ok(DataJobValue::KernelTableSymbols(result)),
                 ) => {
-                    self.finish_driver_dispatch_weak_symbols(window_id, &result.symbols);
+                    let resolved =
+                        self.apply_driver_dispatch_symbols(window_id, &result.symbols);
+                    if resolved > 0 {
+                        log::debug!(
+                            "Weak-loaded driver dispatch symbols: {resolved}"
+                        );
+                    }
                 }
                 (DataJobKey::DriverDispatchWeakSymbols(_), Err(error)) => {
                     log::debug!("Weak driver dispatch symbol load failed: {error}");

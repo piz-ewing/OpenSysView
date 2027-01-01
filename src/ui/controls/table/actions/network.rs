@@ -103,11 +103,10 @@ impl App {
     pub(crate) fn handle_ndis_ctx(
         &mut self,
         ui: &mut Ui<'_>,
-        _host: &str,
+        host: &str,
         label: &str,
         cells: &[String],
     ) -> bool {
-        use crate::services::background::KernelSymbolTable;
         use crate::windows::kernel::driver_control::{KernelAction, NotifyAction};
         let params = ActionParams::new(cells);
         match label {
@@ -152,15 +151,7 @@ impl App {
                 true
             }
             "加载符号" => {
-                let address = params.optional_address(1);
-                if !self.ui_guard(label, require_address_value(address, "地址").map(|_| ())) {
-                    return true;
-                }
-                self.submit_kernel_table_symbols(
-                    KernelSymbolTable::Ndis,
-                    address.unwrap_or(0),
-                    params.cell(4),
-                );
+                self.submit_kernel_table_symbols_for_host(host);
                 true
             }
             "反汇编地址" => {
@@ -213,8 +204,6 @@ impl App {
         label: &str,
         cells: &[String],
     ) -> bool {
-        use crate::services::background::KernelSymbolTable;
-        use crate::windows::kernel::driver_control::KernelTable;
         let params = ActionParams::new(cells);
         match label {
             "刷新" => {
@@ -245,22 +234,7 @@ impl App {
                 true
             }
             "加载符号" => {
-                let address = params.optional_address(1);
-                if !self.ui_guard(label, require_address_value(address, "地址").map(|_| ())) {
-                    return true;
-                }
-                let table = match host {
-                    "table-afd" => KernelTable::Afd,
-                    "table-tdx" => KernelTable::Tdx,
-                    "table-nsiproxy" => KernelTable::NsiProxy,
-                    "table-tcpip" => KernelTable::Tcpip,
-                    _ => return false,
-                };
-                self.submit_kernel_table_symbols(
-                    KernelSymbolTable::NetDispatch(table),
-                    address.unwrap_or(0),
-                    params.cell(2),
-                );
+                self.submit_kernel_table_symbols_for_host(host);
                 true
             }
             "扫描文件" => {

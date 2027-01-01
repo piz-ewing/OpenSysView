@@ -176,7 +176,7 @@ impl App {
             return;
         }
         if matches!(menu_key, "k_ssdt" | "k_idt" | "k_gdt")
-            && self.handle_io_ctx(ui, menu_key, label, cells)
+            && self.handle_io_ctx(ui, host, menu_key, label, cells)
         {
             return;
         }

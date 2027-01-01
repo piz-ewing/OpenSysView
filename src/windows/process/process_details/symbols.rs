@@ -496,8 +496,6 @@ fn commit_downloaded_pdb(
     Ok(())
 }
 
-/// 弱加载：只有缓存中已经存在对应 PDB 时才解析符号，绝不触发下载。
-/// 返回 `Ok(None)` 表示缓存缺失或模块不含可缓存的调试信息。
 pub fn module_ranges(pid: u32) -> Vec<(String, String, u64, u64)> {
     collect_modules(pid)
         .into_iter()
@@ -505,6 +503,8 @@ pub fn module_ranges(pid: u32) -> Vec<(String, String, u64, u64)> {
         .collect()
 }
 
+/// 弱加载：仅从本地 PDB 缓存解析进程模块符号，缓存缺失时不触发下载。
+/// 返回 `Ok(None)` 表示缓存缺失或模块不含可缓存的调试信息。
 pub fn resolve_symbols_from_cache(
     pid: u32,
     path: &str,
@@ -683,7 +683,7 @@ fn resolve_kernel_symbols_with_path(
     )
 }
 
-/// 弱加载：只有缓存或离线包中已经存在对应 PDB 时才解析内核模块符号，绝不触发下载。
+/// 弱加载：仅从本地 PDB 缓存解析内核模块符号，缓存缺失时不触发下载。
 pub fn resolve_kernel_symbols_from_cache(
     path: &str,
     module_base: u64,
@@ -702,7 +702,7 @@ pub fn resolve_kernel_symbols_from_cache(
         .map(Some)
 }
 
-/// 优先使用缓存或离线包 PDB，缓存缺失时下载后解析内核模块符号。
+/// 强加载：优先使用本地缓存 PDB，缓存缺失时下载后解析内核模块符号。
 pub fn resolve_kernel_symbols_with_cache(
     path: &str,
     module_base: u64,

@@ -113,6 +113,7 @@ impl App {
     pub(crate) fn handle_io_ctx(
         &mut self,
         ui: &mut Ui<'_>,
+        host: &str,
         menu_key: &str,
         label: &str,
         cells: &[String],
@@ -134,6 +135,12 @@ impl App {
                             return true;
                         }
                         self.open_kernel_memory(ui, address, 1);
+                    }
+                    "加载符号" => {
+                        if menu_key != "k_ssdt" {
+                            return false;
+                        }
+                        self.submit_kernel_table_symbols_for_host(host);
                     }
                     "扫描文件" => {
                         self.ctx_scan_file(params.cell(path_col));
@@ -649,7 +656,6 @@ impl App {
         label: &str,
         cells: &[String],
     ) -> bool {
-        use crate::services::background::KernelSymbolTable;
         let params = ActionParams::new(cells);
         match menu_key {
             "k_objcallback" => match label {
@@ -727,15 +733,7 @@ impl App {
                     self.open_kernel_memory(ui, address, 1);
                 }
                 "加载符号" => {
-                    let address = params.optional_address(0);
-                    if !self.ui_guard(label, require_address_value(address, "地址").map(|_| ())) {
-                        return true;
-                    }
-                    self.submit_kernel_table_symbols(
-                        KernelSymbolTable::NotifyCallbacks,
-                        address.unwrap_or(0),
-                        params.cell(2),
-                    );
+                    self.submit_kernel_table_symbols_for_host(host);
                 }
                 "扫描文件" => {
                     self.ctx_scan_file(params.cell(2));
@@ -864,17 +862,7 @@ impl App {
                     self.open_kernel_memory(ui, address, 1);
                 }
                 "加载符号" => {
-                    let address = [2usize, 3, 4]
-                        .iter()
-                        .find_map(|index| params.optional_address(*index));
-                    if !self.ui_guard(label, require_address_value(address, "地址").map(|_| ())) {
-                        return true;
-                    }
-                    self.submit_kernel_table_symbols(
-                        KernelSymbolTable::WfpCallouts,
-                        address.unwrap_or(0),
-                        params.cell(5),
-                    );
+                    self.submit_kernel_table_symbols_for_host(host);
                 }
                 "扫描文件" => {
                     self.ctx_scan_file(params.cell(5));
@@ -965,15 +953,7 @@ impl App {
                     self.open_kernel_memory(ui, address, 1);
                 }
                 "加载符号" => {
-                    let address = params.optional_address(0);
-                    if !self.ui_guard(label, require_address_value(address, "地址").map(|_| ())) {
-                        return true;
-                    }
-                    self.submit_kernel_table_symbols(
-                        KernelSymbolTable::NotifyTimers,
-                        address.unwrap_or(0),
-                        params.cell(4),
-                    );
+                    self.submit_kernel_table_symbols_for_host(host);
                 }
                 "扫描文件" => {
                     self.ctx_scan_file(params.cell(4));
@@ -1060,16 +1040,7 @@ impl App {
                     self.open_kernel_memory(ui, address, 1);
                 }
                 "加载符号" => {
-                    let address = params.optional_address(5);
-                    if !self.ui_guard(label, require_address_value(address, "地址").map(|_| ())) {
-                        return true;
-                    }
-                    let table = if host == "table-notifySysThreads" {
-                        KernelSymbolTable::NotifySysThreads
-                    } else {
-                        KernelSymbolTable::NotifyWorkers
-                    };
-                    self.submit_kernel_table_symbols(table, address.unwrap_or(0), params.cell(6));
+                    self.submit_kernel_table_symbols_for_host(host);
                 }
                 "扫描文件" => {
                     self.ctx_scan_file(params.cell(6));
@@ -1271,13 +1242,7 @@ impl App {
                 true
             }
             ("k_drvdispatch", "加载符号") => {
-                let address = params.optional_address(1);
-                if !self.ui_guard(label, require_address_value(address, "地址").map(|_| ())) {
-                    return true;
-                }
-                let driver_path = params.cell(2);
-                let driver_path = (!driver_path.is_empty()).then_some(driver_path);
-                self.submit_driver_dispatch_symbols(host, address, driver_path);
+                self.submit_driver_dispatch_symbols(host);
                 true
             }
             ("k_drvdispatch", "扫描文件") => {
