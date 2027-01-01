@@ -4,22 +4,10 @@
 
 ## 内核驱动开发计划
 
-当前 `src/windows/kernel/driver_control.rs` 仍为 `DriverControlStub`（`STUB_DRIVER_BACKEND = true`），内核能力需要真实驱动后端接入。
+内核驱动通过真实 FltMgr 通信端口后端接入；只读/PPL/内核表、规则拦截、事件监控、强制删除及已验证的控制能力已落地。内核只做机制与基础合法性校验，策略与授权留在应用层；客户端可信身份识别暂缓在通信层扩展，未兼容 Windows Build 通过开放式偏移快照扩展。
 
-- [ ] **驱动加载与生命周期**
-  - [ ] 实现真实驱动加载、设备打开、权限检查、版本校验与卸载流程
-  - [ ] 实现 `connect()` / 断开连接 / 关闭中等待在途 IOCTL 排空的完整生命周期
-  - [ ] 启用并统一 `windows/kernel/sys_ops.rs` 的 `enter_kernel_mode` / `exit_kernel_mode`（当前 `#[allow(dead_code)]`）
-  - [ ] 真实后端模式下 `call_driver` / `with_driver` 强制要求已连接，未连接返回 `DriverNotConnected`；移除 `STUB_DRIVER_BACKEND` 分叉与直接访问 stub 的路径
-  - [ ] 补齐未连接 / 连接中 / 关闭中 / 在途排空 / 版本不匹配测试
-- [ ] **IOCTL 协议与内核能力**
-  - [ ] 定义用户态/驱动共享的 IOCTL 协议、结构体版本与错误码映射，接入 `windows/kernel/device_io.rs`
-  - [ ] 内核表读取（SSDT、回调、Filters、Minifilters、Timers、Workers、WFP Callouts、NetDispatch、NDIS、SystemHandles、Hotkeys、DebugExceptions、Afd、Tcpip 等）
-  - [ ] 驱动/设备枚举、IO 派遣视图与开关、已卸载驱动缓存清理
-  - [ ] 进程/线程/内核内存读写、物理内存读写、ETHREAD 查询
-  - [ ] 内核回调/过滤器/定时器/热键/WFP Callout 修改与删除、GUI Hook 移除
-  - [ ] ETW / 回调监控 / 系统拦截规则与驱动端事件采集接线
-  - [ ] 将 `README.md` 与程序内“未接入”提示替换为真实能力状态，并更新测试与文档
+- 尚未实现项、当前状态与验收标准统一维护在内部开发文档中；完成一项后同步移除条目。
+- 未实现入口必须返回明确的 `Unsupported` / `NOT_SUPPORTED`，UI 不得静默失败或清空已有数据；驱动侧无单元测试（`test = false`），本机通过 `cargo check` / `cargo clippy --lib -- -D warnings` / `build.ps1` 验证，运行时以 VM/Driver Verifier 为准。
 
 ## 剩余审查遗留项
 

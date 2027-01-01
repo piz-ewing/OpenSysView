@@ -1,1 +1,1 @@
-OpenSysView · 基于 Rust 与 CPUI 的 Windows 原生系统分析与反 Rootkit 工具 · [MITNC-1.1](https://github.com/piz-ewing/OpenSysView/blob/main/LICENSE.txt)
+OpenSysView · 基于 Rust 与 CPUI 的 Windows 原生系统分析与反 Rootkit 工具 / Native Windows system analysis and anti-rootkit tool built with Rust and CPUI · [MITNC-1.1](https://github.com/piz-ewing/OpenSysView/blob/main/LICENSE.txt)

@@ -4,9 +4,9 @@
 
 ## 路线报告
 
-- **内核驱动后端**：当前 `src/windows/kernel/driver_control.rs` 仍为 `DriverControlStub`，驱动相关能力需待真实驱动接入后开放，详见 `TODO.md` 的「内核驱动开发计划」。
+- **内核驱动后端**：Phase 0 已完成，真实 FltMgr 通信端口与只读/PPL/内核表、规则拦截、事件监控、强制删除及已实测控制能力均已接入；驱动仅做机制与基础边界校验，危险操作策略在应用层，通信层保留调用者与映像路径指纹校验。
 - **UI 框架**：使用本地 `cpui` fork（分支 `local/OpenSysView`），涉及 CPUI 的改动需同步 cpui 侧的测试与 `Cargo.lock`。
-- **质量守护**：用户可见修复需附先红后绿的回归测试；列表、树、表格、浮层与异步刷新相关的漂移按 `buglist.md` 规则维护。
+- **质量守护**：用户可见修复需附先红后绿的回归测试；列表、树、表格、浮层与异步刷新相关的漂移按 `buglist.md` 规则维护。驱动侧无单元测试（`test = false`），本机设置 `WDKContentRoot` 后已通过 `cargo check` / `cargo clippy --lib -- -D warnings` / `build.ps1` 编译打包验证；测试数量以实际命令输出为准，基线漂移与已知限制见 [`buglist.md`](buglist.md)。
 
 ## 维护计划
 

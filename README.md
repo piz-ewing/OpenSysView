@@ -1,3 +1,7 @@
+<p align="center">
+  <strong>简体中文</strong> · <a href="./README.en.md">English</a>
+</p>
+
 <h1 align="center">OpenSysView</h1>
 
 <p align="center">
@@ -16,14 +20,12 @@
 
 <p align="center">
   <a href="https://github.com/piz-ewing/OpenSysView/releases/latest">下载最新版本</a> ·
-  <a href="https://github.com/piz-ewing/OpenSysView/wiki/架构与开发对接指南">开发文档</a> ·
+  <a href="https://github.com/piz-ewing/OpenSysView/wiki/%E5%BC%80%E5%8F%91%E6%8C%87%E5%8D%97">开发指南</a> ·
   <a href="https://github.com/piz-ewing/OpenSysView/wiki">Wiki</a> ·
   <a href="https://github.com/piz-ewing/OpenSysView/issues">问题反馈</a>
 </p>
 
-> **开发中版本说明**：内核驱动后端仍在开发中，内核表、回调/拦截、内核与物理内存读写等驱动相关功能暂不可用；更多功能还在开发中。
-
-![OpenSysView 主界面](docs/images/main-window.png)
+![OpenSysView 主界面](docs/images/new-year.png)
 
 ## 项目简介与核心特性
 
@@ -68,11 +70,13 @@ cargo build --release
 upx --best .\target\release\OpenSysView.exe
 ```
 
+需要连驱动一起构建时（需要 WDK + `cargo-wdk`）：`.\build.ps1` 默认执行正式模式（`--sign-mode off`，输出到 `dist/`，不含测试证书/测试安装脚本）；`.\build.ps1 -SignMode test` 才构建测试签名包并输出到独立 `dist-test/`（含 `WDRLocalTestCert.cer` 与安装/卸载脚本）。缺少必需产物时脚本直接失败；驱动侧无单元测试（`test = false`），本机已通过 `build.ps1` / `cargo check` / `cargo clippy --lib -- -D warnings` 编译验证。
+
 ## 开发计划
 
-* [ ] **内核驱动后端接入**：实现真实驱动加载、设备打开、版本校验与 IOCTL 通信协议，并通过 `with_driver` 统一封装访问。
+* [x] **内核驱动后端接入**：真实 FltMgr 通信端口、只读/PPL/内核表与核心拦截、监控、控制能力均已接通并完成验证；支持的内核版本见 [支持的内核版本](https://github.com/piz-ewing/OpenSysView/wiki/%E6%94%AF%E6%8C%81%E7%9A%84%E5%86%85%E6%A0%B8%E7%89%88%E6%9C%AC)。
 
-路线状态与日常/每周维护节奏见 [`ROADMAP.md`](ROADMAP.md)，详细待办见 [`TODO.md`](TODO.md)。
+路线状态与日常/每周维护节奏见 [`ROADMAP.md`](ROADMAP.md)，详细待办见 [`TODO.md`](TODO.md)，已知限制与基线漂移见 [`buglist.md`](buglist.md)。
 
 ## 社区与致谢
 

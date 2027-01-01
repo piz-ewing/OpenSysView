@@ -6,7 +6,7 @@ Guidance for coding agents working in this repository.
 
 OpenSysView is a Windows-only native desktop system-analysis and anti-rootkit utility written in Rust (edition 2024). It uses the local `cpui` immediate-mode UI fork and calls Win32/NT APIs directly through `windows-sys`, `windows`, `windows-registry`, and other crates. The binary is a single crate (`src/main.rs`, `#![windows_subsystem = "windows"]`), with an embedded local MCP server (`rmcp` + `axum`).
 
-Read `README.md` for user-facing behavior and `docs/wiki/架构与开发对接指南.md` for the full architecture, async rules, templates, and PR checklist before changing operations or layers.
+Read `README.md` for user-facing behavior and follow the layering `ui → application → services / windows → domain` and the existing module conventions before changing operations or layers.
 
 ## Commands (Windows repository root)
 
@@ -29,7 +29,7 @@ cargo test --bin OpenSysView -- --test-threads=1
 - **Direct system access**: use Win32/NT APIs or appropriate crates, not PowerShell/`wmic`/`netsh` CLI output as a backend. Explicit user tools (`cmd.exe` console `.cmd`, tool launcher, UPX external tool) are allowed only as deliberate user actions.
 - **Typed errors**: `thiserror` only; `anyhow` is forbidden. Public/backend boundaries must not return `Result<T, String>`. Use `BackendError`/`KernelError`/`AppError` variants and `presenter` for user-facing text.
 - **Neutral fixtures**: never put real local paths, usernames, machine names, emails, tokens, or credentials into source, fixtures, embedded assets, or tests. Use neutral placeholders such as `C:\Users\Example\...`.
-- **Driver backend is a documented stub**: `src/windows/kernel/driver_control.rs` currently uses `DriverControlStub` (`STUB_DRIVER_BACKEND = true`); kernel-dependent features must return clear errors until real driver wiring. Keep `with_driver`/`call_driver` semantics explicit and see README TODO.
+- **Driver backend**: `src/windows/kernel/driver_control.rs` uses the real FltMgr port backend (`STUB_DRIVER_BACKEND = false`); unimplemented features must return explicit `KernelError::Unsupported`/errors. Track remaining items and overall scope in the internal development notes.
 - **Hidden/stealth mode**: determined automatically by running from `%TEMP%` (copied random exe, random title, `--hidden-instance` marker, atomic copy index). Hidden mode cannot switch out; do not modify system settings (autostart/context menu) while hidden. Privilege-restart readiness is by child PID + visible window + elevation token, not window title.
 - **Atomic persistence**: use `services::atomic_file` (or existing helpers) for durable config/traffic/manifest/export writes; avoid plain `fs::write` for critical system/user files.
 - **No per-frame heavy work**: no blocking I/O in `ui()`; avoid deep-cloning large `TableDef`/rows/layout per frame. Use `table_pane_dynamic`, `Arc` static data, and versioned caches. Never clear existing rows/details on refresh failure/cancel/stale result.

@@ -14,6 +14,17 @@
       document.documentElement.dataset.theme = theme === 'light' || theme === 'dark'
         ? theme
         : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+      var lang;
+      var queryLang = new URLSearchParams(window.location.search).get('lang');
+      if (queryLang === 'en' || queryLang === 'zh' || queryLang === 'zh-CN') {
+        lang = queryLang === 'en' ? 'en' : 'zh';
+      } else {
+        try { lang = localStorage.getItem('opensysview-site-lang'); } catch (_) {}
+      }
+      lang = lang === 'en' ? 'en' : 'zh';
+      document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+      document.documentElement.dataset.lang = lang;
     })();
   </script>
   <style>
@@ -112,18 +123,35 @@
     }
     .nav-links a:hover, footer a:hover { color: var(--accent); }
 
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lang-toggle,
     .theme-toggle {
-      width: 36px;
       height: 32px;
       display: grid;
       place-items: center;
-      padding: 0;
       border: 1px solid var(--line);
       border-radius: 18px;
       background: var(--surface-2);
       color: var(--muted);
       cursor: pointer;
     }
+    .lang-toggle {
+      min-width: 44px;
+      padding: 0 10px;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+    }
+    .theme-toggle {
+      width: 36px;
+      padding: 0;
+    }
+    .lang-toggle:hover,
     .theme-toggle:hover { color: var(--ink); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
     .theme-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; }
     .moon, [data-theme="dark"] .sun { display: none; }
@@ -413,6 +441,8 @@
       font-size: 14px;
     }
     .status-list li + li { margin-top: 4px; }
+    .status-list a { color: var(--accent); font-weight: 600; }
+    .status-list a:hover { text-decoration: underline; }
 
     /* MCP */
     .mcp-grid {
@@ -476,7 +506,7 @@
       color: var(--warning);
       font-size: 14px;
     }
-    .notice strong { color: inherit; }
+    .notice strong { color: inherit; margin-right: .35em; }
 
     /* Credits */
     .credits {
@@ -511,6 +541,7 @@
     @media (max-width: 680px) {
       .container { width: calc(100% - 32px); }
       .hero { padding: 54px 0 48px; }
+      .nav { gap: 12px; }
       .nav-links { gap: 14px; }
       .nav-links .optional { display: none; }
       .features, .credits { grid-template-columns: 1fr; }
@@ -519,8 +550,19 @@
     }
 
     @media (max-width: 430px) {
+      .nav { gap: 8px; }
+      .nav-links { gap: 10px; }
       .nav-links a:first-child { display: none; }
       .intro { font-size: 15px; }
+    }
+
+    @media (max-width: 380px) {
+      .nav-links a:last-child { display: none; }
+    }
+
+    @media (max-width: 340px) {
+      .nav-links { display: none; }
+      .nav-actions { margin-left: auto; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -532,21 +574,24 @@
 <body>
   <header>
     <div class="container nav">
-      <a class="brand" href="#top" aria-label="OpenSysView 首页">
+      <a class="brand" href="#top" aria-label="OpenSysView 首页" data-i18n-aria-label="brandLabel">
         <img src="./favicon.ico" alt="">
         <span>OpenSysView</span>
       </a>
-      <nav class="nav-links" aria-label="主导航">
-        <a href="#features">特性</a>
-        <a class="optional" href="#mcp">MCP</a>
-        <a class="optional" href="#build">构建</a>
-        <a href="https://github.com/piz-ewing/OpenSysView/releases/latest" target="_blank" rel="noopener noreferrer">下载</a>
+      <nav class="nav-links" aria-label="主导航" data-i18n-aria-label="navLabel">
+        <a href="#features" data-i18n="navFeatures">特性</a>
+        <a class="optional" href="#mcp" data-i18n="navMcp">MCP</a>
+        <a class="optional" href="#build" data-i18n="navBuild">构建</a>
+        <a href="https://github.com/piz-ewing/OpenSysView/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="navDownload">下载</a>
         <a href="https://github.com/piz-ewing/OpenSysView" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
       </nav>
-      <button class="theme-toggle" type="button" aria-label="切换到深色模式" aria-pressed="false">
-        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
-        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A8.6 8.6 0 0 1 10 3.5 8.6 8.6 0 1 0 20.5 14Z"/></svg>
-      </button>
+      <div class="nav-actions">
+        <button class="lang-toggle" id="lang-toggle" type="button" aria-label="切换到英文" title="切换到英文">EN</button>
+        <button class="theme-toggle" type="button" aria-label="切换到深色模式" aria-pressed="false">
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A8.6 8.6 0 0 1 10 3.5 8.6 8.6 0 1 0 20.5 14Z"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -554,28 +599,28 @@
     <section class="hero container" aria-labelledby="hero-title">
       <span class="eyebrow">Windows 10 / 11 · x64 · Native Win32 / NT API</span>
       <h1 id="hero-title">OpenSysView</h1>
-      <p class="tagline">原生系统分析与反 Rootkit 工具</p>
-      <p class="intro">基于 Rust 与 CPUI 构建，直接调用 Win32 / NT API。将系统排查与逆向分析整合进一个轻量、透明、可审计的单文件原生工具，并内置本地 MCP 自动化能力。</p>
+      <p class="tagline" data-i18n="heroTagline">原生系统分析与反 Rootkit 工具</p>
+      <p class="intro" data-i18n="heroIntro">基于 Rust 与 CPUI 构建，直接调用 Win32 / NT API。将系统排查与逆向分析整合进一个轻量、透明、可审计的单文件原生工具，并内置本地 MCP 自动化能力。</p>
 
       <div class="actions">
-        <a class="button primary" href="https://github.com/piz-ewing/OpenSysView/releases/latest" target="_blank" rel="noopener noreferrer">下载最新版本</a>
-        <a class="button" href="https://github.com/piz-ewing/OpenSysView" target="_blank" rel="noopener noreferrer">查看源码 ↗</a>
-        <a class="button" href="https://github.com/piz-ewing/OpenSysView/wiki" target="_blank" rel="noopener noreferrer">Wiki ↗</a>
+        <a class="button primary" href="https://github.com/piz-ewing/OpenSysView/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="heroDownload">下载最新版本</a>
+        <a class="button" href="https://github.com/piz-ewing/OpenSysView" target="_blank" rel="noopener noreferrer" data-i18n="heroSource">查看源码 ↗</a>
+        <a class="button" href="https://github.com/piz-ewing/OpenSysView/wiki" target="_blank" rel="noopener noreferrer" data-href-zh="https://github.com/piz-ewing/OpenSysView/wiki" data-href-en="https://github.com/piz-ewing/OpenSysView/wiki/Home-en">Wiki ↗</a>
       </div>
 
-      <div class="badges" aria-label="项目特性">
+      <div class="badges" aria-label="项目特性" data-i18n-aria-label="badgesLabel">
         <span>Rust · Edition 2024</span>
-        <span>CPUI 纯 CPU 渲染</span>
-        <span>单文件 EXE</span>
+        <span data-i18n="badgeCpu">CPUI 纯 CPU 渲染</span>
+        <span data-i18n="badgeSingleExe">单文件 EXE</span>
         <span>Streamable HTTP MCP</span>
         <span>MITNC-1.1</span>
       </div>
 
       <figure class="preview">
-        <button class="preview-trigger" type="button" id="preview-open" aria-label="放大查看 OpenSysView 主界面截图">
-          <img src="./images/main-window.png" alt="OpenSysView 主界面截图" loading="eager">
+        <button class="preview-trigger" type="button" id="preview-open" aria-label="放大查看 OpenSysView 主界面截图" data-i18n-aria-label="previewOpenLabel">
+          <img src="./images/main-window.png" alt="OpenSysView 主界面截图" loading="eager" data-i18n-alt="previewAlt">
         </button>
-        <figcaption>OpenSysView 主界面（点击查看大图）</figcaption>
+        <figcaption data-i18n="previewCaption">OpenSysView 主界面（点击查看大图）</figcaption>
       </figure>
     </section>
 
@@ -584,52 +629,55 @@
         <div class="section-head">
           <div>
             <p class="section-kicker">Core</p>
-            <h2>为高频系统分析而设计</h2>
+            <h2 data-i18n="featuresTitle">为高频系统分析而设计</h2>
           </div>
-          <p class="section-lead">围绕高频系统排查与逆向分析场景设计，将常用能力集中到统一工作台，并坚持源码公开、实现透明、构建可复现与持续维护。</p>
+          <p class="section-lead" data-i18n="featuresLead">围绕高频系统排查与逆向分析场景设计，将常用能力集中到统一工作台，并坚持源码公开、实现透明、构建可复现与持续维护。</p>
         </div>
 
         <div class="features">
           <article class="feature">
             <span class="feature-number">01</span>
-            <h3>原生轻量，零运行时负担</h3>
-            <p>Rust + CPUI 纯 CPU 即时模式渲染，单文件 EXE 直接运行，不依赖 Electron、WebView2 或外部运行库。</p>
+            <h3 data-i18n="feature1Title">原生轻量，零运行时负担</h3>
+            <p data-i18n="feature1Desc">Rust + CPUI 纯 CPU 即时模式渲染，单文件 EXE 直接运行，不依赖 Electron、WebView2 或外部运行库。</p>
           </article>
           <article class="feature">
             <span class="feature-number">02</span>
-            <h3>直调底层，一站式排查</h3>
-            <p>直接通过 Win32 / NT API 获取系统状态，将进程排查、模块句柄检查与逆向分析整合进统一工作台。</p>
+            <h3 data-i18n="feature2Title">直调底层，一站式排查</h3>
+            <p data-i18n="feature2Desc">直接通过 Win32 / NT API 获取系统状态，将进程排查、模块句柄检查与逆向分析整合进统一工作台。</p>
           </article>
           <article class="feature">
             <span class="feature-number">03</span>
-            <h3>内置本地 MCP 引擎</h3>
-            <p>内置 Streamable HTTP MCP 服务，让 AI 与脚本直接复用底层查询与分析能力；耗时任务支持异步执行与随时取消。</p>
+            <h3 data-i18n="feature3Title">内置本地 MCP 引擎</h3>
+            <p data-i18n="feature3Desc">内置 Streamable HTTP MCP 服务，让 AI 与脚本直接复用底层查询与分析能力；耗时任务支持异步执行与随时取消。</p>
           </article>
           <article class="feature">
             <span class="feature-number">04</span>
-            <h3>贴合实战的交互细节</h3>
-            <p>低延迟表格与快捷键操作，内置多套明暗主题与中英双语，支持权限切换与隐身模式等实战场景。</p>
+            <h3 data-i18n="feature4Title">贴合实战的交互细节</h3>
+            <p data-i18n="feature4Desc">低延迟表格与快捷键操作，内置多套明暗主题与中英双语，支持权限切换与隐身模式等实战场景。</p>
           </article>
         </div>
 
-        <div class="status-grid" aria-label="当前版本能力范围">
+        <div class="status-grid" aria-label="当前版本能力范围" data-i18n-aria-label="statusLabel">
           <article class="status-card">
-            <span class="status-tag ready">当前可用 · 用户态</span>
-            <h3>开箱即用的用户态分析能力</h3>
+            <span class="status-tag ready" data-i18n="statusUserTag">当前可用 · 用户态</span>
+            <h3 data-i18n="statusUserTitle">开箱即用的用户态分析能力</h3>
             <ul class="status-list">
-              <li>进程、线程、加载模块、句柄与内存视图枚举与检查</li>
-              <li>网络连接、系统状态与常见排查工作流整合</li>
-              <li>本地 Streamable HTTP MCP 服务与异步任务控制</li>
-              <li>权限切换、隐身模式、多主题与中英双语界面</li>
+              <li data-i18n="statusUser1">进程、线程、加载模块、句柄与内存视图枚举与检查</li>
+              <li data-i18n="statusUser2">网络连接、系统状态与常见排查工作流整合</li>
+              <li data-i18n="statusUser3">本地 Streamable HTTP MCP 服务与异步任务控制</li>
+              <li data-i18n="statusUser4">权限切换、隐身模式、多主题与中英双语界面</li>
             </ul>
           </article>
-          <article class="status-card wip">
-            <span class="status-tag wip">开发中 · 内核驱动后端</span>
-            <h3>驱动相关功能暂不可用</h3>
+          <article class="status-card">
+            <span class="status-tag ready" data-i18n="statusDriverTag">当前可用 · 内核模式</span>
+            <h3 data-i18n="statusDriverTitle">内核驱动与系统分析能力</h3>
             <ul class="status-list">
-              <li>内核驱动后端仍在持续开发中，当前发行版仅包含用户态能力</li>
-              <li>内核表检查、系统回调 / 拦截检测暂未启用</li>
-              <li>内核内存与物理内存读写等 Ring 0 功能敬请期待</li>
+              <li data-i18n="statusDriver1">已接入真实 FltMgr 通信端口</li>
+              <li>
+                <a href="https://github.com/piz-ewing/OpenSysView/wiki/%E6%94%AF%E6%8C%81%E7%9A%84%E5%86%85%E6%A0%B8%E7%89%88%E6%9C%AC" target="_blank" rel="noopener noreferrer" data-i18n="statusDriverVersions" data-href-zh="https://github.com/piz-ewing/OpenSysView/wiki/%E6%94%AF%E6%8C%81%E7%9A%84%E5%86%85%E6%A0%B8%E7%89%88%E6%9C%AC" data-href-en="https://github.com/piz-ewing/OpenSysView/wiki/Supported-Kernel-Versions-en">支持内核版本列表 ↗</a>
+              </li>
+              <li data-i18n="statusDriver2">内核表、系统回调、驱动管理、动态监控与规则拦截</li>
+              <li data-i18n="statusDriver3">内核内存、进程保护、强制删除与危险操作确认</li>
             </ul>
           </article>
         </div>
@@ -641,39 +689,39 @@
         <div class="section-head">
           <div>
             <p class="section-kicker">Automation</p>
-            <h2>把原生系统能力直接交给 AI</h2>
+            <h2 data-i18n="mcpTitle">把原生系统能力直接交给 AI</h2>
           </div>
-          <p class="section-lead">无需额外搭建代理或后台服务。在 OpenSysView 中打开“设置 → MCP”，复制包含当前访问 Token 的配置，即可接入任意标准 MCP 客户端。</p>
+          <p class="section-lead" data-i18n="mcpLead">无需额外搭建代理或后台服务。在 OpenSysView 中打开“设置 → MCP”，复制包含当前访问 Token 的配置，即可接入任意标准 MCP 客户端。</p>
         </div>
 
         <div class="mcp-grid">
           <article class="mcp-card">
-            <h3>零额外部署</h3>
-            <p>MCP 服务直接内嵌于主程序，开启后软件内一键复制连接配置，省去手动配置环境。</p>
+            <h3 data-i18n="mcpCard1Title">零额外部署</h3>
+            <p data-i18n="mcpCard1Desc">MCP 服务直接内嵌于主程序，开启后软件内一键复制连接配置，省去手动配置环境。</p>
           </article>
           <article class="mcp-card">
-            <h3>标准协议兼容</h3>
-            <p>遵循 Streamable HTTP MCP 规范，可接入 Codex CLI、Gemini CLI、Cursor、Cline 或自研 Agent Harness。</p>
+            <h3 data-i18n="mcpCard2Title">标准协议兼容</h3>
+            <p data-i18n="mcpCard2Desc">遵循 Streamable HTTP MCP 规范，可接入 Codex CLI、Gemini CLI、Cursor、Cline 或自研 Agent Harness。</p>
           </article>
           <article class="mcp-card">
-            <h3>异步执行与可控取消</h3>
-            <p>扫描、枚举等耗时操作均支持异步任务状态查询与随时中断，不会阻塞主界面或 Agent 会话。</p>
+            <h3 data-i18n="mcpCard3Title">异步执行与可控取消</h3>
+            <p data-i18n="mcpCard3Desc">扫描、枚举等耗时操作均支持异步任务状态查询与随时中断，不会阻塞主界面或 Agent 会话。</p>
           </article>
         </div>
 
         <div class="code-card">
           <div class="code-head">
-            <span>典型使用方式 · MCP 客户端接入</span>
-            <span>设置 → MCP 一键复制配置</span>
+            <span data-i18n="mcpExampleHead">典型使用方式 · MCP 客户端接入</span>
+            <span data-i18n="mcpExampleHint">设置 → MCP 一键复制配置</span>
           </div>
-          <pre><code>1. 在 OpenSysView 中开启「设置 → MCP」，复制带 Token 的 Streamable HTTP 配置
+          <pre><code data-i18n="mcpExampleCode">1. 在 OpenSysView 中开启「设置 → MCP」，复制带 Token 的 Streamable HTTP 配置
 2. 粘贴至 Codex CLI / Gemini CLI / Cursor 等 MCP 客户端配置中
 3. 直接用自然语言下发排查目标，例如：
    > "帮我找出当前占用可疑外连端口的进程，检查它的父进程链、加载模块与数字签名。"</code></pre>
         </div>
 
         <div class="notice" role="note">
-          <strong>安全提示：</strong>MCP 工具具备真实的本地系统查询与控制能力，请妥善保管访问 Token，切勿泄露或将服务暴露至不可信网络。
+          <strong data-i18n="mcpNoticeStrong">安全提示：</strong><span data-i18n="mcpNoticeText">MCP 工具具备真实的本地系统查询与控制能力，请妥善保管访问 Token，切勿泄露或将服务暴露至不可信网络。</span>
         </div>
       </div>
     </section>
@@ -683,17 +731,17 @@
         <div class="section-head">
           <div>
             <p class="section-kicker">Build</p>
-            <h2>从源码构建</h2>
+            <h2 data-i18n="buildTitle">从源码构建</h2>
           </div>
-          <p class="section-lead">环境要求：Windows 10 / 11 x64、Rust stable（Edition 2024）、Visual Studio Build Tools 与 Git。</p>
+          <p class="section-lead" data-i18n="buildLead">环境要求：Windows 10 / 11 x64、Rust stable（Edition 2024）、Visual Studio Build Tools 与 Git。</p>
         </div>
 
         <div class="code-card">
           <div class="code-head">
             <span>PowerShell</span>
-            <button class="copy-btn" type="button" data-copy-target="build-command">复制</button>
+            <button class="copy-btn" type="button" data-copy-target="build-command" data-i18n="copy">复制</button>
           </div>
-          <pre id="build-command"><code>git clone https://github.com/piz-ewing/OpenSysView.git
+          <pre id="build-command"><code data-i18n="buildCommand">git clone https://github.com/piz-ewing/OpenSysView.git
 cd OpenSysView
 
 # 开发模式运行
@@ -713,53 +761,197 @@ upx --best .\target\release\OpenSysView.exe</code></pre>
         <div class="section-head">
           <div>
             <p class="section-kicker">Community</p>
-            <h2>开放、透明、可持续维护</h2>
+            <h2 data-i18n="communityTitle">开放、透明、可持续维护</h2>
           </div>
-          <p class="section-lead">项目建立在优秀的开源生态之上。欢迎查看开发文档、提交 Issue，或直接参与 OpenSysView 的改进。</p>
+          <p class="section-lead" data-i18n="communityLead">项目建立在优秀的开源生态之上。欢迎查看开发文档、提交 Issue，或直接参与 OpenSysView 的改进。</p>
         </div>
 
         <div class="credits">
           <article class="credit">
-            <strong><a href="https://github.com/DEEIX-AI/cpui" target="_blank" rel="noopener noreferrer">CPUI · 原生即时模式 UI 框架 ↗</a></strong>
-            <p>OpenSysView 基于 CPUI 构建完整桌面界面。CPUI 面向 Windows 原生应用，采用纯 CPU 即时模式渲染，不依赖 Electron、WebView2 或浏览器运行时，在保持轻量部署的同时，为高密度表格、系统工具界面与高频交互提供直接、可控的原生渲染基础。</p>
+            <strong><a href="https://github.com/DEEIX-AI/cpui" target="_blank" rel="noopener noreferrer" data-i18n="creditCpuTitle">CPUI · 原生即时模式 UI 框架 ↗</a></strong>
+            <p data-i18n="creditDesc">OpenSysView 基于 CPUI 构建完整桌面界面。CPUI 面向 Windows 原生应用，采用纯 CPU 即时模式渲染，不依赖 Electron、WebView2 或浏览器运行时，在保持轻量部署的同时，为高密度表格、系统工具界面与高频交互提供直接、可控的原生渲染基础。</p>
           </article>
         </div>
 
         <div class="actions">
-          <a class="button" href="https://github.com/piz-ewing/OpenSysView/wiki/%E6%9E%B6%E6%9E%84%E4%B8%8E%E5%BC%80%E5%8F%91%E5%AF%B9%E6%8E%A5%E6%8C%87%E5%8D%97" target="_blank" rel="noopener noreferrer">开发文档 ↗</a>
-          <a class="button" href="https://github.com/piz-ewing/OpenSysView/issues" target="_blank" rel="noopener noreferrer">问题反馈 ↗</a>
+          <a class="button" href="https://github.com/piz-ewing/OpenSysView/wiki/%E5%BC%80%E5%8F%91%E6%8C%87%E5%8D%97" target="_blank" rel="noopener noreferrer" data-i18n="communityDevGuide" data-href-zh="https://github.com/piz-ewing/OpenSysView/wiki/%E5%BC%80%E5%8F%91%E6%8C%87%E5%8D%97" data-href-en="https://github.com/piz-ewing/OpenSysView/wiki/Developer-Guide-en">开发指南 ↗</a>
+          <a class="button" href="https://github.com/piz-ewing/OpenSysView/issues" target="_blank" rel="noopener noreferrer" data-i18n="communityIssues">问题反馈 ↗</a>
         </div>
       </div>
     </section>
   </main>
 
   <footer>
-    <p>OpenSysView · Windows 原生系统分析与反 Rootkit 工具</p>
+    <p data-i18n="footerTagline">OpenSysView · Windows 原生系统分析与反 Rootkit 工具</p>
     <p>© 2026 ewing · <a href="https://github.com/piz-ewing/OpenSysView/blob/HEAD/LICENSE.txt" target="_blank" rel="noopener noreferrer">MITNC-1.1</a> · <a href="https://github.com/piz-ewing/OpenSysView" target="_blank" rel="noopener noreferrer">GitHub</a></p>
   </footer>
 
-  <dialog class="lightbox" id="preview-lightbox" aria-label="OpenSysView 主界面大图">
+  <dialog class="lightbox" id="preview-lightbox" aria-label="OpenSysView 主界面大图" data-i18n-aria-label="lightboxLabel">
     <div class="lightbox-bar">
-      <span>OpenSysView 主界面</span>
-      <button class="lightbox-close" type="button" id="preview-close">关闭</button>
+      <span data-i18n="lightboxTitle">OpenSysView 主界面</span>
+      <button class="lightbox-close" type="button" id="preview-close" data-i18n="close">关闭</button>
     </div>
-    <img src="./images/main-window.png" alt="OpenSysView 主界面大图">
+    <img src="./images/main-window.png" alt="OpenSysView 主界面大图" data-i18n-alt="lightboxAlt">
   </dialog>
 
   <script>
     (function () {
       var themeButton = document.querySelector('.theme-toggle');
+      var langButton = document.getElementById('lang-toggle');
       var lightbox = document.getElementById('preview-lightbox');
       var previewOpen = document.getElementById('preview-open');
       var previewClose = document.getElementById('preview-close');
+      var metaDescription = document.querySelector('meta[name="description"]');
+      var zhMetaTitle = document.title;
+      var zhMetaDescription = metaDescription ? metaDescription.getAttribute('content') : '';
+      var currentLang = document.documentElement.dataset.lang === 'en' ? 'en' : 'zh';
+
+      var translations = {
+        metaTitle: 'OpenSysView — Windows-native system analysis and anti-rootkit tool',
+        metaDescription: 'OpenSysView is a Windows-native system analysis and anti-rootkit tool built with Rust and CPUI. Single-file native EXE, direct Win32 / NT API calls, built-in local MCP server.',
+        brandLabel: 'OpenSysView home',
+        navLabel: 'Main navigation',
+        navFeatures: 'Features',
+        navMcp: 'MCP',
+        navBuild: 'Build',
+        navDownload: 'Download',
+        heroTagline: 'Native system analysis and anti-rootkit tool',
+        heroIntro: 'Built with Rust and CPUI and calling Win32 / NT APIs directly. It brings system troubleshooting and reverse-engineering analysis into one lightweight, transparent, auditable single-file native tool, with built-in local MCP automation.',
+        heroDownload: 'Download latest release',
+        heroSource: 'View source ↗',
+        badgesLabel: 'Project features',
+        badgeCpu: 'CPUI CPU-only rendering',
+        badgeSingleExe: 'Single-file EXE',
+        previewOpenLabel: 'Enlarge the OpenSysView main window screenshot',
+        previewAlt: 'OpenSysView main window screenshot',
+        previewCaption: 'OpenSysView main window (click to enlarge)',
+        featuresTitle: 'Designed for high-frequency system analysis',
+        featuresLead: 'Built around frequent system troubleshooting and reverse-engineering workflows, bringing common capabilities into one workspace while staying open-source, transparent, reproducible, and sustainably maintained.',
+        feature1Title: 'Native, lightweight, zero runtime overhead',
+        feature1Desc: 'Rust + CPUI CPU-only immediate-mode rendering in a single runnable EXE, with no Electron, WebView2, or external runtime dependencies.',
+        feature2Title: 'Direct low-level access, all-in-one troubleshooting',
+        feature2Desc: 'Reads system state directly through Win32 / NT APIs, combining process troubleshooting, module and handle inspection, and reverse-engineering analysis in one workspace.',
+        feature3Title: 'Built-in local MCP engine',
+        feature3Desc: 'Built-in Streamable HTTP MCP service lets AI and scripts reuse low-level query and analysis capabilities directly; long-running tasks run asynchronously and can be cancelled at any time.',
+        feature4Title: 'Interaction details built for real work',
+        feature4Desc: 'Low-latency tables and keyboard shortcuts, multiple light/dark themes and Chinese/English localization, with privilege switching and Invisible Mode for real-world scenarios.',
+        statusLabel: 'Capability scope of the current version',
+        statusUserTag: 'Available now · User mode',
+        statusUserTitle: 'Out-of-the-box user-mode analysis',
+        statusUser1: 'Enumerate and inspect processes, threads, loaded modules, handles, and memory views',
+        statusUser2: 'Network connections, system status, and common troubleshooting workflows in one place',
+        statusUser3: 'Local Streamable HTTP MCP service with asynchronous task control',
+        statusUser4: 'Privilege switching, Invisible Mode, multiple themes, and Chinese/English UI',
+        statusDriverTag: 'Available now · Kernel mode',
+        statusDriverTitle: 'Kernel driver and system analysis',
+        statusDriver1: 'Wired to the real FltMgr communication port',
+        statusDriverVersions: 'Supported kernel builds ↗',
+        statusDriver2: 'Kernel tables, system callbacks, driver management, dynamic monitoring, and rule interception',
+        statusDriver3: 'Kernel memory, process protection, forced deletion, and confirmation for dangerous operations',
+        mcpTitle: 'Hand native system capabilities directly to AI',
+        mcpLead: 'No extra proxy or backend deployment needed. In OpenSysView, open “Settings → MCP” and copy the configuration containing the current access token to connect any standard MCP client.',
+        mcpCard1Title: 'No extra deployment',
+        mcpCard1Desc: 'The MCP service is embedded in the main program; once enabled, copy the connection configuration with one click in the app, with no manual environment setup.',
+        mcpCard2Title: 'Standard protocol compatibility',
+        mcpCard2Desc: 'Follows the Streamable HTTP MCP specification and works with Codex CLI, Gemini CLI, Cursor, Cline, or custom Agent Harnesses.',
+        mcpCard3Title: 'Async execution and controllable cancellation',
+        mcpCard3Desc: 'Long-running operations such as scans and enumeration support async job status queries and cancellation at any time without blocking the main UI or Agent session.',
+        mcpExampleHead: 'Typical usage · Connecting an MCP client',
+        mcpExampleHint: 'Copy the config with one click in Settings → MCP',
+        mcpExampleCode: '1. Enable MCP in OpenSysView under “Settings → MCP” and copy the Streamable HTTP config with the token\n2. Paste it into the configuration of an MCP client such as Codex CLI / Gemini CLI / Cursor\n3. Describe the investigation goal in natural language, for example:\n   > "Find processes holding suspicious outbound ports, and check their parent chain, loaded modules, and digital signatures."',
+        mcpNoticeStrong: 'Security note:',
+        mcpNoticeText: 'MCP tools have real local system query and control capabilities. Keep your access token safe and never leak it or expose the service to untrusted networks.',
+        buildTitle: 'Build from Source',
+        buildLead: 'Requirements: Windows 10 / 11 x64, Rust stable (Edition 2024), Visual Studio Build Tools, and Git.',
+        copy: 'Copy',
+        buildCommand: 'git clone https://github.com/piz-ewing/OpenSysView.git\ncd OpenSysView\n\n# Run in development mode\ncargo run\n\n# Build a release binary\ncargo build --release\n\n# Optional: compress size with UPX\nupx --best .\\target\\release\\OpenSysView.exe',
+        communityTitle: 'Open, transparent, and sustainably maintained',
+        communityLead: 'The project is built on an excellent open-source ecosystem. Explore the development docs, file an issue, or contribute directly to improving OpenSysView.',
+        creditCpuTitle: 'CPUI · Native immediate-mode UI framework ↗',
+        creditDesc: 'OpenSysView builds its complete desktop interface on CPUI. Designed for native Windows applications, CPUI uses pure CPU immediate-mode rendering with no Electron, WebView2, or browser runtime dependency. It stays lightweight to deploy while providing a direct, controllable native rendering foundation for dense tables, system utility interfaces, and high-frequency interaction.',
+        communityDevGuide: 'Developer Guide ↗',
+        communityIssues: 'Report an Issue ↗',
+        footerTagline: 'OpenSysView · Windows-native system analysis and anti-rootkit tool',
+        lightboxLabel: 'OpenSysView main window enlarged',
+        lightboxTitle: 'OpenSysView main window',
+        close: 'Close',
+        lightboxAlt: 'OpenSysView main window enlarged'
+      };
+
+      var copyLabels = { zh: '复制', en: 'Copy' };
+      var copiedLabels = { zh: '已复制', en: 'Copied' };
+
+      var textEntries = [];
+      document.querySelectorAll('[data-i18n]').forEach(function (el) {
+        textEntries.push({ el: el, key: el.getAttribute('data-i18n'), zh: el.textContent });
+      });
+
+      var ariaEntries = [];
+      document.querySelectorAll('[data-i18n-aria-label]').forEach(function (el) {
+        ariaEntries.push({ el: el, key: el.getAttribute('data-i18n-aria-label'), zh: el.getAttribute('aria-label') });
+      });
+
+      var altEntries = [];
+      document.querySelectorAll('[data-i18n-alt]').forEach(function (el) {
+        altEntries.push({ el: el, key: el.getAttribute('data-i18n-alt'), zh: el.getAttribute('alt') });
+      });
+
+      var linkEntries = [];
+      document.querySelectorAll('[data-href-zh]').forEach(function (el) {
+        linkEntries.push({ el: el, zh: el.getAttribute('data-href-zh'), en: el.getAttribute('data-href-en') });
+      });
 
       function updateThemeButton() {
         var dark = document.documentElement.dataset.theme === 'dark';
         themeButton.setAttribute('aria-pressed', String(dark));
-        themeButton.setAttribute('aria-label', dark ? '切换到浅色模式' : '切换到深色模式');
-        themeButton.title = themeButton.getAttribute('aria-label');
+        var label;
+        if (currentLang === 'en') {
+          label = dark ? 'Switch to light mode' : 'Switch to dark mode';
+        } else {
+          label = dark ? '切换到浅色模式' : '切换到深色模式';
+        }
+        themeButton.setAttribute('aria-label', label);
+        themeButton.title = label;
       }
 
+      function updateLanguageButton() {
+        if (!langButton) return;
+        var isEn = currentLang === 'en';
+        langButton.textContent = isEn ? '中文' : 'EN';
+        var label = isEn ? 'Switch to Chinese' : '切换到英文';
+        langButton.setAttribute('aria-label', label);
+        langButton.title = label;
+      }
+
+      function applyLanguage(lang) {
+        currentLang = lang === 'en' ? 'en' : 'zh';
+        var isEn = currentLang === 'en';
+        document.documentElement.lang = isEn ? 'en' : 'zh-CN';
+        document.documentElement.dataset.lang = currentLang;
+        document.title = isEn ? translations.metaTitle : zhMetaTitle;
+        if (metaDescription) {
+          metaDescription.setAttribute('content', isEn ? translations.metaDescription : zhMetaDescription);
+        }
+        textEntries.forEach(function (entry) {
+          var value = isEn ? translations[entry.key] : entry.zh;
+          if (value !== undefined) entry.el.textContent = value;
+        });
+        ariaEntries.forEach(function (entry) {
+          var value = isEn ? translations[entry.key] : entry.zh;
+          if (value !== undefined) entry.el.setAttribute('aria-label', value);
+        });
+        altEntries.forEach(function (entry) {
+          var value = isEn ? translations[entry.key] : entry.zh;
+          if (value !== undefined) entry.el.setAttribute('alt', value);
+        });
+        linkEntries.forEach(function (entry) {
+          entry.el.setAttribute('href', isEn ? entry.en : entry.zh);
+        });
+        updateLanguageButton();
+        updateThemeButton();
+      }
+
+      updateLanguageButton();
       updateThemeButton();
       themeButton.addEventListener('click', function () {
         var theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -767,6 +959,21 @@ upx --best .\target\release\OpenSysView.exe</code></pre>
         try { localStorage.setItem('opensysview-site-theme', theme); } catch (_) {}
         updateThemeButton();
       });
+
+      if (langButton) {
+        langButton.addEventListener('click', function () {
+          var next = currentLang === 'en' ? 'zh' : 'en';
+          try { localStorage.setItem('opensysview-site-lang', next); } catch (_) {}
+          applyLanguage(next);
+          try {
+            var url = new URL(window.location.href);
+            url.searchParams.set('lang', next);
+            window.history.replaceState(null, '', url.toString());
+          } catch (_) {}
+        });
+      }
+
+      applyLanguage(currentLang);
 
       if (lightbox && typeof lightbox.showModal === 'function') {
         previewOpen.addEventListener('click', function () { lightbox.showModal(); });
@@ -781,9 +988,8 @@ upx --best .\target\release\OpenSysView.exe</code></pre>
           var target = document.getElementById(button.dataset.copyTarget);
           if (!target || !navigator.clipboard) return;
           navigator.clipboard.writeText(target.innerText).then(function () {
-            var original = button.textContent;
-            button.textContent = '已复制';
-            setTimeout(function () { button.textContent = original; }, 1200);
+            button.textContent = copiedLabels[currentLang];
+            setTimeout(function () { button.textContent = copyLabels[currentLang]; }, 1200);
           });
         });
       });
