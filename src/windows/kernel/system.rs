@@ -340,6 +340,38 @@ pub fn hosts_path() -> PathBuf {
         .join("hosts")
 }
 
+pub fn is_hosts_backup_file_name(name: &str) -> bool {
+    let Some(render) = name.strip_prefix("hosts.") else {
+        return false;
+    };
+    let Some(stamp) = render.strip_suffix(".bak") else {
+        return false;
+    };
+    !stamp.is_empty()
+        && stamp.len() <= 32
+        && stamp
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || byte == b'-')
+}
+
+pub fn hosts_backup_file_names() -> Vec<String> {
+    let hosts = hosts_path();
+    let Some(dir) = hosts.parent() else {
+        return Vec::new();
+    };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| is_hosts_backup_file_name(name))
+        .collect();
+    names.sort();
+    names
+}
+
 pub fn kernel_status() -> Vec<(String, String)> {
     let mut system = SYSTEM_INFO::default();
     unsafe {
@@ -391,4 +423,27 @@ pub fn kernel_status() -> Vec<(String, String)> {
             ),
         ),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hosts_backup_names_accept_timestamped_bak_files_only() {
+        assert!(is_hosts_backup_file_name("hosts.20261231-120000.bak"));
+        for name in [
+            "hosts",
+            "hosts.bak",
+            "hosts..bak",
+            "hosts.20261231-120000.bak.tmp",
+            "hosts.abc.bak",
+            "hosts.2026/1231.bak",
+        ] {
+            assert!(
+                !is_hosts_backup_file_name(name),
+                "unexpected backup match: {name}"
+            );
+        }
+    }
 }

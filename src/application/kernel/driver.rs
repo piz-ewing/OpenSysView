@@ -8,18 +8,18 @@ use crate::application::operation::{
 #[derive(Clone, Debug)]
 pub struct KernelActionRequest {
     pub action: crate::windows::kernel::driver_control::KernelAction,
-    pub target: String,
+    pub target: crate::windows::kernel::driver_control::KernelActionTarget,
     pub origin: Option<UiOrigin>,
 }
 
 impl KernelActionRequest {
     pub fn new(
         action: crate::windows::kernel::driver_control::KernelAction,
-        target: impl Into<String>,
+        target: crate::windows::kernel::driver_control::KernelActionTarget,
     ) -> Self {
         Self {
             action,
-            target: target.into(),
+            target,
             origin: None,
         }
     }
@@ -39,14 +39,40 @@ impl OperationRequest for KernelActionRequest {
     }
 
     fn validate(&self) -> Result<(), ValidationError> {
-        if self.target.trim().is_empty() {
-            return Err(ValidationError::MissingField { field: "target" });
+        use crate::windows::kernel::driver_control::KernelActionTarget;
+        match &self.target {
+            KernelActionTarget::ObjectType(value) | KernelActionTarget::Driver(value) => {
+                if value.trim().is_empty() {
+                    return Err(ValidationError::MissingField { field: "target" });
+                }
+            }
+            KernelActionTarget::PageTable { pid, address } => {
+                if *pid == 0 {
+                    return Err(ValidationError::InvalidPid);
+                }
+                if *address == 0 {
+                    return Err(ValidationError::InvalidAddress);
+                }
+            }
+            KernelActionTarget::Thread { tid } => {
+                if *tid == 0 {
+                    return Err(ValidationError::InvalidField {
+                        field: "tid",
+                        reason: "thread id must be non-zero".into(),
+                    });
+                }
+            }
+            KernelActionTarget::ProcessProtection { pid, .. } => {
+                if *pid == 0 {
+                    return Err(ValidationError::InvalidPid);
+                }
+            }
         }
         Ok(())
     }
 
     fn execute(self, _ctx: &mut OperationContext<'_>) -> Result<OperationCompletion<()>, AppError> {
-        crate::application::kernel::actions::with_kernel_driver(|driver| {
+        crate::windows::kernel::driver_control::with_driver(|driver| {
             driver.kernel_action(self.action, &self.target)
         })
         .map_err(AppError::from)?;
@@ -137,9 +163,14 @@ pub enum DriverAction {
         inf_path: String,
         hardware_id: String,
     },
-    InstallExternal {
-        exe: String,
-        args: String,
+    RunCommand {
+        script: String,
+        service: String,
+        driver_path: String,
+    },
+    RunUnloadCommand {
+        script: String,
+        service: String,
         driver_path: String,
     },
 }
@@ -206,14 +237,21 @@ impl OperationRequest for DriverActionRequest {
                     return missing("inf_path");
                 }
             }
-            DriverAction::InstallExternal {
-                exe, driver_path, ..
+            DriverAction::RunCommand {
+                script,
+                driver_path,
+                ..
+            }
+            | DriverAction::RunUnloadCommand {
+                script,
+                driver_path,
+                ..
             } => {
-                if exe.trim().is_empty() {
-                    return missing("exe");
+                if script.trim().is_empty() {
+                    return missing("driver_command_script");
                 }
                 if driver_path.trim().is_empty() {
-                    return missing("driver_path");
+                    return missing("driver_file");
                 }
             }
         }
@@ -254,12 +292,22 @@ impl OperationRequest for DriverActionRequest {
                 inf_path,
                 hardware_id,
             } => DriverActionOutput::Flag(api::install_wdm_driver(&inf_path, &hardware_id)?),
-            DriverAction::InstallExternal {
-                exe,
-                args,
+            DriverAction::RunCommand {
+                script,
+                service,
                 driver_path,
             } => {
-                api::install_external_driver(&exe, &args, &driver_path)?;
+                api::run_driver_command(&script, &service, &driver_path)?;
+                DriverActionOutput::Unit
+            }
+            DriverAction::RunUnloadCommand {
+                script,
+                service,
+                driver_path,
+            } => {
+                api::run_driver_command(&script, &service, &driver_path)?;
+                let resolved = api::resolve_service_name(&driver_path, &service)?;
+                api::ensure_driver_service_removed(&resolved)?;
                 DriverActionOutput::Unit
             }
         };
@@ -269,19 +317,19 @@ impl OperationRequest for DriverActionRequest {
 
 #[derive(Clone, Debug)]
 pub struct NotifyActionRequest {
-    pub cells: Vec<String>,
     pub action: crate::windows::kernel::driver_control::NotifyAction,
+    pub payload: crate::application::kernel::commands::NotifyActionPayload,
     pub origin: Option<UiOrigin>,
 }
 
 impl NotifyActionRequest {
     pub fn new(
-        cells: &[String],
         action: crate::windows::kernel::driver_control::NotifyAction,
+        payload: crate::application::kernel::commands::NotifyActionPayload,
     ) -> Self {
         Self {
-            cells: cells.to_vec(),
             action,
+            payload,
             origin: None,
         }
     }
@@ -298,28 +346,20 @@ impl OperationRequest for NotifyActionRequest {
     fn execute(self, ctx: &mut OperationContext<'_>) -> Result<OperationCompletion<()>, AppError> {
         ctx.runtime
             .app_mut()
-            .submit_notify_action_job(&self.cells, self.action);
+            .submit_notify_action_job(self.action, self.payload);
         Ok(OperationCompletion::Submitted)
     }
 }
 
 #[derive(Clone, Debug)]
 pub struct RemoveGuiHookRequest {
-    pub cells: Vec<String>,
-    pub kind: crate::windows::kernel::driver_control::GuiHookKind,
+    pub spec: crate::application::kernel::commands::GuiHookSpec,
     pub origin: Option<UiOrigin>,
 }
 
 impl RemoveGuiHookRequest {
-    pub fn new(
-        cells: &[String],
-        kind: crate::windows::kernel::driver_control::GuiHookKind,
-    ) -> Self {
-        Self {
-            cells: cells.to_vec(),
-            kind,
-            origin: None,
-        }
+    pub fn new(spec: crate::application::kernel::commands::GuiHookSpec) -> Self {
+        Self { spec, origin: None }
     }
 }
 
@@ -334,7 +374,7 @@ impl OperationRequest for RemoveGuiHookRequest {
     fn execute(self, ctx: &mut OperationContext<'_>) -> Result<OperationCompletion<()>, AppError> {
         ctx.runtime
             .app_mut()
-            .submit_remove_gui_hook_job(&self.cells, self.kind);
+            .submit_remove_gui_hook_job(self.spec);
         Ok(OperationCompletion::Submitted)
     }
 }

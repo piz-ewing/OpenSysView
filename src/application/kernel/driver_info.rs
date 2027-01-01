@@ -124,6 +124,52 @@ impl OperationRequest for DriverInfoRequest {
 }
 
 #[derive(Clone, Debug)]
+pub struct MinifilterOpsRequest {
+    pub window_id: u64,
+    pub filter_name: String,
+    pub filter_object: String,
+    pub origin: Option<UiOrigin>,
+}
+
+impl MinifilterOpsRequest {
+    pub fn new(
+        window_id: u64,
+        filter_name: impl Into<String>,
+        filter_object: impl Into<String>,
+    ) -> Self {
+        Self {
+            window_id,
+            filter_name: filter_name.into(),
+            filter_object: filter_object.into(),
+            origin: None,
+        }
+    }
+
+    pub fn with_origin(mut self, origin: UiOrigin) -> Self {
+        self.origin = Some(origin);
+        self
+    }
+}
+
+impl OperationRequest for MinifilterOpsRequest {
+    const MODE: OperationMode = OperationMode::Async;
+    type Output = ();
+
+    fn ui_origin(&self) -> Option<UiOrigin> {
+        self.origin
+    }
+
+    fn execute(self, ctx: &mut OperationContext<'_>) -> Result<OperationCompletion<()>, AppError> {
+        ctx.runtime.app_mut().submit_minifilter_ops_job_fields(
+            self.window_id,
+            self.filter_name.clone(),
+            self.filter_object.clone(),
+        );
+        Ok(OperationCompletion::Submitted)
+    }
+}
+
+#[derive(Clone, Debug)]
 pub struct DriverDispatchWeakSymbolsRequest {
     pub window_id: u64,
     pub entries: Vec<(u64, String)>,

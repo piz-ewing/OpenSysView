@@ -8,19 +8,39 @@ use cpui::t;
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::mem::size_of;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr;
 
 use windows_sys::Wdk::System::SystemServices::{NtLoadDriver, NtUnloadDriver};
 use windows_sys::Win32::Devices::DeviceAndDriverInstallation::{
     DiInstallDriverW, INSTALLFLAG_FORCE, UpdateDriverForPlugAndPlayDevicesW,
 };
-use windows_sys::Win32::Foundation::UNICODE_STRING;
+use windows_sys::Win32::Foundation::{
+    ERROR_ALREADY_EXISTS, ERROR_FILE_EXISTS, GENERIC_WRITE, GetLastError, INVALID_HANDLE_VALUE,
+    LocalFree, UNICODE_STRING,
+};
+use windows_sys::Win32::Security::Authorization::{
+    ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1, SE_FILE_OBJECT,
+    SetNamedSecurityInfoW,
+};
+use windows_sys::Win32::Security::Cryptography::{
+    BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+};
+use windows_sys::Win32::Security::{
+    ACL, DACL_SECURITY_INFORMATION, GetSecurityDescriptorDacl, PROTECTED_DACL_SECURITY_INFORMATION,
+    PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES,
+};
+use windows_sys::Win32::Storage::FileSystem::{
+    CREATE_NEW, CreateDirectoryW, CreateFileW, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL,
+    FILE_ATTRIBUTE_REPARSE_POINT, FILE_SHARE_NONE, GetFileAttributesW, INVALID_FILE_ATTRIBUTES,
+};
 use windows_sys::Win32::System::ProcessStatus::{
     EnumDeviceDrivers, GetDeviceDriverBaseNameW, GetDeviceDriverFileNameW,
 };
 use windows_sys::Win32::System::Registry::KEY_WRITE;
-use windows_sys::Win32::System::SystemInformation::{GetSystemInfo, SYSTEM_INFO};
+use windows_sys::Win32::System::SystemInformation::{
+    GetSystemDirectoryW, GetSystemInfo, SYSTEM_INFO,
+};
 
 pub struct DriverList {
     pub rows: Vec<Vec<String>>,
@@ -57,6 +77,19 @@ impl UnloadedDriverSource {
             Self::PiDdbcCacheTable => "PiDDBCacheTable",
             Self::KernelHashBucketList => "g_KernelHashBucketList",
             Self::PeProcessHashBucketList => "g_PEProcessHashBucketList",
+        }
+    }
+
+    pub fn protocol_id(self) -> u32 {
+        match self {
+            Self::MmUnloadedDrivers => opensysview_proto::unloaded_source::MM_UNLOADED_DRIVERS,
+            Self::PiDdbcCacheTable => opensysview_proto::unloaded_source::PI_DDB_CACHE_TABLE,
+            Self::KernelHashBucketList => {
+                opensysview_proto::unloaded_source::KERNEL_HASH_BUCKET_LIST
+            }
+            Self::PeProcessHashBucketList => {
+                opensysview_proto::unloaded_source::PE_PROCESS_HASH_BUCKET_LIST
+            }
         }
     }
 }
@@ -346,19 +379,39 @@ pub fn loaded_drivers() -> Result<DriverList, BackendError> {
     Ok(DriverList { rows, row_classes })
 }
 
+/// Windows 服务名必须保持可安全用于 SCM 注册表路径与批处理引用的字符集。
+pub fn is_valid_driver_service_name(service: &str) -> bool {
+    let len = service.len();
+    (1..=64).contains(&len)
+        && service != "."
+        && service != ".."
+        && service
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'-'))
+}
+
+fn validate_service_name(service: &str) -> Result<&str, BackendError> {
+    let service = service.trim();
+    if !is_valid_driver_service_name(service) {
+        return Err(BackendError::invalid_request("driver_service"));
+    }
+    Ok(service)
+}
+
 fn service_name(file_path: &str, service: &str) -> Result<String, BackendError> {
     let service = service.trim();
     if !service.is_empty() {
-        return Ok(service.to_owned());
+        return validate_service_name(service).map(str::to_owned);
     }
     let stem = Path::new(file_path.trim())
         .file_stem()
         .map(|stem| stem.to_string_lossy().trim().to_owned())
         .unwrap_or_default();
-    if stem.is_empty() {
-        return Err(BackendError::invalid_request("driver_service"));
-    }
-    Ok(stem)
+    validate_service_name(&stem).map(str::to_owned)
+}
+
+pub fn resolve_service_name(driver_path: &str, service: &str) -> Result<String, BackendError> {
+    service_name(driver_path, service)
 }
 
 fn registry_key(service: &str) -> String {
@@ -435,10 +488,7 @@ pub fn write_driver_registry(file_path: &str, service: &str) -> Result<String, B
 }
 
 pub fn delete_driver_registry(service: &str) -> Result<(), BackendError> {
-    let service = service.trim();
-    if service.is_empty() {
-        return Err(BackendError::invalid_request("driver_service"));
-    }
+    let service = validate_service_name(service)?;
     let key_path = registry_key(service);
     crate::windows::storage::registry_ext::remove_tree_if_exists(
         windows_registry::LOCAL_MACHINE,
@@ -462,28 +512,84 @@ fn driver_registry_unicode(service: &str) -> (Vec<u16>, UNICODE_STRING) {
 }
 
 pub fn load_driver(service: &str) -> Result<(), BackendError> {
-    let service = service.trim();
-    if service.is_empty() {
-        return Err(BackendError::invalid_request("driver_service"));
-    }
+    const STATUS_IMAGE_ALREADY_LOADED: i32 = 0xC000_010E_u32 as i32;
+    const STATUS_OBJECT_NAME_COLLISION: i32 = 0xC000_0035_u32 as i32;
+    let service = validate_service_name(service)?;
     enable_privilege("SeLoadDriverPrivilege")
         .map_err(|error| BackendError::io("enable driver privilege", error))?;
     let (_path, unicode) = driver_registry_unicode(service);
     let status = unsafe { NtLoadDriver(&unicode) };
-    if status < 0 {
-        Err(BackendError::from_ntstatus("NtLoadDriver", status))
-    } else {
-        Ok(())
+    if status >= 0 {
+        return Ok(());
     }
+    if matches!(
+        status,
+        STATUS_IMAGE_ALREADY_LOADED | STATUS_OBJECT_NAME_COLLISION
+    ) {
+        let unload_status = unsafe { NtUnloadDriver(&unicode) };
+        if unload_status >= 0 {
+            let retry = unsafe { NtLoadDriver(&unicode) };
+            if retry >= 0 {
+                return Ok(());
+            }
+            return Err(BackendError::from_ntstatus("NtLoadDriver", retry));
+        }
+        log::warn!(
+            "Failed to unload previous OpenSysView driver before reload: NTSTATUS {unload_status:#010x}"
+        );
+    }
+    Err(BackendError::from_ntstatus("NtLoadDriver", status))
 }
 
 pub fn unload_driver(service: &str) -> Result<(), BackendError> {
-    let service = service.trim();
-    if service.is_empty() {
-        return Err(BackendError::invalid_request("driver_service"));
-    }
-    stop_driver_service(service)?;
+    let service = validate_service_name(service)?;
+    stop_driver_service_allow_missing(service)?;
     delete_driver_registry(service)
+}
+
+/// 命令行卸载脚本执行后复核服务状态，并清掉可能残留的服务注册表项。
+pub fn ensure_driver_service_removed(service: &str) -> Result<(), BackendError> {
+    const SERVICE_STOPPED: u32 = 1;
+    let service = validate_service_name(service)?;
+    match crate::windows::security::services::service_status(service)? {
+        None => {}
+        Some((SERVICE_STOPPED, _)) => {
+            crate::windows::security::services::delete_service(service).map_err(|error| {
+                BackendError::Other(format!("delete driver service `{service}` failed: {error}"))
+            })?;
+            for _ in 0..20 {
+                if crate::windows::security::services::service_status(service)?.is_none() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            if crate::windows::security::services::service_status(service)?.is_some() {
+                return Err(BackendError::Other(format!(
+                    "driver service `{service}` is still registered and marked for deletion"
+                )));
+            }
+        }
+        Some((state, _)) => {
+            return Err(BackendError::Other(format!(
+                "driver service `{service}` is still active (state {state})"
+            )));
+        }
+    }
+    delete_driver_registry(service)
+}
+
+fn stop_driver_service_allow_missing(service: &str) -> Result<(), BackendError> {
+    const STATUS_OBJECT_NAME_NOT_FOUND: i32 = 0xC000_0034_u32 as i32;
+    let service = validate_service_name(service)?;
+    enable_privilege("SeLoadDriverPrivilege")
+        .map_err(|error| BackendError::io("enable driver privilege", error))?;
+    let (_path, unicode) = driver_registry_unicode(service);
+    let status = unsafe { NtUnloadDriver(&unicode) };
+    if status < 0 && status != STATUS_OBJECT_NAME_NOT_FOUND {
+        Err(BackendError::from_ntstatus("NtUnloadDriver", status))
+    } else {
+        Ok(())
+    }
 }
 
 fn query_string(key: &windows_registry::Key, name: &str) -> Option<String> {
@@ -503,6 +609,9 @@ pub fn find_service_for_driver_path(driver_path: &str) -> Result<String, Backend
         .keys()
         .map_err(|error| BackendError::other(error.to_string()))?;
     for service in names {
+        if !is_valid_driver_service_name(&service) {
+            continue;
+        }
         let Ok(subkey) = root.open(&service) else {
             continue;
         };
@@ -521,33 +630,16 @@ pub fn find_service_for_driver_path(driver_path: &str) -> Result<String, Backend
     found.ok_or_else(|| BackendError::not_found("driver_service"))
 }
 
-fn stop_driver_service(service: &str) -> Result<(), BackendError> {
-    enable_privilege("SeLoadDriverPrivilege")
-        .map_err(|error| BackendError::io("enable driver privilege", error))?;
-    let (_path, unicode) = driver_registry_unicode(service);
-    let status = unsafe { NtUnloadDriver(&unicode) };
-    if status < 0 {
-        Err(BackendError::from_ntstatus("NtUnloadDriver", status))
-    } else {
-        Ok(())
-    }
-}
-
 pub fn unload_driver_by_path(path: &str) -> Result<String, BackendError> {
     let service = find_service_for_driver_path(path)?;
-    stop_driver_service(&service)?;
+    stop_driver_service_allow_missing(&service)?;
+    delete_driver_registry(&service)?;
     Ok(service)
 }
 
 pub fn delete_driver_by_path(path: &str) -> Result<String, BackendError> {
     let service = find_service_for_driver_path(path)?;
-    let (_path, unicode) = driver_registry_unicode(&service);
-    enable_privilege("SeLoadDriverPrivilege")
-        .map_err(|error| BackendError::io("enable driver privilege", error))?;
-    let status = unsafe { NtUnloadDriver(&unicode) };
-    if status < 0 && status as u32 != 0xC000_0034 {
-        return Err(BackendError::from_ntstatus("NtUnloadDriver", status));
-    }
+    stop_driver_service_allow_missing(&service)?;
     delete_driver_registry(&service)?;
     Ok(service)
 }
@@ -618,4 +710,600 @@ pub fn install_external_driver(
 ) -> Result<(), BackendError> {
     let (program, command_args) = external_install_command(exe, args, driver_path)?;
     crate::windows::system::desktop::spawn_process(&program, &command_args, None, false)
+}
+
+fn render_placeholder(script: &str, placeholder: &str, env_name: &str) -> String {
+    let env_ref = format!("%{env_name}%");
+    let mut output = String::with_capacity(script.len() + 16);
+    let mut rest = script;
+    while let Some(index) = rest.find(placeholder) {
+        output.push_str(&rest[..index]);
+        let after = &rest[index + placeholder.len()..];
+        if output.ends_with('"') || after.starts_with('"') {
+            output.push_str(&env_ref);
+        } else {
+            output.push('"');
+            output.push_str(&env_ref);
+            output.push('"');
+        }
+        rest = after;
+    }
+    output.push_str(rest);
+    output
+}
+
+fn render_driver_command(script: &str) -> String {
+    let script = render_placeholder(script, "{name}", "OSV_DRIVER_SERVICE");
+    render_placeholder(&script, "{sys}", "OSV_DRIVER_PATH")
+}
+
+fn validate_driver_command_script(script: &str) -> Result<(), BackendError> {
+    const MAX_DRIVER_COMMAND_SCRIPT_BYTES: usize = 16 * 1024;
+    let script = script.trim();
+    if script.is_empty() || script.len() > MAX_DRIVER_COMMAND_SCRIPT_BYTES {
+        return Err(BackendError::invalid_request("driver_command_script"));
+    }
+    if script
+        .bytes()
+        .any(|byte| byte == 0 || (byte < 0x20 && !matches!(byte, b'\r' | b'\n' | b'\t')))
+    {
+        return Err(BackendError::invalid_request("driver_command_script"));
+    }
+    Ok(())
+}
+
+fn system32_directory() -> String {
+    let mut capacity = 260u32;
+    loop {
+        let mut buffer = vec![0u16; capacity as usize + 1];
+        let length = unsafe { GetSystemDirectoryW(buffer.as_mut_ptr(), capacity) };
+        if length == 0 {
+            return r"C:\Windows\System32".to_owned();
+        }
+        if length >= capacity {
+            capacity = length.saturating_add(1);
+            continue;
+        }
+        buffer.truncate(length as usize);
+        return String::from_utf16_lossy(&buffer);
+    }
+}
+
+struct OwnedSecurityDescriptor(PSECURITY_DESCRIPTOR);
+
+impl Drop for OwnedSecurityDescriptor {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            unsafe {
+                LocalFree(self.0.cast());
+            }
+        }
+    }
+}
+
+const RESTRICTED_SDDL: &str = "D:P(A;;FA;;;SY)(A;;FA;;;BA)";
+
+fn restricted_security_descriptor() -> Result<OwnedSecurityDescriptor, BackendError> {
+    let sddl = wide(RESTRICTED_SDDL);
+    let mut descriptor: PSECURITY_DESCRIPTOR = ptr::null_mut();
+    let ok = unsafe {
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl.as_ptr(),
+            SDDL_REVISION_1,
+            &mut descriptor,
+            ptr::null_mut(),
+        )
+    };
+    if ok == 0 || descriptor.is_null() {
+        return Err(BackendError::io(
+            "build driver command security descriptor",
+            std::io::Error::last_os_error(),
+        ));
+    }
+    Ok(OwnedSecurityDescriptor(descriptor))
+}
+
+fn apply_restricted_dacl(
+    wide_path: &[u16],
+    descriptor: &OwnedSecurityDescriptor,
+) -> Result<(), BackendError> {
+    let mut present = 0;
+    let mut dacl: *mut ACL = ptr::null_mut();
+    let mut defaulted = 0;
+    let ok = unsafe {
+        GetSecurityDescriptorDacl(
+            descriptor.0,
+            &mut present,
+            &mut dacl,
+            &mut defaulted,
+        )
+    };
+    if ok == 0 || present == 0 || dacl.is_null() {
+        return Err(BackendError::io(
+            "read driver command security descriptor",
+            std::io::Error::last_os_error(),
+        ));
+    }
+    let error = unsafe {
+        SetNamedSecurityInfoW(
+            wide_path.as_ptr(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+            ptr::null_mut(),
+            ptr::null_mut(),
+            dacl,
+            ptr::null_mut(),
+        )
+    };
+    if error != 0 {
+        return Err(BackendError::io(
+            "apply driver command directory ACL",
+            std::io::Error::from_raw_os_error(error as i32),
+        ));
+    }
+    Ok(())
+}
+
+fn verify_and_harden_directory(
+    wide_path: &[u16],
+    attributes: u32,
+    descriptor: &OwnedSecurityDescriptor,
+) -> Result<(), BackendError> {
+    if attributes == INVALID_FILE_ATTRIBUTES {
+        return Err(BackendError::Other(
+            "driver command directory disappeared during validation".into(),
+        ));
+    }
+    if attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+        return Err(BackendError::Other(
+            "driver command directory must not be a reparse point".into(),
+        ));
+    }
+    if attributes & FILE_ATTRIBUTE_DIRECTORY == 0 {
+        return Err(BackendError::Other(
+            "driver command directory path is not a directory".into(),
+        ));
+    }
+    apply_restricted_dacl(wide_path, descriptor)
+}
+
+fn ensure_restricted_directory(
+    path: &Path,
+    descriptor: &OwnedSecurityDescriptor,
+) -> Result<(), BackendError> {
+    let wide_path = wide(path.as_os_str());
+    let attributes = unsafe { GetFileAttributesW(wide_path.as_ptr()) };
+    if attributes != INVALID_FILE_ATTRIBUTES {
+        return verify_and_harden_directory(&wide_path, attributes, descriptor);
+    }
+    let security_attributes = SECURITY_ATTRIBUTES {
+        nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: descriptor.0,
+        bInheritHandle: 0,
+    };
+    let ok = unsafe { CreateDirectoryW(wide_path.as_ptr(), &security_attributes) };
+    if ok == 0 {
+        let error = unsafe { GetLastError() };
+        if error == ERROR_ALREADY_EXISTS {
+            let attributes = unsafe { GetFileAttributesW(wide_path.as_ptr()) };
+            return verify_and_harden_directory(&wide_path, attributes, descriptor);
+        }
+        return Err(BackendError::io(
+            "create driver command directory",
+            std::io::Error::from_raw_os_error(error as i32),
+        ));
+    }
+    let attributes = unsafe { GetFileAttributesW(wide_path.as_ptr()) };
+    verify_and_harden_directory(&wide_path, attributes, descriptor)
+}
+
+fn ensure_driver_command_directory() -> Result<PathBuf, BackendError> {
+    let program_data = std::env::var_os("ProgramData")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
+    let program_data_wide = wide(program_data.as_os_str());
+    let attributes = unsafe { GetFileAttributesW(program_data_wide.as_ptr()) };
+    if attributes == INVALID_FILE_ATTRIBUTES
+        || attributes & FILE_ATTRIBUTE_DIRECTORY == 0
+        || attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
+    {
+        return Err(BackendError::Other(
+            "ProgramData directory is missing or is a reparse point".into(),
+        ));
+    }
+    let descriptor = restricted_security_descriptor()?;
+    let base = program_data.join("OpenSysView");
+    ensure_restricted_directory(&base, &descriptor)?;
+    let commands = base.join("driver-commands");
+    ensure_restricted_directory(&commands, &descriptor)?;
+    Ok(commands)
+}
+
+fn random_command_file_name() -> Result<String, BackendError> {
+    let mut random = [0u8; 16];
+    let status = unsafe {
+        BCryptGenRandom(
+            ptr::null_mut(),
+            random.as_mut_ptr(),
+            random.len() as u32,
+            BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+        )
+    };
+    if status < 0 {
+        return Err(BackendError::Other(format!(
+            "BCryptGenRandom failed while naming driver command script: NTSTATUS 0x{status:08X}"
+        )));
+    }
+    Ok(format!("opensysview-driver-command-{}.cmd", hex::encode(random)))
+}
+
+fn create_restricted_command_file(
+    directory: &Path,
+    bytes: &[u8],
+) -> Result<PathBuf, BackendError> {
+    use std::io::Write;
+    use std::os::windows::io::FromRawHandle;
+
+    let descriptor = restricted_security_descriptor()?;
+    let security_attributes = SECURITY_ATTRIBUTES {
+        nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: descriptor.0,
+        bInheritHandle: 0,
+    };
+    for _ in 0..16 {
+        let path = directory.join(random_command_file_name()?);
+        let wide_path = wide(path.as_os_str());
+        let handle = unsafe {
+            CreateFileW(
+                wide_path.as_ptr(),
+                GENERIC_WRITE,
+                FILE_SHARE_NONE,
+                &security_attributes,
+                CREATE_NEW,
+                FILE_ATTRIBUTE_NORMAL,
+                ptr::null_mut(),
+            )
+        };
+        if handle == INVALID_HANDLE_VALUE {
+            let error = unsafe { GetLastError() };
+            if error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS {
+                continue;
+            }
+            return Err(BackendError::io(
+                "create driver command script",
+                std::io::Error::from_raw_os_error(error as i32),
+            ));
+        }
+        let mut file = unsafe { std::fs::File::from_raw_handle(handle) };
+        if let Err(error) = file.write_all(bytes) {
+            drop(file);
+            let _ = std::fs::remove_file(&path);
+            return Err(BackendError::io("write driver command script", error));
+        }
+        drop(file);
+        let attributes = unsafe { GetFileAttributesW(wide_path.as_ptr()) };
+        if attributes == INVALID_FILE_ATTRIBUTES
+            || attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
+            || attributes & FILE_ATTRIBUTE_DIRECTORY != 0
+        {
+            let _ = std::fs::remove_file(&path);
+            return Err(BackendError::Other(
+                "driver command script failed post-create validation".into(),
+            ));
+        }
+        return Ok(path);
+    }
+    Err(BackendError::Other(
+        "could not allocate a unique driver command script name".into(),
+    ))
+}
+
+fn execute_driver_command_script(
+    script_path: &Path,
+    service: &str,
+    driver_path: &str,
+) -> Result<std::process::Output, BackendError> {
+    use std::os::windows::process::CommandExt;
+    use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+
+    let system32 = system32_directory();
+    let cmd_exe = PathBuf::from(&system32).join("cmd.exe");
+    std::process::Command::new(&cmd_exe)
+        .args(["/D", "/Q", "/C"])
+        .arg(script_path)
+        .env("OSV_DRIVER_SERVICE", service)
+        .env("OSV_DRIVER_PATH", driver_path)
+        .env("OSV_SYSTEM32", &system32)
+        .env("COMSPEC", &cmd_exe)
+        .stdin(std::process::Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|error| BackendError::io("run driver command", error))
+}
+
+fn decode_driver_command_output(bytes: &[u8]) -> String {
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return text.to_owned();
+    }
+    use windows_sys::Win32::Globalization::{GetOEMCP, MultiByteToWideChar};
+    if bytes.is_empty() {
+        return String::new();
+    }
+    let codepage = unsafe { GetOEMCP() };
+    let length = bytes.len().min(i32::MAX as usize) as i32;
+    unsafe {
+        let needed = MultiByteToWideChar(codepage, 0, bytes.as_ptr(), length, ptr::null_mut(), 0);
+        if needed <= 0 {
+            return String::from_utf8_lossy(bytes).into_owned();
+        }
+        let mut wide = vec![0u16; needed as usize];
+        let written = MultiByteToWideChar(
+            codepage,
+            0,
+            bytes.as_ptr(),
+            length,
+            wide.as_mut_ptr(),
+            needed,
+        );
+        if written <= 0 {
+            return String::from_utf8_lossy(bytes).into_owned();
+        }
+        wide.truncate(written as usize);
+        String::from_utf16_lossy(&wide)
+    }
+}
+
+fn encode_driver_command(script: &str) -> Result<Vec<u8>, BackendError> {
+    use windows_sys::Win32::Globalization::{GetOEMCP, WideCharToMultiByte};
+    let normalized = script
+        .replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .replace('\n', "\r\n");
+    let wide: Vec<u16> = normalized.encode_utf16().collect();
+    if wide.is_empty() {
+        return Ok(Vec::new());
+    }
+    let codepage = unsafe { GetOEMCP() };
+    let length = wide.len().min(i32::MAX as usize) as i32;
+    unsafe {
+        let needed = WideCharToMultiByte(
+            codepage,
+            0,
+            wide.as_ptr(),
+            length,
+            ptr::null_mut(),
+            0,
+            ptr::null(),
+            ptr::null_mut(),
+        );
+        if needed <= 0 {
+            return Err(BackendError::io(
+                "encode driver command",
+                std::io::Error::last_os_error(),
+            ));
+        }
+        let mut output = vec![0u8; needed as usize];
+        let written = WideCharToMultiByte(
+            codepage,
+            0,
+            wide.as_ptr(),
+            length,
+            output.as_mut_ptr(),
+            needed,
+            ptr::null(),
+            ptr::null_mut(),
+        );
+        if written <= 0 {
+            return Err(BackendError::io(
+                "encode driver command",
+                std::io::Error::last_os_error(),
+            ));
+        }
+        output.truncate(written as usize);
+        Ok(output)
+    }
+}
+
+fn run_driver_command_with_factory<F>(
+    script: &str,
+    service: &str,
+    driver_path: &str,
+    create_script: F,
+) -> Result<(), BackendError>
+where
+    F: FnOnce(&[u8]) -> Result<PathBuf, BackendError>,
+{
+    let script = script.trim();
+    validate_driver_command_script(script)?;
+    let driver_path = driver_path.trim();
+    if driver_path.is_empty()
+        || driver_path
+            .chars()
+            .any(|ch| matches!(ch, '\0' | '\r' | '\n' | '"'))
+    {
+        return Err(BackendError::invalid_request("driver_file"));
+    }
+    let service = service_name(driver_path, service)?;
+    let rendered = render_driver_command(script);
+    let bytes = encode_driver_command(&rendered)?;
+    let path = create_script(&bytes)?;
+    let output = execute_driver_command_script(&path, &service, driver_path);
+    let _ = std::fs::remove_file(&path);
+    let output = output?;
+    let stdout = decode_driver_command_output(&output.stdout);
+    let stderr = decode_driver_command_output(&output.stderr);
+    let detail = [stdout.trim(), stderr.trim()]
+        .into_iter()
+        .filter(|text| !text.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
+    if !output.status.success() {
+        let code = output.status.code().unwrap_or(-1);
+        let detail = if detail.is_empty() {
+            String::new()
+        } else {
+            format!(": {detail}")
+        };
+        return Err(BackendError::Other(format!(
+            "driver command exited with code {code}{detail}"
+        )));
+    }
+    if !detail.is_empty() {
+        log::info!("Driver command output: {detail}");
+    }
+    Ok(())
+}
+
+/// 执行命令行加载/卸载脚本；`{name}` 为服务名，`{sys}` 为驱动路径。
+///
+/// 默认配置的 `command_load_script` 为空，非空脚本视为用户显式 opt-in。
+/// 服务名与脚本内容先经严格校验，脚本写入 ProgramData 下仅管理员/SYSTEM
+/// 可访问的目录（随机名、CREATE_NEW、拒绝重解析点），执行后立即删除。
+pub fn run_driver_command(
+    script: &str,
+    service: &str,
+    driver_path: &str,
+) -> Result<(), BackendError> {
+    run_driver_command_with_factory(script, service, driver_path, |bytes| {
+        let directory = ensure_driver_command_directory()?;
+        create_restricted_command_file(&directory, bytes)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unloaded_driver_sources_map_to_protocol_ids() {
+        assert_eq!(
+            UnloadedDriverSource::MmUnloadedDrivers.protocol_id(),
+            opensysview_proto::unloaded_source::MM_UNLOADED_DRIVERS
+        );
+        assert_eq!(
+            UnloadedDriverSource::PiDdbcCacheTable.protocol_id(),
+            opensysview_proto::unloaded_source::PI_DDB_CACHE_TABLE
+        );
+        assert_eq!(
+            UnloadedDriverSource::KernelHashBucketList.protocol_id(),
+            opensysview_proto::unloaded_source::KERNEL_HASH_BUCKET_LIST
+        );
+        assert_eq!(
+            UnloadedDriverSource::PeProcessHashBucketList.protocol_id(),
+            opensysview_proto::unloaded_source::PE_PROCESS_HASH_BUCKET_LIST
+        );
+        for (index, source) in UnloadedDriverSource::ALL.iter().enumerate() {
+            assert_eq!(UnloadedDriverSource::from_index(index), *source);
+            assert_eq!(source.protocol_id(), index as u32);
+        }
+    }
+}
+
+#[cfg(test)]
+mod command_tests {
+    use super::{
+        ensure_driver_command_directory, is_valid_driver_service_name, render_driver_command,
+        resolve_service_name, run_driver_command_with_factory,
+        validate_driver_command_script,
+    };
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    #[test]
+    fn command_script_substitutes_service_and_driver_path() {
+        let directory = std::env::temp_dir().join(format!(
+            "opensysview-driver-command-test-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+        let driver = directory.join("sample driver.sys");
+        std::fs::write(&driver, b"x").unwrap();
+        let script = "@echo off\nif not \"{name}\"==\"OpenSysViewTest\" exit /b 7\nif not exist \"{sys}\" exit /b 8\n";
+        let mut script_path = None;
+        run_driver_command_with_factory(
+            script,
+            "OpenSysViewTest",
+            driver.to_string_lossy().as_ref(),
+            |bytes| {
+                let path = directory.join("rendered-script.cmd");
+                std::fs::write(&path, bytes)
+                    .map_err(|error| crate::application::error::BackendError::io("test", error))?;
+                script_path = Some(path.clone());
+                Ok(path)
+            },
+        )
+        .expect("command should resolve placeholders");
+        assert!(
+            script_path.is_some_and(|path| !path.exists()),
+            "temporary command script must be cleaned up"
+        );
+        let _ = std::fs::remove_dir_all(directory);
+    }
+
+    #[test]
+    fn service_names_and_scripts_are_strictly_validated() {
+        assert!(is_valid_driver_service_name("OpenSysView"));
+        assert!(is_valid_driver_service_name("My.Service-1_2"));
+        for bad in [
+            "",
+            ".",
+            "..",
+            "bad name",
+            "bad&calc",
+            "bad|calc",
+            "bad\"calc",
+            "bad\nname",
+            &"a".repeat(65),
+        ] {
+            assert!(!is_valid_driver_service_name(bad), "accepted {bad:?}");
+            if !bad.is_empty() {
+                assert!(resolve_service_name(r"C:\x\OpenSysView.sys", bad).is_err());
+            }
+        }
+        assert_eq!(
+            resolve_service_name(r"C:\x\OpenSysView.sys", "  My.Service-1_2  ").unwrap(),
+            "My.Service-1_2"
+        );
+
+        assert_eq!(
+            render_driver_command("sc create {name} binPath= \"{sys}\""),
+            "sc create \"%OSV_DRIVER_SERVICE%\" binPath= \"%OSV_DRIVER_PATH%\""
+        );
+        assert_eq!(
+            render_driver_command("echo \"{name}\""),
+            "echo \"%OSV_DRIVER_SERVICE%\""
+        );
+
+        let called = Rc::new(Cell::new(false));
+        let probe = Rc::clone(&called);
+        let result = run_driver_command_with_factory(
+            "",
+            "OpenSysView",
+            r"C:\x\OpenSysView.sys",
+            |_| {
+                probe.set(true);
+                Err(crate::application::error::BackendError::Other(
+                    "unexpected".into(),
+                ))
+            },
+        );
+        assert!(result.is_err());
+        assert!(!called.get(), "invalid script must be rejected before execution");
+        assert!(validate_driver_command_script("").is_err());
+        assert!(validate_driver_command_script("echo {name}").is_ok());
+        assert!(validate_driver_command_script("x\0y").is_err());
+        assert!(validate_driver_command_script(&"a".repeat(17 * 1024)).is_err());
+    }
+
+    #[test]
+    #[ignore = "requires elevated Administrator to create the ProgramData command directory"]
+    fn driver_command_directory_is_restricted_and_not_reparse_point() {
+        let directory = ensure_driver_command_directory().expect("restricted directory");
+        assert!(directory.starts_with(
+            std::env::var_os("ProgramData")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| std::path::PathBuf::from(r"C:\ProgramData"))
+        ));
+        assert!(directory.is_dir());
+    }
 }
