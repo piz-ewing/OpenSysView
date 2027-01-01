@@ -5,6 +5,8 @@ mod christmas_art;
 mod classic;
 mod cold_moon;
 mod geek;
+mod new_year;
+mod new_year_art;
 pub(crate) mod system_palette;
 pub mod tokens;
 mod utility;
@@ -12,7 +14,7 @@ mod utility;
 pub use tokens::*;
 
 use crate::ui::icons::Icons;
-use cpui::{Appearance, Bitmap, Color, Theme, Ui};
+use cpui::{Appearance, Bitmap, Color, Gradient, Theme, Ui};
 use std::hash::{Hash, Hasher};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, Ordering};
@@ -23,6 +25,7 @@ pub const PRESET_CLASSIC: u8 = 2;
 pub const PRESET_GEEK: u8 = 3;
 pub const PRESET_CHRISTMAS: u8 = 4;
 pub const PRESET_CHINA_RED: u8 = 5;
+pub const PRESET_NEW_YEAR: u8 = 6;
 
 static PRESET: AtomicU8 = AtomicU8::new(PRESET_COLD_MOON);
 static DARK: AtomicBool = AtomicBool::new(false);
@@ -31,7 +34,7 @@ static HOVER_OPACITY_LIGHT: AtomicU16 = AtomicU16::new(u16::MAX);
 static HOVER_OPACITY_DARK: AtomicU16 = AtomicU16::new(u16::MAX);
 static SELECTION_OPACITY_LIGHT: AtomicU16 = AtomicU16::new(u16::MAX);
 static SELECTION_OPACITY_DARK: AtomicU16 = AtomicU16::new(u16::MAX);
-static SPECS: OnceLock<[ThemeSpec; 12]> = OnceLock::new();
+static SPECS: OnceLock<[ThemeSpec; 14]> = OnceLock::new();
 
 /// User overrides for the palette colors shared across themes (empty/absent follows the theme).
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
@@ -160,7 +163,7 @@ pub fn scale_factor(index: usize) -> f32 {
     }
 }
 
-fn specs() -> &'static [ThemeSpec; 12] {
+fn specs() -> &'static [ThemeSpec; 14] {
     SPECS.get_or_init(|| {
         [
             cold_moon::spec(false),
@@ -175,6 +178,8 @@ fn specs() -> &'static [ThemeSpec; 12] {
             christmas::spec(true),
             china_red::spec(false),
             china_red::spec(true),
+            new_year::spec(false),
+            new_year::spec(true),
         ]
     })
 }
@@ -186,6 +191,7 @@ fn normalize_preset(preset: u8) -> u8 {
         PRESET_GEEK => PRESET_GEEK,
         PRESET_CHRISTMAS => PRESET_CHRISTMAS,
         PRESET_CHINA_RED => PRESET_CHINA_RED,
+        PRESET_NEW_YEAR => PRESET_NEW_YEAR,
         _ => PRESET_COLD_MOON,
     }
 }
@@ -197,6 +203,7 @@ fn preset_index(preset: u8, dark: bool) -> usize {
         PRESET_GEEK => 6,
         PRESET_CHRISTMAS => 8,
         PRESET_CHINA_RED => 10,
+        PRESET_NEW_YEAR => 12,
         _ => 0,
     };
     base + usize::from(dark)
@@ -252,8 +259,9 @@ pub(super) struct PresetVisuals {
     titlebar_controls: Option<(TitleBarControlColors, TitleBarControlColors)>,
     sidebar_active_border: Option<(Color, Color)>,
     tabs_bar_lines: Option<((Color, Color), (Color, Color))>,
+    tabs_active_gradient: Option<((Color, Color, Color), (Color, Color, Color))>,
     page_tabs: Option<(PageTabColors, PageTabColors)>,
-    statusbar_art: Option<(&'static str, f32)>,
+    statusbar_art: Option<((&'static str, f32), (&'static str, f32))>,
     button_ornament: Option<ButtonOrnamentSpec>,
     button_decor: Option<ButtonDecorFn>,
     page_background: Option<PageBackgroundFn>,
@@ -272,6 +280,7 @@ impl PresetVisuals {
         titlebar_controls: None,
         sidebar_active_border: None,
         tabs_bar_lines: None,
+        tabs_active_gradient: None,
         page_tabs: None,
         statusbar_art: None,
         button_ornament: None,
@@ -294,6 +303,7 @@ struct PresetAssets {
     wallpaper_light: Option<WallpaperSpec>,
     wallpaper_dark: Option<WallpaperSpec>,
     chrome_blur: f32,
+    window_backdrop: Option<MainOverlayFn>,
     main_overlay: Option<MainOverlayFn>,
     active_tab_decor: Option<TabDecorFn>,
     visuals: PresetVisuals,
@@ -315,13 +325,14 @@ const fn assets(
         wallpaper_light,
         wallpaper_dark,
         chrome_blur,
+        window_backdrop: None,
         main_overlay,
         active_tab_decor,
         visuals,
     }
 }
 
-const PRESET_ASSETS: [PresetAssets; 6] = [
+const PRESET_ASSETS: [PresetAssets; 7] = [
     assets(
         "icon.ico",
         false,
@@ -390,6 +401,17 @@ const PRESET_ASSETS: [PresetAssets; 6] = [
         Some(china_red_art::tab_gilt_cloud),
         china_red::VISUALS,
     ),
+    PresetAssets {
+        app_icon: "icons/theme/new_year/icon.ico",
+        bitmap_icons: false,
+        wallpaper_light: None,
+        wallpaper_dark: None,
+        chrome_blur: 0.0,
+        window_backdrop: Some(new_year_art::window_backdrop),
+        main_overlay: Some(new_year_art::main_overlay),
+        active_tab_decor: None,
+        visuals: new_year::VISUALS,
+    },
 ];
 
 fn preset_assets(preset: u8) -> &'static PresetAssets {
@@ -416,6 +438,15 @@ pub fn app_icon_asset_for_preset(preset: u8) -> &'static str {
     preset_assets(preset).app_icon
 }
 
+/// 主窗口各栏之下的底层背景装饰（例如标题栏到工具栏后方的水彩山形）。
+/// 在渲染标题栏、菜单栏和工具栏之前绘制；这些栏位需使用透明底色才能透出。
+pub fn paint_window_backdrop(ui: &mut Ui<'_>, icons: &mut Icons) {
+    if let Some(backdrop) = preset_assets(current_preset()).window_backdrop {
+        let spec = spec();
+        backdrop(ui, &spec, icons);
+    }
+}
+
 /// 主窗口的主题前景装饰（例如节日灯带、落雪与挂件）。
 /// 没有前景装饰的主题调用后不做任何事，不参与布局也不接收输入。
 pub fn paint_main_overlay(ui: &mut Ui<'_>, icons: &mut Icons) {
@@ -435,6 +466,15 @@ pub fn paint_button_decor(ui: &mut Ui<'_>, height: f32) {
 /// Decorative cloud-line pattern shown in the title bar just left of the window controls.
 pub fn titlebar_pattern_asset() -> Option<&'static str> {
     preset_assets(current_preset()).visuals.titlebar_pattern
+}
+
+/// Gradient fill for the active main tab when the preset wants more than a flat color.
+pub fn tabs_active_gradient() -> Option<Gradient> {
+    let pair = preset_assets(current_preset())
+        .visuals
+        .tabs_active_gradient?;
+    let (top, middle, bottom) = pick(pair, DARK.load(Ordering::Relaxed));
+    Some(Gradient::linear(180.0, top, bottom).via(middle))
 }
 
 /// Installs or clears the corner ornament used by every standard CPUI button.
@@ -488,7 +528,8 @@ pub struct StatusbarArt {
 
 /// Returns the status bar background artwork and its logical size for the active preset.
 pub fn statusbar_art(icons: &mut Icons, height: f32) -> Option<StatusbarArt> {
-    let (path, aspect) = preset_assets(current_preset()).visuals.statusbar_art?;
+    let pair = preset_assets(current_preset()).visuals.statusbar_art?;
+    let (path, aspect) = pick(pair, DARK.load(Ordering::Relaxed));
     let bitmap = icons.get(path)?;
     let height = height.max(8.0);
     Some(StatusbarArt {
@@ -749,6 +790,7 @@ fn preset_theme(preset: u8, dark: bool) -> Theme {
         PRESET_GEEK => geek::theme(dark),
         PRESET_CHRISTMAS => christmas::theme(dark),
         PRESET_CHINA_RED => china_red::theme(dark),
+        PRESET_NEW_YEAR => new_year::theme(dark),
         _ => cold_moon::theme(dark),
     }
 }
@@ -839,6 +881,7 @@ mod tests {
             ("classic", classic::spec(false), classic::spec(true)),
             ("christmas", christmas::spec(false), christmas::spec(true)),
             ("china_red", china_red::spec(false), china_red::spec(true)),
+            ("new_year", new_year::spec(false), new_year::spec(true)),
         ];
         for (name, light, dark) in presets {
             assert_ne!(
@@ -894,6 +937,29 @@ mod tests {
         assert!(red.titlebar_emblem.is_some());
         assert!(red.titlebar_pattern.is_some());
         assert!(red.statusbar_art.is_some());
+        let new_year = preset_assets(PRESET_NEW_YEAR);
+        assert_eq!(new_year.app_icon, "icons/theme/new_year/icon.ico");
+        assert!(new_year.wallpaper_light.is_none());
+        assert!(new_year.wallpaper_dark.is_none());
+        assert!(new_year.window_backdrop.is_some());
+        assert!(new_year.main_overlay.is_some());
+        assert!(new_year.active_tab_decor.is_none());
+        assert_eq!(new_year.chrome_blur, 0.0);
+        let holiday = new_year.visuals;
+        assert!(holiday.titlebar_emblem.is_some());
+        assert!(holiday.tabs_active_gradient.is_some());
+        assert!(holiday.statusbar_art.is_some());
+        assert!(holiday.page_background.is_some());
+        assert!(holiday.table.is_some());
+        assert!(holiday.menu_bar.is_some());
+        assert!(holiday.toolbar_icons.is_some());
+        assert!(holiday.page_tabs.is_some());
+        assert!(holiday.button_ornament.is_none());
+        assert!(holiday.button_decor.is_none());
+        assert!(holiday.idle_tab_decor.is_none());
+        assert!(holiday.main_tabs_decor.is_none());
+        assert!(holiday.titlebar_pattern.is_none());
+        assert!(holiday.titlebar_controls.is_none());
         for preset in [
             PRESET_COLD_MOON,
             PRESET_UTILITY,
@@ -917,6 +983,7 @@ mod tests {
         assert_eq!(normalize_preset(PRESET_GEEK), PRESET_GEEK);
         assert_eq!(normalize_preset(PRESET_CHRISTMAS), PRESET_CHRISTMAS);
         assert_eq!(normalize_preset(PRESET_CHINA_RED), PRESET_CHINA_RED);
+        assert_eq!(normalize_preset(PRESET_NEW_YEAR), PRESET_NEW_YEAR);
         assert_eq!(normalize_preset(99), PRESET_COLD_MOON);
         assert_eq!(
             uses_classic_bitmap_icons(),
@@ -932,6 +999,7 @@ mod tests {
         let geek = table_selection_for(PRESET_GEEK, geek::theme(false));
         let christmas = table_selection_for(PRESET_CHRISTMAS, christmas::theme(false));
         let red = table_selection_for(PRESET_CHINA_RED, china_red::theme(false));
+        let new_year = table_selection_for(PRESET_NEW_YEAR, new_year::theme(false));
         assert!((cold.0.a - 0.18).abs() < 0.001);
         assert!((utility.0.a - 0.20).abs() < 0.001);
         assert_eq!(classic.0.a, 1.0);
@@ -939,6 +1007,7 @@ mod tests {
         assert!((geek.0.a - 0.16).abs() < 0.001);
         assert!((christmas.0.a - 0.20).abs() < 0.001);
         assert!((red.0.a - 0.65).abs() < 0.001);
+        assert!((new_year.0.a - 0.50).abs() < 0.001);
         assert_ne!(cold.0.r, utility.0.r);
         assert_ne!(utility.0.r, christmas.0.r);
     }
@@ -1041,6 +1110,7 @@ mod tests {
             PRESET_GEEK,
             PRESET_CHRISTMAS,
             PRESET_CHINA_RED,
+            PRESET_NEW_YEAR,
         ] {
             for (dark, stripe) in stripes.into_iter().enumerate() {
                 let theme = preset_theme(preset, dark != 0);

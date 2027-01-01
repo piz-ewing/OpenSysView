@@ -247,6 +247,7 @@ mod tests {
             super::super::PRESET_GEEK,
             super::super::PRESET_CHRISTMAS,
             super::super::PRESET_CHINA_RED,
+            super::super::PRESET_NEW_YEAR,
         ] {
             settings.theme_style = preset as usize;
             settings.theme_accent_light = "#FF00AA".into();

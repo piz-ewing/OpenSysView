@@ -78,6 +78,7 @@ pub(super) const VISUALS: PresetVisuals = PresetVisuals {
         (Color::hex(0xd8a84d), Color::hex(0xe8cf96)),
         (Color::hex(0xc99b4a), Color::hex(0x8a6a34)),
     )),
+    tabs_active_gradient: None,
     page_tabs: Some((
         PageTabColors {
             active: Color::hex(0x5a4434),
@@ -92,7 +93,10 @@ pub(super) const VISUALS: PresetVisuals = PresetVisuals {
             underline: Color::hex(0xd0ad6a),
         },
     )),
-    statusbar_art: Some(("icons/theme/china_red/cloud_status.png", 6.75)),
+    statusbar_art: Some((
+        ("icons/theme/china_red/cloud_status.png", 6.75),
+        ("icons/theme/china_red/cloud_status.png", 6.75),
+    )),
     button_ornament: Some(ButtonOrnamentSpec {
         sides: [
             "icons/theme/china_red/button_side_left.png",
