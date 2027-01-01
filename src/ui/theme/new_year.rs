@@ -93,6 +93,7 @@ pub(super) const VISUALS: PresetVisuals = PresetVisuals {
     button_ornament: None,
     button_decor: None,
     page_background: Some(super::new_year_art::page_background),
+    page_surface_alpha: None,
     main_tabs_decor: None,
     idle_tab_decor: None,
 };

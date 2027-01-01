@@ -1338,6 +1338,7 @@ impl App {
                                     (0, t!("theme_cold_moon")),
                                     (5, t!("theme_china_red")),
                                     (6, t!("theme_new_year")),
+                                    (7, t!("theme_graffiti")),
                                     (3, t!("theme_geek")),
                                     (1, t!("theme_utility")),
                                     (4, t!("theme_christmas")),

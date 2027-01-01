@@ -58,7 +58,7 @@ impl App {
     pub fn coder_page(&mut self, ui: &mut Ui<'_>) {
         let tabs = self.data.layout.coderkit.west_tabs.clone();
         let labels: Vec<String> = tabs.iter().map(|t| t.label.clone()).collect();
-        let surface = ui.theme().surface;
+        let surface = crate::ui::theme::page_surface(ui.theme());
         ui.row().w_fill().h_fill().gap(0).children(|ui| {
             let mut current = self.coder_tab.min(labels.len().saturating_sub(1));
             nav_sidebar(ui, &mut current, &labels);

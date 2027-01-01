@@ -144,6 +144,11 @@
             "action": "theme:new_year"
           },
           {
+            "label": "涂鸦",
+            "check": "theme_style:graffiti",
+            "action": "theme:graffiti"
+          },
+          {
             "label": "极客",
             "check": "theme_style:geek",
             "action": "theme:geek"

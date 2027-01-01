@@ -33,7 +33,7 @@ Common contents:
 
 After launch, you can adjust language, theme, font, scale, opacity, and startup behavior in **Options → Settings**. Common settings include:
 
-- **Appearance**: Cold Moon, China Red, New Year's Day, Utility, Classic, Geek, and Christmas themes; follow system / light / dark mode; font scale presets and window opacity.
+- **Appearance**: Cold Moon, China Red, New Year's Day, Graffiti, Utility, Classic, Geek, and Christmas themes; follow system / light / dark mode; font scale presets and window opacity.
 - **Language**: Switch between Simplified Chinese and English at any time.
 - **Startup and integration**: Start with Windows, start minimized to tray, minimize to tray on close, Explorer context menu, single-instance mode, and run as administrator by default.
 - **Refresh interval**: 1 second, 2 seconds, 5 seconds, or pause auto refresh.

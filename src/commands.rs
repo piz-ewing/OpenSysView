@@ -73,6 +73,7 @@ impl Command {
             "theme:christmas" => Command::ThemePreset(4),
             "theme:china_red" => Command::ThemePreset(5),
             "theme:new_year" => Command::ThemePreset(6),
+            "theme:graffiti" => Command::ThemePreset(7),
             "theme_mode:system" => Command::ThemeMode(0),
             "theme_mode:light" => Command::ThemeMode(1),
             "theme_mode:dark" => Command::ThemeMode(2),

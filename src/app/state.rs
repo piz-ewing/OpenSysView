@@ -413,6 +413,7 @@ impl App {
             "theme_style:christmas" => self.settings.theme_style == 4,
             "theme_style:china_red" => self.settings.theme_style == 5,
             "theme_style:new_year" => self.settings.theme_style == 6,
+            "theme_style:graffiti" => self.settings.theme_style == 7,
             "theme_mode:system" => self.theme_mode == 0,
             "theme_mode:light" => self.theme_mode == 1,
             "theme_mode:dark" => self.theme_mode == 2,

@@ -735,7 +735,7 @@ impl App {
         }
         let count = rows.len();
 
-        let surface = ui.theme().surface;
+        let surface = crate::ui::theme::page_surface(ui.theme());
         ui.column()
             .w_fill()
             .h_fill()

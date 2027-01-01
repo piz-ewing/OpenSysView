@@ -5,6 +5,7 @@ mod christmas_art;
 mod classic;
 mod cold_moon;
 mod geek;
+mod graffiti;
 mod new_year;
 mod new_year_art;
 pub(crate) mod system_palette;
@@ -26,6 +27,7 @@ pub const PRESET_GEEK: u8 = 3;
 pub const PRESET_CHRISTMAS: u8 = 4;
 pub const PRESET_CHINA_RED: u8 = 5;
 pub const PRESET_NEW_YEAR: u8 = 6;
+pub const PRESET_GRAFFITI: u8 = 7;
 
 static PRESET: AtomicU8 = AtomicU8::new(PRESET_COLD_MOON);
 static DARK: AtomicBool = AtomicBool::new(false);
@@ -34,7 +36,7 @@ static HOVER_OPACITY_LIGHT: AtomicU16 = AtomicU16::new(u16::MAX);
 static HOVER_OPACITY_DARK: AtomicU16 = AtomicU16::new(u16::MAX);
 static SELECTION_OPACITY_LIGHT: AtomicU16 = AtomicU16::new(u16::MAX);
 static SELECTION_OPACITY_DARK: AtomicU16 = AtomicU16::new(u16::MAX);
-static SPECS: OnceLock<[ThemeSpec; 14]> = OnceLock::new();
+static SPECS: OnceLock<[ThemeSpec; 16]> = OnceLock::new();
 
 /// User overrides for the palette colors shared across themes (empty/absent follows the theme).
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
@@ -163,7 +165,7 @@ pub fn scale_factor(index: usize) -> f32 {
     }
 }
 
-fn specs() -> &'static [ThemeSpec; 14] {
+fn specs() -> &'static [ThemeSpec; 16] {
     SPECS.get_or_init(|| {
         [
             cold_moon::spec(false),
@@ -180,6 +182,8 @@ fn specs() -> &'static [ThemeSpec; 14] {
             china_red::spec(true),
             new_year::spec(false),
             new_year::spec(true),
+            graffiti::spec(false),
+            graffiti::spec(true),
         ]
     })
 }
@@ -192,6 +196,7 @@ fn normalize_preset(preset: u8) -> u8 {
         PRESET_CHRISTMAS => PRESET_CHRISTMAS,
         PRESET_CHINA_RED => PRESET_CHINA_RED,
         PRESET_NEW_YEAR => PRESET_NEW_YEAR,
+        PRESET_GRAFFITI => PRESET_GRAFFITI,
         _ => PRESET_COLD_MOON,
     }
 }
@@ -204,6 +209,7 @@ fn preset_index(preset: u8, dark: bool) -> usize {
         PRESET_CHRISTMAS => 8,
         PRESET_CHINA_RED => 10,
         PRESET_NEW_YEAR => 12,
+        PRESET_GRAFFITI => 14,
         _ => 0,
     };
     base + usize::from(dark)
@@ -265,6 +271,7 @@ pub(super) struct PresetVisuals {
     button_ornament: Option<ButtonOrnamentSpec>,
     button_decor: Option<ButtonDecorFn>,
     page_background: Option<PageBackgroundFn>,
+    page_surface_alpha: Option<(f32, f32)>,
     main_tabs_decor: Option<TabDecorFn>,
     idle_tab_decor: Option<TabDecorFn>,
 }
@@ -286,6 +293,7 @@ impl PresetVisuals {
         button_ornament: None,
         button_decor: None,
         page_background: None,
+        page_surface_alpha: None,
         main_tabs_decor: None,
         idle_tab_decor: None,
     };
@@ -332,7 +340,7 @@ const fn assets(
     }
 }
 
-const PRESET_ASSETS: [PresetAssets; 7] = [
+const PRESET_ASSETS: [PresetAssets; 8] = [
     assets(
         "icon.ico",
         false,
@@ -411,6 +419,25 @@ const PRESET_ASSETS: [PresetAssets; 7] = [
         main_overlay: Some(new_year_art::main_overlay),
         active_tab_decor: None,
         visuals: new_year::VISUALS,
+    },
+    PresetAssets {
+        app_icon: "icons/theme/graffiti/icon.ico",
+        bitmap_icons: false,
+        wallpaper_light: Some((
+            "icons/theme/graffiti/bg_light.png",
+            0.82,
+            cpui::WallpaperFit::Fill,
+        )),
+        wallpaper_dark: Some((
+            "icons/theme/graffiti/bg_dark.png",
+            0.80,
+            cpui::WallpaperFit::Fill,
+        )),
+        chrome_blur: 0.0,
+        window_backdrop: None,
+        main_overlay: None,
+        active_tab_decor: None,
+        visuals: graffiti::VISUALS,
     },
 ];
 
@@ -559,6 +586,17 @@ pub fn paint_page_background(ui: &mut Ui<'_>, icons: &mut Icons) {
     if let Some(decor) = preset_assets(current_preset()).visuals.page_background {
         decor(ui, icons);
     }
+}
+
+/// 页面根容器底色：主题可用半透明页面底色让底层壁纸自然透出；
+/// 未指定时沿用不透明的 `theme.surface`（弹窗与卡片仍始终使用不透明 surface）。
+pub fn page_surface(theme: cpui::Theme) -> Color {
+    let Some(pair) = preset_assets(current_preset()).visuals.page_surface_alpha else {
+        return theme.surface;
+    };
+    theme
+        .surface
+        .alpha(pick(pair, DARK.load(Ordering::Relaxed)))
 }
 
 /// 活动标签的主题装饰（例如积雪帽）。没有该装饰的主题不做任何事。
@@ -791,6 +829,7 @@ fn preset_theme(preset: u8, dark: bool) -> Theme {
         PRESET_CHRISTMAS => christmas::theme(dark),
         PRESET_CHINA_RED => china_red::theme(dark),
         PRESET_NEW_YEAR => new_year::theme(dark),
+        PRESET_GRAFFITI => graffiti::theme(dark),
         _ => cold_moon::theme(dark),
     }
 }
@@ -882,6 +921,7 @@ mod tests {
             ("christmas", christmas::spec(false), christmas::spec(true)),
             ("china_red", china_red::spec(false), china_red::spec(true)),
             ("new_year", new_year::spec(false), new_year::spec(true)),
+            ("graffiti", graffiti::spec(false), graffiti::spec(true)),
         ];
         for (name, light, dark) in presets {
             assert_ne!(
@@ -960,6 +1000,39 @@ mod tests {
         assert!(holiday.main_tabs_decor.is_none());
         assert!(holiday.titlebar_pattern.is_none());
         assert!(holiday.titlebar_controls.is_none());
+        let graffiti = preset_assets(PRESET_GRAFFITI);
+        assert_eq!(graffiti.app_icon, "icons/theme/graffiti/icon.ico");
+        assert_eq!(
+            graffiti.wallpaper_light.map(|(path, _, _)| path),
+            Some("icons/theme/graffiti/bg_light.png")
+        );
+        assert_eq!(
+            graffiti.wallpaper_dark.map(|(path, _, _)| path),
+            Some("icons/theme/graffiti/bg_dark.png")
+        );
+        assert!(graffiti.window_backdrop.is_none());
+        assert!(graffiti.main_overlay.is_none());
+        assert!(graffiti.active_tab_decor.is_none());
+        assert_eq!(graffiti.chrome_blur, 0.0);
+        let street = graffiti.visuals;
+        assert!(street.tabs_active_gradient.is_some());
+        assert!(street.page_background.is_none());
+        assert_eq!(street.page_surface_alpha, Some((0.40, 0.68)));
+        assert!(street.table.is_some());
+        assert!(street.menu_bar.is_some());
+        assert!(street.toolbar_icons.is_some());
+        assert!(street.toolbar_pulse.is_some());
+        assert!(street.page_tabs.is_some());
+        assert!(street.sidebar_active_border.is_some());
+        assert!(street.tabs_bar_lines.is_some());
+        assert!(street.titlebar_emblem.is_none());
+        assert!(street.titlebar_pattern.is_none());
+        assert!(street.statusbar_art.is_none());
+        assert!(street.button_ornament.is_none());
+        assert!(street.button_decor.is_none());
+        assert!(street.idle_tab_decor.is_none());
+        assert!(street.main_tabs_decor.is_none());
+        assert!(street.titlebar_controls.is_none());
         for preset in [
             PRESET_COLD_MOON,
             PRESET_UTILITY,
@@ -984,6 +1057,7 @@ mod tests {
         assert_eq!(normalize_preset(PRESET_CHRISTMAS), PRESET_CHRISTMAS);
         assert_eq!(normalize_preset(PRESET_CHINA_RED), PRESET_CHINA_RED);
         assert_eq!(normalize_preset(PRESET_NEW_YEAR), PRESET_NEW_YEAR);
+        assert_eq!(normalize_preset(PRESET_GRAFFITI), PRESET_GRAFFITI);
         assert_eq!(normalize_preset(99), PRESET_COLD_MOON);
         assert_eq!(
             uses_classic_bitmap_icons(),
@@ -1000,6 +1074,7 @@ mod tests {
         let christmas = table_selection_for(PRESET_CHRISTMAS, christmas::theme(false));
         let red = table_selection_for(PRESET_CHINA_RED, china_red::theme(false));
         let new_year = table_selection_for(PRESET_NEW_YEAR, new_year::theme(false));
+        let graffiti = table_selection_for(PRESET_GRAFFITI, graffiti::theme(false));
         assert!((cold.0.a - 0.18).abs() < 0.001);
         assert!((utility.0.a - 0.20).abs() < 0.001);
         assert_eq!(classic.0.a, 1.0);
@@ -1008,6 +1083,7 @@ mod tests {
         assert!((christmas.0.a - 0.20).abs() < 0.001);
         assert!((red.0.a - 0.65).abs() < 0.001);
         assert!((new_year.0.a - 0.50).abs() < 0.001);
+        assert!((graffiti.0.a - 0.42).abs() < 0.001);
         assert_ne!(cold.0.r, utility.0.r);
         assert_ne!(utility.0.r, christmas.0.r);
     }
@@ -1111,6 +1187,7 @@ mod tests {
             PRESET_CHRISTMAS,
             PRESET_CHINA_RED,
             PRESET_NEW_YEAR,
+            PRESET_GRAFFITI,
         ] {
             for (dark, stripe) in stripes.into_iter().enumerate() {
                 let theme = preset_theme(preset, dark != 0);

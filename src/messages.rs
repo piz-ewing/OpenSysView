@@ -1282,6 +1282,7 @@ fn message_id(text: &str) -> Option<&'static str> {
         "圣诞" => "theme_christmas",
         "中国红" => "theme_china_red",
         "元旦" => "theme_new_year",
+        "涂鸦" => "theme_graffiti",
         "经典" => "theme_classic",
         "强制运行" => "force_run",
         "重置运行次数" => "reset_run_count",

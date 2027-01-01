@@ -95,7 +95,7 @@ impl App {
     pub fn kernel_page(&mut self, ui: &mut Ui<'_>) {
         let west_tabs = self.data.layout.kernel.west_tabs.clone();
         let labels: Vec<String> = west_tabs.iter().map(|t| t.label.clone()).collect();
-        let surface = ui.theme().surface;
+        let surface = crate::ui::theme::page_surface(ui.theme());
         ui.row().w_fill().h_fill().gap(0).children(|ui| {
             let previous = self.kernel_tab;
             let mut current = self.kernel_tab.min(labels.len().saturating_sub(1));

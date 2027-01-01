@@ -111,7 +111,7 @@ impl App {
     pub fn toolbox_page(&mut self, ui: &mut Ui<'_>) {
         let tabs = self.data.layout.reverse.west_tabs.clone();
         let labels: Vec<String> = tabs.iter().map(|t| t.label.clone()).collect();
-        let surface = ui.theme().surface;
+        let surface = crate::ui::theme::page_surface(ui.theme());
         let grid_spec = theme::spec().grid;
         ui.column().w_fill().h_fill().gap(0).children(|ui| {
             ui.row().w_fill().h_fill().gap(0).children(|ui| {

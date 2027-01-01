@@ -1862,6 +1862,7 @@ theme_geek = { "Geek" }
 theme_christmas = { "Christmas" }
 theme_china_red = { "China Red" }
 theme_new_year = { "New Year's Day" }
+theme_graffiti = { "Graffiti" }
 theme_depth = { "Light / Dark" }
 tool_unavailable = { "Tool not found in the tool repository; refresh the tool list and try again" }
 recycle_bin = { "Recycle Bin" }

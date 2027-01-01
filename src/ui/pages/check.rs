@@ -13,7 +13,7 @@ impl App {
     pub fn utilities_page(&mut self, ui: &mut Ui<'_>) {
         let tabs = self.data.layout.utilities.west_tabs.clone();
         let labels: Vec<String> = tabs.iter().map(|t| t.label.clone()).collect();
-        let surface = ui.theme().surface;
+        let surface = crate::ui::theme::page_surface(ui.theme());
         ui.row().w_fill().h_fill().gap(0).children(|ui| {
             let previous = self.util_tab.min(labels.len().saturating_sub(1));
             let mut current = previous;

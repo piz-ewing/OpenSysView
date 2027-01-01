@@ -172,7 +172,7 @@ impl App {
         let types = self.data.layout.scanner.top.clone();
         let type_labels: Vec<String> = types.iter().map(|t| t.label.clone()).collect();
         let type_idx = self.scan_type.min(type_labels.len().saturating_sub(1));
-        let surface = ui.theme().surface;
+        let surface = crate::ui::theme::page_surface(ui.theme());
         ui.column()
             .w_fill()
             .h_fill()
