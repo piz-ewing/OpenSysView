@@ -1,5 +1,14 @@
 use super::*;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum KernelModeToggleAction {
+    ExitKernelMode,
+    Activated,
+    OpenDriverSettings,
+    ConfirmEnter { use_defaults: bool },
+    RequestElevation { use_defaults: bool },
+}
+
 impl App {
     pub(crate) fn submit_defender_action(
         &mut self,
@@ -42,6 +51,7 @@ impl App {
         {
             return;
         }
+        self.pending_unlock_window = self.current_invocation_window();
         self.pending_unlock_path = Some(path);
         if self.waker.is_some() {
             self.start_pending_unlock();
@@ -56,6 +66,7 @@ impl App {
             self.pending_unlock_path = Some(path);
             return;
         };
+        self.unlock_task_window = self.pending_unlock_window;
         let display = path.clone();
         let wake: crate::services::background::Wake = Arc::new(move || waker.wake());
         self.unlock_task = Some(crate::services::background::OneShot::spawn_with_wake(
@@ -66,10 +77,10 @@ impl App {
             },
             wake,
         ));
-        self.toast = Some(ToastMessage::info(format!(
+        self.notify_toast(Some(ToastMessage::info(format!(
             "{}: {display}",
             t!("unlocking_file")
-        )));
+        ))));
         log::info!("Unlocking file handles");
     }
 
@@ -85,26 +96,29 @@ impl App {
         };
         self.unlock_task = None;
         self.last_refreshed_kernel = None;
+        let previous_toast_window = self.current_toast_window;
+        self.current_toast_window = self.live_toast_window(self.unlock_task_window);
         match outcome {
             Ok((closed, failed)) => {
                 log::info!("File unlock");
-                self.toast = Some(if closed > 0 {
+                self.notify_toast(Some(if closed > 0 {
                     ToastMessage::info(format!("{}: {path} ({closed})", t!("unlock_finished")))
                 } else if failed > 0 {
                     log::error!("File unlock permission denied");
                     ToastMessage::error(format!("{}: {path}", t!("unlock_permission_denied")))
                 } else {
                     ToastMessage::info(format!("{}: {path}", t!("unlock_no_handles")))
-                });
+                }));
             }
             Err(error) => {
                 log::error!("File unlock failed: {error}");
-                self.toast = Some(ToastMessage::error(format!(
+                self.notify_toast(Some(ToastMessage::error(format!(
                     "{}: {error}",
                     t!("unlock_failed")
-                )));
+                ))));
             }
         }
+        self.current_toast_window = previous_toast_window;
     }
 
     pub(super) fn handle_app_messages(&mut self, app: &mut AppControl<'_>) {
@@ -117,12 +131,6 @@ impl App {
                     self.save_config_now();
                     app.quit();
                     return;
-                }
-                crate::windows::system::app_window::AppMessage::CommandLine(args) => {
-                    if let Some(action) = Self::parse_cli_action(&args) {
-                        self.run_cli_action(action);
-                    }
-                    app.focus_window(Window::MAIN);
                 }
             }
         }
@@ -191,6 +199,36 @@ impl App {
         title: impl Into<String>,
         body: impl Into<String>,
     ) -> bool {
+        self.request_restart_privileges_prompt_with_action(
+            window,
+            title,
+            body,
+            PendingDialogAction::RestartPrivileges,
+        )
+    }
+
+    fn request_restart_privileges_prompt_for_kernel_mode(
+        &mut self,
+        window: Window,
+        title: impl Into<String>,
+        body: impl Into<String>,
+        use_defaults: bool,
+    ) -> bool {
+        self.request_restart_privileges_prompt_with_action(
+            window,
+            title,
+            body,
+            PendingDialogAction::RestartPrivilegesForKernelMode { use_defaults },
+        )
+    }
+
+    fn request_restart_privileges_prompt_with_action(
+        &mut self,
+        window: Window,
+        title: impl Into<String>,
+        body: impl Into<String>,
+        action: PendingDialogAction,
+    ) -> bool {
         if self.pending_dialog.is_some() {
             return false;
         }
@@ -209,7 +247,7 @@ impl App {
             title: title.into(),
             body: body.into(),
             confirm: true,
-            action: PendingDialogAction::RestartPrivileges,
+            action,
         });
         if let Some(waker) = self.waker.clone() {
             waker.wake();
@@ -231,7 +269,8 @@ impl App {
         let body = dialog.body.clone();
         let confirm = dialog.confirm;
         let (confirm_label, cancel_label) = match &dialog.action {
-            PendingDialogAction::RestartPrivileges => (
+            PendingDialogAction::RestartPrivileges
+            | PendingDialogAction::RestartPrivilegesForKernelMode { .. } => (
                 Some(t!("restart_now").to_string()),
                 Some(t!("cancel").to_string()),
             ),
@@ -241,6 +280,33 @@ impl App {
             ),
             PendingDialogAction::ResetConfig => (
                 Some(t!("reset_and_restart").to_string()),
+                Some(t!("cancel").to_string()),
+            ),
+            PendingDialogAction::EnterKernelMode { use_defaults: true } => (
+                Some(t!("use_default_driver_config").to_string()),
+                Some(t!("cancel").to_string()),
+            ),
+            PendingDialogAction::EnterKernelMode {
+                use_defaults: false,
+            } => (
+                Some(t!("enter_kernel_mode").to_string()),
+                Some(t!("cancel").to_string()),
+            ),
+            PendingDialogAction::EnterKernelModeWithCommand { .. }
+            | PendingDialogAction::EnableCommandLoadMode => (
+                Some(t!("command_load_safety_confirm").to_string()),
+                Some(t!("cancel").to_string()),
+            ),
+            PendingDialogAction::ExitKernelMode => (
+                Some(t!("exit_kernel_mode").to_string()),
+                Some(t!("cancel").to_string()),
+            ),
+            PendingDialogAction::OpenDriverSettings => (
+                Some(t!("open_driver_settings").to_string()),
+                Some(t!("cancel").to_string()),
+            ),
+            PendingDialogAction::OpenOffsetSettings => (
+                Some(t!("offset_open_settings").to_string()),
                 Some(t!("cancel").to_string()),
             ),
             _ => (None, None),
@@ -292,7 +358,7 @@ impl App {
                     self.k_sym_path.clear();
                     self.k_sym_cn_mirror = false;
                     self.k_sym_official = false;
-                    self.toast = Some(ToastMessage::info(t!("nt_symbol_path_cleared").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("nt_symbol_path_cleared").to_string())));
                 }
             }
             PendingDialogAction::DefenderTempDisable => {
@@ -310,9 +376,39 @@ impl App {
                     crate::windows::security::security::DefenderAction::Restore,
                 );
             }
+            PendingDialogAction::RemoveObjectCallback { handle, entry } => {
+                self.submit_notify_action_payload(
+                    crate::windows::kernel::driver_control::NotifyAction::RemoveObjectCallback,
+                    crate::application::kernel::commands::NotifyActionPayload::ObjectCallback {
+                        handle,
+                        entry,
+                    },
+                );
+            }
             PendingDialogAction::RestartPrivileges => self.start_privilege_restart(),
+            PendingDialogAction::RestartPrivilegesForKernelMode { use_defaults } => {
+                self.start_privilege_restart_with_kernel_mode(Some(use_defaults));
+            }
             PendingDialogAction::RestartAppearance => self.start_appearance_restart(),
             PendingDialogAction::ResetConfig => self.reset_config_and_restart(),
+            PendingDialogAction::EnterKernelMode { use_defaults } => {
+                self.enter_kernel_mode_from_config(use_defaults);
+            }
+            PendingDialogAction::EnterKernelModeWithCommand { use_defaults } => {
+                self.enter_kernel_mode_from_config(use_defaults);
+            }
+            PendingDialogAction::EnableCommandLoadMode => {
+                self.settings.driver_load_mode = 1;
+            }
+            PendingDialogAction::ExitKernelMode => self.exit_kernel_mode_from_toolbar(),
+            PendingDialogAction::OpenDriverSettings => {
+                self.settings.tab = 1;
+                self.pending_open_settings = true;
+            }
+            PendingDialogAction::OpenOffsetSettings => {
+                self.settings.tab = 5;
+                self.pending_open_offset_settings = true;
+            }
             PendingDialogAction::DeleteEnvironmentVariable { pid, name } => {
                 let request = crate::application::process::ProcessEnvEditRequest::new(
                     pid,
@@ -327,9 +423,9 @@ impl App {
                 if self.execute_user(Ok(request)).completed().is_some() {
                     log::info!("Deleted environment variable");
                     self.refresh_process_scope(pid, ProcessDetailsScope::ENV);
-                    self.toast = Some(ToastMessage::info(
+                    self.notify_toast(Some(ToastMessage::info(
                         t!("environment_variable_deleted").to_string(),
-                    ));
+                    )));
                 }
             }
             PendingDialogAction::DeleteResource { path, key } => {
@@ -351,7 +447,7 @@ impl App {
                     self.k_fs_children_cache.clear();
                     self.k_fs_has_children_cache.clear();
                     self.last_refreshed_kernel = None;
-                    self.toast = Some(ToastMessage::info(format!("{}: {detail}", t!("delete"))));
+                    self.notify_toast(Some(ToastMessage::info(format!("{}: {detail}", t!("delete")))));
                 }
             }
             PendingDialogAction::StorageDeleteRegistryKey { path } => {
@@ -381,7 +477,7 @@ impl App {
                     }
                     self.k_reg_children_cache.clear();
                     self.last_refreshed_kernel = None;
-                    self.toast = Some(ToastMessage::info(format!("{}: {detail}", t!("delete"))));
+                    self.notify_toast(Some(ToastMessage::info(format!("{}: {detail}", t!("delete")))));
                 }
             }
             PendingDialogAction::StorageDeleteRegistryValue { key_path, name } => {
@@ -403,7 +499,7 @@ impl App {
                 if self.execute_user(Ok(request)).completed().is_some() {
                     log::info!("Deleted registry value");
                     self.last_refreshed_kernel = None;
-                    self.toast = Some(ToastMessage::info(format!("{}: {label}", t!("delete"))));
+                    self.notify_toast(Some(ToastMessage::info(format!("{}: {label}", t!("delete")))));
                 }
             }
             PendingDialogAction::DeleteService { name } => {
@@ -417,7 +513,7 @@ impl App {
                 });
                 if self.execute_user(Ok(request)).completed().is_some() {
                     log::info!("Deleted service");
-                    self.toast = Some(ToastMessage::info(format!("{}: {name}", t!("delete"))));
+                    self.notify_toast(Some(ToastMessage::info(format!("{}: {name}", t!("delete")))));
                     self.last_refreshed_kernel = None;
                 }
             }
@@ -430,7 +526,7 @@ impl App {
                     let entry = self.startup_disabled.remove(pos);
                     let name = entry.cells.first().cloned().unwrap_or_default();
                     log::info!("Deleted startup item");
-                    self.toast = Some(ToastMessage::info(format!("{}: {name}", t!("delete"))));
+                    self.notify_toast(Some(ToastMessage::info(format!("{}: {name}", t!("delete")))));
                     self.last_refreshed_kernel = None;
                 } else {
                     let request = crate::application::security::DeleteStartupItemRequest::new(id)
@@ -440,7 +536,7 @@ impl App {
                         });
                     if let Some(name) = self.execute_user(Ok(request)).completed() {
                         log::info!("Deleted startup item");
-                        self.toast = Some(ToastMessage::info(format!("{}: {name}", t!("delete"))));
+                        self.notify_toast(Some(ToastMessage::info(format!("{}: {name}", t!("delete")))));
                         self.last_refreshed_kernel = None;
                     }
                 }
@@ -450,7 +546,7 @@ impl App {
                     let entry = self.hijack_disabled.remove(pos);
                     let name = entry.cells.first().cloned().unwrap_or_default();
                     log::info!("Deleted IFEO hijack");
-                    self.toast = Some(ToastMessage::info(format!("{}: {name}", t!("delete"))));
+                    self.notify_toast(Some(ToastMessage::info(format!("{}: {name}", t!("delete")))));
                     self.last_refreshed_kernel = None;
                 } else {
                     let request = crate::application::security::DeleteHijackItemRequest::new(id)
@@ -460,7 +556,7 @@ impl App {
                         });
                     if let Some(name) = self.execute_user(Ok(request)).completed() {
                         log::info!("Deleted IFEO hijack");
-                        self.toast = Some(ToastMessage::info(format!("{}: {name}", t!("delete"))));
+                        self.notify_toast(Some(ToastMessage::info(format!("{}: {name}", t!("delete")))));
                         self.last_refreshed_kernel = None;
                     }
                 }
@@ -483,10 +579,10 @@ impl App {
                     self.route_refresh_disabled_style();
                     self.last_refreshed_kernel = None;
                     log::info!("Deleted disabled route");
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {destination}",
                         t!("delete")
-                    )));
+                    ))));
                 } else {
                     let request = crate::application::network::RouteDeleteRequest::new(
                         destination.clone(),
@@ -501,10 +597,10 @@ impl App {
                     });
                     if self.execute_user(Ok(request)).completed().is_some() {
                         log::info!("Deleted route");
-                        self.toast = Some(ToastMessage::info(format!(
+                        self.notify_toast(Some(ToastMessage::info(format!(
                             "{}: {destination}",
                             t!("delete")
-                        )));
+                        ))));
                         self.last_refreshed_kernel = None;
                     }
                 }
@@ -518,7 +614,7 @@ impl App {
                         });
                 if self.execute_user(Ok(request)).completed().is_some() {
                     log::info!("Deleted firewall rule");
-                    self.toast = Some(ToastMessage::info(format!("{}: {name}", t!("delete"))));
+                    self.notify_toast(Some(ToastMessage::info(format!("{}: {name}", t!("delete")))));
                     self.last_refreshed_kernel = None;
                 }
             }
@@ -533,7 +629,7 @@ impl App {
                 });
                 if self.execute_user(Ok(request)).completed().is_some() {
                     log::info!("Deleted scheduled task");
-                    self.toast = Some(ToastMessage::info(format!("{}: {path}", t!("delete"))));
+                    self.notify_toast(Some(ToastMessage::info(format!("{}: {path}", t!("delete")))));
                     self.last_refreshed_kernel = None;
                 }
             }
@@ -553,12 +649,393 @@ impl App {
                     });
                 if self.execute_user(Ok(request)).completed().is_some() {
                     self.last_refreshed_kernel = None;
-                    self.toast = Some(ToastMessage::info(
+                    self.notify_toast(Some(ToastMessage::info(
                         t!("storage_pending_removed").to_string(),
-                    ));
+                    )));
                 }
             }
         }
+    }
+
+    fn driver_config_configured(&self) -> bool {
+        let driver_ready = !self.settings.standard_driver_use_custom_path
+            || !self.settings.standard_driver_file.trim().is_empty();
+        match self.settings.driver_load_mode.min(1) {
+            0 => driver_ready,
+            _ => {
+                driver_ready
+                    && self.settings.command_load_safety_acknowledged
+                    && !self.settings.command_load_script.trim().is_empty()
+                    && !self.settings.command_unload_script.trim().is_empty()
+            }
+        }
+    }
+
+    pub(crate) fn effective_standard_driver_file(&self) -> String {
+        if self.settings.standard_driver_use_custom_path
+            && !self.settings.standard_driver_file.trim().is_empty()
+        {
+            return self.settings.standard_driver_file.trim().to_owned();
+        }
+        self.default_standard_driver_file()
+    }
+
+    pub(crate) fn default_standard_driver_file(&self) -> String {
+        static DEFAULT_STANDARD_DRIVER_FILE: std::sync::OnceLock<String> =
+            std::sync::OnceLock::new();
+        DEFAULT_STANDARD_DRIVER_FILE
+            .get_or_init(|| {
+                if let Ok(exe) = std::env::current_exe()
+                    && let Some(dir) = exe.parent()
+                {
+                    let bundled = dir.join("OpenSysView.sys");
+                    if bundled.is_file() {
+                        return bundled.to_string_lossy().into_owned();
+                    }
+                }
+                let installed = std::env::var("SystemRoot")
+                    .map(|root| {
+                        std::path::PathBuf::from(root)
+                            .join("System32")
+                            .join("drivers")
+                            .join("OpenSysView.sys")
+                    })
+                    .unwrap_or_else(|_| {
+                        std::path::PathBuf::from(
+                            r"C:\Windows\System32\drivers\OpenSysView.sys",
+                        )
+                    });
+                installed.to_string_lossy().into_owned()
+            })
+            .clone()
+    }
+
+    pub(crate) fn effective_driver_service(&self) -> String {
+        let configured = self.settings.standard_driver_service.trim();
+        if !configured.is_empty() {
+            return configured.to_owned();
+        }
+        let raw_file = self.effective_standard_driver_file();
+        let expanded = crate::windows::expand_windows_env(&raw_file);
+        std::path::Path::new(&expanded)
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().trim().to_owned())
+            .filter(|stem| !stem.is_empty())
+            .unwrap_or_else(|| "OpenSysView".to_owned())
+    }
+
+    pub(crate) fn request_kernel_mode_toggle(&mut self, ui: &mut Ui<'_>) {
+        self.request_kernel_mode_toggle_with(
+            ui,
+            crate::windows::kernel::sys_ops::activate_loaded_driver,
+        );
+    }
+
+    fn request_kernel_mode_toggle_with(
+        &mut self,
+        ui: &mut Ui<'_>,
+        activate: impl FnOnce() -> bool,
+    ) {
+        if self.restart.is_some() {
+            return;
+        }
+        match self.kernel_mode_toggle_action_with(activate) {
+            KernelModeToggleAction::ExitKernelMode => {
+                self.show_confirm_dialog(
+                    ui,
+                    t!("exit_kernel_mode").to_string(),
+                    t!("exit_kernel_mode_confirm").to_string(),
+                    PendingDialogAction::ExitKernelMode,
+                );
+            }
+            KernelModeToggleAction::Activated => {}
+            KernelModeToggleAction::OpenDriverSettings => {
+                self.show_confirm_dialog(
+                    ui,
+                    t!("driver_not_configured_title").to_string(),
+                    t!("command_driver_not_configured_confirm").to_string(),
+                    PendingDialogAction::OpenDriverSettings,
+                );
+            }
+            KernelModeToggleAction::ConfirmEnter { use_defaults } => {
+                if self.settings.driver_load_mode.min(1) == 1 {
+                    self.show_confirm_dialog(
+                        ui,
+                        t!("command_load_safety_title").to_string(),
+                        t!("command_load_safety_notice").to_string(),
+                        PendingDialogAction::EnterKernelModeWithCommand { use_defaults },
+                    );
+                } else {
+                    let body = if use_defaults {
+                        t!("kernel_driver_not_configured_confirm").to_string()
+                    } else {
+                        t!("enter_kernel_mode_confirm").to_string()
+                    };
+                    self.show_confirm_dialog(
+                        ui,
+                        t!("enter_kernel_mode").to_string(),
+                        body,
+                        PendingDialogAction::EnterKernelMode { use_defaults },
+                    );
+                }
+            }
+            KernelModeToggleAction::RequestElevation { use_defaults } => {
+                if self.settings.driver_load_mode.min(1) == 1 {
+                    self.show_confirm_dialog(
+                        ui,
+                        t!("command_load_safety_title").to_string(),
+                        t!("command_load_safety_notice").to_string(),
+                        PendingDialogAction::EnterKernelModeWithCommand { use_defaults },
+                    );
+                } else {
+                    let body = if use_defaults {
+                        t!("enter_kernel_mode_admin_required_defaults").to_string()
+                    } else {
+                        t!("enter_kernel_mode_admin_required").to_string()
+                    };
+                    let _ = self.request_restart_privileges_prompt_for_kernel_mode(
+                        ui.window(),
+                        t!("enter_kernel_mode").to_string(),
+                        body,
+                        use_defaults,
+                    );
+                }
+            }
+        }
+    }
+
+    fn kernel_mode_toggle_action_with(
+        &mut self,
+        activate: impl FnOnce() -> bool,
+    ) -> KernelModeToggleAction {
+        if self.kernel_mode {
+            return KernelModeToggleAction::ExitKernelMode;
+        }
+        if self.try_activate_loaded_driver_kernel_mode_with(activate) {
+            return KernelModeToggleAction::Activated;
+        }
+        let configured = self.driver_config_configured();
+        if !configured && self.settings.driver_load_mode.min(1) != 0 {
+            return KernelModeToggleAction::OpenDriverSettings;
+        }
+        let use_defaults = !configured;
+        if self.elevated {
+            KernelModeToggleAction::ConfirmEnter { use_defaults }
+        } else {
+            KernelModeToggleAction::RequestElevation { use_defaults }
+        }
+    }
+
+    pub(crate) fn try_activate_loaded_driver_kernel_mode(&mut self) -> bool {
+        self.try_activate_loaded_driver_kernel_mode_with(
+            crate::windows::kernel::sys_ops::activate_loaded_driver,
+        )
+    }
+
+    fn try_activate_loaded_driver_kernel_mode_with(
+        &mut self,
+        activate: impl FnOnce() -> bool,
+    ) -> bool {
+        if self.kernel_mode {
+            return true;
+        }
+        if !activate() {
+            crate::application::kernel::probe::reset_probe_backoff();
+            return false;
+        }
+        crate::application::kernel::probe::reset_probe_backoff();
+        self.kernel_mode = true;
+        self.kernel_exit_pending = false;
+        self.last_refreshed_kernel = None;
+        log::info!("OpenSysView driver already loaded; switched to kernel mode");
+        if let Some(waker) = self.waker.clone() {
+            waker.wake();
+        }
+        true
+    }
+
+    /// 启动后首次刷新与后台任务连接后同步内核模式状态及工具栏图标。
+    pub(crate) fn sync_kernel_mode_with_driver_state(&mut self) {
+        if let Some(probe) = crate::application::kernel::probe::poll_background_probe() {
+            if probe.success && !self.kernel_mode && !self.kernel_exit_pending {
+                if crate::windows::kernel::driver_control::is_connected() {
+                    let _ = self.try_activate_loaded_driver_kernel_mode();
+                }
+            } else if let Some(error) = probe.error {
+                log::debug!("background driver probe failed: {error}");
+            } else if probe.success {
+                log::debug!("background driver probe connected: {:?}", probe.state);
+            }
+        }
+        if self.kernel_exit_pending {
+            if matches!(
+                crate::windows::kernel::driver_control::connection_state(),
+                crate::windows::kernel::driver_control::DriverConnectionState::Disconnected
+            ) {
+                self.kernel_exit_pending = false;
+            }
+            return;
+        }
+        if self.kernel_mode {
+            return;
+        }
+        if !self.startup_driver_checked {
+            self.startup_driver_checked = true;
+            let wake = self.background_wake();
+            let _ = crate::application::kernel::probe::request_background_probe(true, wake);
+            return;
+        }
+        if crate::windows::kernel::driver_control::is_connected() {
+            let _ = self.try_activate_loaded_driver_kernel_mode();
+        }
+    }
+
+    fn enter_kernel_mode_from_config(&mut self, use_defaults: bool) {
+        self.enter_kernel_mode_from_config_with(
+            use_defaults,
+            crate::windows::kernel::sys_ops::activate_loaded_driver,
+            Self::load_driver_and_enter_kernel_mode,
+        );
+    }
+
+    fn enter_kernel_mode_from_config_with(
+        &mut self,
+        use_defaults: bool,
+        activate: impl FnOnce() -> bool,
+        load: impl FnOnce(&mut Self, bool),
+    ) {
+        if !self.elevated {
+            let body = if use_defaults {
+                t!("enter_kernel_mode_admin_required_defaults").to_string()
+            } else {
+                t!("enter_kernel_mode_admin_required").to_string()
+            };
+            let _ = self.request_restart_privileges_prompt_for_kernel_mode(
+                self.current_filter_window,
+                t!("enter_kernel_mode").to_string(),
+                body,
+                use_defaults,
+            );
+            return;
+        }
+        // After an elevation restart the driver from the previous process may
+        // still be loaded. Attach to it first instead of trying to load the
+        // service again.
+        if self.try_activate_loaded_driver_kernel_mode_with(activate) {
+            log::info!("OpenSysView driver already loaded; switched to kernel mode without reloading");
+            return;
+        }
+        load(self, use_defaults);
+    }
+
+    fn load_driver_and_enter_kernel_mode(&mut self, use_defaults: bool) {
+        let origin = crate::application::operation::UiOrigin {
+            page: "shell",
+            entry: "kernel_mode",
+        };
+        use crate::application::kernel::{DriverAction, DriverActionOutput, DriverActionRequest};
+        let mode = self.settings.driver_load_mode.min(1);
+        let raw_file = if use_defaults {
+            self.default_standard_driver_file()
+        } else {
+            self.effective_standard_driver_file()
+        };
+        let driver_path = crate::windows::expand_windows_env(&raw_file);
+        let service = if use_defaults && self.settings.standard_driver_service.trim().is_empty() {
+            "OpenSysView".to_owned()
+        } else {
+            self.effective_driver_service()
+        };
+        if mode == 0 {
+            let write = DriverActionRequest::new(DriverAction::WriteRegistry {
+                file_path: driver_path,
+                service,
+            })
+            .with_origin(origin);
+            let Some(DriverActionOutput::Text(service)) = self.execute_user(Ok(write)).completed()
+            else {
+                return;
+            };
+            let load = DriverActionRequest::new(DriverAction::Load { service }).with_origin(origin);
+            if self.execute_user(Ok(load)).completed().is_none() {
+                return;
+            }
+        } else {
+            let request = DriverActionRequest::new(DriverAction::RunCommand {
+                script: self.settings.command_load_script.clone(),
+                service,
+                driver_path,
+            })
+            .with_origin(origin);
+            if self.execute_user(Ok(request)).completed().is_none() {
+                return;
+            }
+        }
+        match crate::windows::kernel::sys_ops::enter_kernel_mode() {
+            Ok(()) => {
+                crate::application::kernel::probe::reset_probe_backoff();
+                self.kernel_mode = true;
+                self.startup_driver_checked = true;
+                self.kernel_exit_pending = false;
+                self.last_refreshed_kernel = None;
+                log::info!("Kernel mode enabled");
+                self.notify_toast(Some(ToastMessage::info(t!("kernel_mode_enabled").to_string())));
+            }
+            Err(error) => {
+                log::error!("Failed to enter kernel mode: {error}");
+                self.handle_app_error(
+                    crate::application::error::AppError::Kernel(error),
+                    crate::application::operation::Invocation::User {
+                        window: self.current_filter_window,
+                    },
+                );
+            }
+        }
+    }
+
+    pub(crate) fn leave_kernel_mode_for_driver_unload(&mut self) {
+        let was_kernel_mode = self.kernel_mode;
+        crate::windows::kernel::sys_ops::exit_kernel_mode();
+        self.kernel_mode = false;
+        if was_kernel_mode {
+            self.kernel_exit_pending = true;
+        }
+        Self::stop_ticker(&mut self.kernel_monitor_ticker);
+        self.kernel_monitor_job = None;
+        self.kernel_monitor_last_state = None;
+        self.kernel_monitor_next = None;
+        self.reset_kernel_monitor_backoff();
+        crate::application::kernel::probe::reset_probe_backoff();
+        self.last_refreshed_kernel = None;
+    }
+
+    fn exit_kernel_mode_from_toolbar(&mut self) {
+        use crate::application::kernel::{DriverAction, DriverActionRequest};
+        let origin = crate::application::operation::UiOrigin {
+            page: "shell",
+            entry: "kernel_mode",
+        };
+        let service = self.effective_driver_service();
+        let request = if self.settings.driver_load_mode.min(1) == 1
+            && !self.settings.command_unload_script.trim().is_empty()
+        {
+            let raw_file = self.effective_standard_driver_file();
+            DriverActionRequest::new(DriverAction::RunUnloadCommand {
+                script: self.settings.command_unload_script.clone(),
+                service,
+                driver_path: crate::windows::expand_windows_env(&raw_file),
+            })
+        } else {
+            DriverActionRequest::new(DriverAction::Unload { service })
+        };
+        let request = request.with_origin(origin);
+        self.leave_kernel_mode_for_driver_unload();
+        if self.execute_user(Ok(request)).completed().is_none() {
+            log::warn!("Failed to unload driver");
+            return;
+        }
+        log::info!("Kernel mode disabled");
+        self.notify_toast(Some(ToastMessage::info(t!("kernel_mode_disabled").to_string())));
     }
 
     pub(crate) fn submit_defender_action_job(
@@ -577,12 +1054,37 @@ impl App {
     }
 
     pub(super) fn start_privilege_restart(&mut self) {
+        self.start_privilege_restart_with_kernel_mode(None);
+    }
+
+    fn start_privilege_restart_with_kernel_mode(&mut self, enter_kernel_mode: Option<bool>) {
         let navigation = serde_json::to_string(&self.capture_navigation()).ok();
         self.start_app_restart(
             !self.elevated,
             t!("restarting_with_new_privileges").to_string(),
             navigation,
+            enter_kernel_mode,
         );
+    }
+
+    /// 提权重启后恢复用户在重启前确认过的内核模式入口。
+    pub fn restore_kernel_mode_entry_from_args(&mut self, args: &[String]) {
+        self.pending_kernel_mode_entry = desktop::parse_kernel_mode_restart_arg(args);
+    }
+
+    pub(crate) fn resume_pending_kernel_mode_entry(&mut self) {
+        self.resume_pending_kernel_mode_entry_with(Self::enter_kernel_mode_from_config);
+    }
+
+    fn resume_pending_kernel_mode_entry_with(&mut self, enter: impl FnOnce(&mut Self, bool)) {
+        let Some(use_defaults) = self.pending_kernel_mode_entry.take() else {
+            return;
+        };
+        if !self.elevated || self.kernel_mode {
+            return;
+        }
+        log::info!("Resuming kernel mode entry after privilege restart");
+        enter(self, use_defaults);
     }
 
     /// 模式切换重启后恢复上次所在页面/子标签，保证新进程打开最后所在功能。
@@ -623,7 +1125,12 @@ impl App {
     }
 
     /// 动作参数预检查：正常模式拦截不合法/缺失的必需参数；调试模式放行给目标方法。
-    pub(crate) fn present_app_error(&mut self, error: &crate::application::error::AppError) {
+    /// 将错误提示投递到指定来源窗口；来源窗口已关闭时回退主窗口。
+    fn present_app_error_to(
+        &mut self,
+        window: Window,
+        error: &crate::application::error::AppError,
+    ) {
         use crate::application::presenter::{ToastLevel as PLevel, present_error};
         let text = Self::app_error_text(error);
         let presented = present_error(error);
@@ -632,11 +1139,14 @@ impl App {
             PLevel::Warn => log::warn!("{text}"),
             PLevel::Error => log::error!("{text}"),
         }
-        self.toast = Some(match presented.level {
-            PLevel::Info => ToastMessage::info(text),
-            PLevel::Warn => ToastMessage::warn(text),
-            PLevel::Error => ToastMessage::error(text),
-        });
+        self.queue_toast_for_window(
+            window,
+            match presented.level {
+                PLevel::Info => ToastMessage::info(text),
+                PLevel::Warn => ToastMessage::warn(text),
+                PLevel::Error => ToastMessage::error(text),
+            },
+        );
     }
 
     fn app_error_text(error: &crate::application::error::AppError) -> String {
@@ -666,10 +1176,50 @@ impl App {
         invocation: &crate::application::operation::Invocation,
     ) {
         if !error.requires_elevation() {
-            self.present_app_error(error);
+            let window = match invocation {
+                crate::application::operation::Invocation::User { window } => *window,
+                crate::application::operation::Invocation::Passive(_) => self.current_toast_window,
+            };
+            self.present_app_error_to(window, error);
+            if matches!(
+                error,
+                crate::application::error::AppError::Kernel(
+                    crate::application::error::KernelError::OffsetUnresolved(_)
+                )
+            ) && matches!(
+                invocation,
+                crate::application::operation::Invocation::User { .. }
+            ) {
+                self.queue_offset_missing_dialog(window);
+            }
             return;
         }
         self.handle_app_error_ref(error, invocation);
+    }
+
+    fn queue_offset_missing_dialog(&mut self, window: Window) {
+        if self.pending_dialog.is_some() {
+            return;
+        }
+        let alive = window == Window::MAIN
+            || window == self.current_filter_window
+            || self
+                .windows
+                .values()
+                .any(|state| Window::named(("win", state.id)) == window);
+        if !alive {
+            return;
+        }
+        self.pending_dialog = Some(PendingDialog {
+            window,
+            title: t!("offset_missing_title").to_string(),
+            body: t!("offset_missing_guidance").to_string(),
+            confirm: true,
+            action: PendingDialogAction::OpenOffsetSettings,
+        });
+        if let Some(waker) = self.waker.clone() {
+            waker.wake();
+        }
     }
 
     pub(crate) fn handle_app_error_ref(
@@ -686,7 +1236,7 @@ impl App {
         match invocation {
             Invocation::User { window } => {
                 if self.elevated {
-                    self.toast = Some(ToastMessage::warn(text));
+                    self.queue_toast_for_window(*window, ToastMessage::warn(text));
                 } else {
                     let _ = self.request_restart_privileges_prompt(
                         *window,
@@ -724,6 +1274,17 @@ impl App {
                 return OperationCompletion::Failed;
             }
         };
+        if matches!(&invocation, crate::application::operation::Invocation::User { .. })
+            && !self.kernel_mode
+            && !self.kernel_exit_pending
+        {
+            if crate::windows::kernel::driver_control::is_connected() {
+                let _ = self.try_activate_loaded_driver_kernel_mode();
+            } else if self.elevated {
+                let wake = self.background_wake();
+                let _ = crate::application::kernel::probe::request_background_probe(false, wake);
+            }
+        }
         let correlation_id = next_correlation_id();
         let origin = request.ui_origin();
         let previous_invocation = self.active_invocation.replace(invocation.clone());
@@ -842,25 +1403,31 @@ impl App {
                 let error = crate::application::error::AppError::Validation(error);
                 let presented = crate::application::presenter::present_error(&error);
                 let detail = crate::application::presenter::format_message(&presented);
-                self.toast = Some(ToastMessage::warn(format!("{}: {detail}", tr(action))));
+                self.notify_toast(Some(ToastMessage::warn(format!("{}: {detail}", tr(action)))));
                 false
             }
         }
     }
 
     pub(crate) fn start_appearance_restart(&mut self) {
-        self.start_app_restart_impl(self.elevated, t!("restarting_app").to_string(), None, true);
+        self.start_app_restart_impl(
+            self.elevated,
+            t!("restarting_app").to_string(),
+            None,
+            None,
+            true,
+        );
     }
 
     pub(crate) fn start_hidden_mode_launch(&mut self) {
         if self.hidden_mode_job.is_some() {
-            self.toast = Some(ToastMessage::info(
+            self.notify_toast(Some(ToastMessage::info(
                 t!("invisible_mode_switching").to_string(),
-            ));
+            )));
             return;
         }
         if self.invisible || crate::windows::system::stealth::hidden_mode() {
-            self.toast = Some(ToastMessage::info(t!("invisible_mode_active").to_string()));
+            self.notify_toast(Some(ToastMessage::info(t!("invisible_mode_active").to_string())));
             return;
         }
         let wake = self.background_wake();
@@ -870,9 +1437,9 @@ impl App {
                 wake,
             ),
         );
-        self.toast = Some(ToastMessage::info(
+        self.notify_toast(Some(ToastMessage::info(
             t!("invisible_mode_switching").to_string(),
-        ));
+        )));
     }
 
     pub(super) fn poll_hidden_mode_job(&mut self) {
@@ -924,8 +1491,9 @@ impl App {
         as_admin: bool,
         message: String,
         navigation: Option<String>,
+        enter_kernel_mode: Option<bool>,
     ) {
-        self.start_app_restart_impl(as_admin, message, navigation, true);
+        self.start_app_restart_impl(as_admin, message, navigation, enter_kernel_mode, true);
     }
 
     pub(super) fn reset_config_and_restart(&mut self) {
@@ -935,16 +1503,22 @@ impl App {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => {
                 log::error!("Failed to remove config for reset: {error}");
-                self.toast = Some(ToastMessage::error(format!(
+                self.notify_toast(Some(ToastMessage::error(format!(
                     "{}: {error}",
                     t!("restart_failed")
-                )));
+                ))));
                 return;
             }
         }
         log::info!("Removed config for reset: {}", path.display());
         self.restart_skip_save = true;
-        self.start_app_restart_impl(self.elevated, t!("restarting_app").to_string(), None, false);
+        self.start_app_restart_impl(
+            self.elevated,
+            t!("restarting_app").to_string(),
+            None,
+            None,
+            false,
+        );
     }
 
     fn start_app_restart_impl(
@@ -952,19 +1526,20 @@ impl App {
         as_admin: bool,
         message: String,
         navigation: Option<String>,
+        enter_kernel_mode: Option<bool>,
         save_config: bool,
     ) {
         if save_config {
             self.save_config_now();
         }
-        match Restart::start_with_args(as_admin, navigation.as_deref()) {
+        match Restart::start_with_options(as_admin, navigation.as_deref(), enter_kernel_mode) {
             Ok(restart) => {
                 self.restart = Some(restart);
                 self.restart_ticker = self
                     .waker
                     .clone()
                     .map(|waker| Self::spawn_wake_ticker(waker, 100));
-                self.toast = Some(ToastMessage::info(message));
+                self.notify_toast(Some(ToastMessage::info(message)));
                 log::info!("Restarting");
             }
             Err(error) => {
@@ -973,10 +1548,10 @@ impl App {
                     log::info!("Restart canceled by the user");
                 } else {
                     log::error!("Restart failed: {error}");
-                    self.toast = Some(ToastMessage::error(format!(
+                    self.notify_toast(Some(ToastMessage::error(format!(
                         "{}: {error}",
                         t!("restart_failed")
-                    )));
+                    ))));
                 }
             }
         }
@@ -1005,11 +1580,11 @@ impl App {
         }
         if !path.is_file() {
             log::warn!("Only a single file is supported for scanning");
-            self.toast = Some(ToastMessage::warn(format!(
+            self.notify_toast(Some(ToastMessage::warn(format!(
                 "{}: {}",
                 t!("only_a_single_dropped_file_is_supported"),
                 path.display()
-            )));
+            ))));
             return;
         }
         self.scan_path = path.display().to_string();
@@ -1021,11 +1596,11 @@ impl App {
     }
 
     pub fn open_module_scan(&mut self, pid: u32, base: u64, size: u64) {
-        if pid == 0 || base == 0 || size == 0 {
+        if base == 0 || size == 0 || (pid == 0 && base < 0xFFFF_8000_0000_0000) {
             log::warn!("Cannot start module scan: invalid parameters");
-            self.toast = Some(ToastMessage::warn(
+            self.notify_toast(Some(ToastMessage::warn(
                 t!("cannot_obtain_process_path").to_string(),
-            ));
+            )));
             return;
         }
         let target = format!("mem://{pid}:0x{base:X}:0x{size:X}");
@@ -1118,10 +1693,10 @@ impl App {
             self.proc_scroll_pid = Some(pid);
             self.inspector_details_pid = None;
             self.inspector_details_tab = None;
-            self.toast = Some(ToastMessage::info(format!(
+            self.notify_toast(Some(ToastMessage::info(format!(
                 "{}: {name} ({pid})",
                 t!("process_located")
-            )));
+            ))));
             log::info!("Located process");
         }
     }
@@ -1130,11 +1705,11 @@ impl App {
         let target = self.scan_path.trim().to_owned();
         if target.is_empty() {
             log::warn!("Select a file to scan");
-            self.toast = Some(ToastMessage::warn(t!("select_a_file_to_scan").to_string()));
+            self.notify_toast(Some(ToastMessage::warn(t!("select_a_file_to_scan").to_string())));
             return;
         }
         self.pending_strings_collect = true;
-        self.toast = Some(ToastMessage::info(format!("{}: {target}", t!("scanning"))));
+        self.notify_toast(Some(ToastMessage::info(format!("{}: {target}", t!("scanning")))));
     }
 
     pub(super) fn clear_scan_tables(&mut self) {
@@ -1152,17 +1727,17 @@ impl App {
         let path = self.scan_path.trim().to_owned();
         if path.is_empty() {
             log::warn!("Select a file to scan");
-            self.toast = Some(ToastMessage::warn(t!("select_a_file_to_scan").to_string()));
+            self.notify_toast(Some(ToastMessage::warn(t!("select_a_file_to_scan").to_string())));
             return;
         }
         self.pending_scan = Some(path);
         self.scan_loaded = false;
         self.clear_scan_tables();
-        self.toast = Some(ToastMessage::info(format!(
+        self.notify_toast(Some(ToastMessage::info(format!(
             "{}: {}",
             t!("scanning"),
             self.scan_path
-        )));
+        ))));
     }
 
     pub(super) fn apply_scan_report(&mut self, report: &Report) {
@@ -1361,16 +1936,18 @@ impl App {
 
     pub(crate) fn handle_file_dialogs(&mut self, ui: &mut Ui<'_>) {
         use crate::services::background::OneShotPoll;
-        if let Some(poll) = crate::services::background::poll_slot(&mut self.upx_job) {
+        if ui.window() == Window::MAIN
+            && let Some(poll) = crate::services::background::poll_slot(&mut self.upx_job)
+        {
             match poll {
                 OneShotPoll::Pending => {}
                 OneShotPoll::Ready(Ok(path)) => {
                     log::info!("UPX operation completed");
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {}",
                         t!("saved"),
                         path.display()
-                    )));
+                    ))));
                 }
                 OneShotPoll::Ready(Err(error)) => {
                     if matches!(
@@ -1403,7 +1980,9 @@ impl App {
                 }
             }
         }
-        if let Some(poll) = crate::services::background::poll_slot(&mut self.pe_detect_job) {
+        if ui.window() == Window::MAIN
+            && let Some(poll) = crate::services::background::poll_slot(&mut self.pe_detect_job)
+        {
             match poll {
                 OneShotPoll::Pending => {}
                 OneShotPoll::Ready(Ok(report)) => {
@@ -1494,16 +2073,19 @@ impl App {
                 self.pending_upx_job = None;
             }
         }
-        if let Some(poll) = crate::services::background::poll_slot(&mut self.scan_dump_save_job) {
+        if ui.window() == Window::MAIN
+            && let Some(poll) =
+                crate::services::background::poll_slot(&mut self.scan_dump_save_job)
+        {
             match poll {
                 OneShotPoll::Pending => {}
                 OneShotPoll::Ready(Ok(path)) => {
                     log::info!("Dumped scanned PE");
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {}",
                         t!("saved"),
                         path.display()
-                    )));
+                    ))));
                 }
                 OneShotPoll::Ready(Err(error)) => {
                     if matches!(
@@ -1649,11 +2231,11 @@ impl App {
             if let Some(path) = paths.first() {
                 if let Some((headers, rows)) = self.pending_export.take() {
                     self.exporter.start(path.clone(), headers, rows);
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {}",
                         t!("exporting"),
                         path.display()
-                    )));
+                    ))));
                 }
             }
         }
@@ -1785,6 +2367,295 @@ mod tests {
     }
 
     #[test]
+    fn non_admin_enter_kernel_mode_queues_restart_with_kernel_intent() {
+        let mut app = App::default();
+        app.elevated = false;
+        app.enter_kernel_mode_from_config(true);
+        let dialog = app.pending_dialog.as_ref().expect("admin prompt is queued");
+        assert!(matches!(
+            &dialog.action,
+            PendingDialogAction::RestartPrivilegesForKernelMode { use_defaults: true }
+        ));
+    }
+
+    #[test]
+    fn kernel_mode_toggle_requests_single_elevation_prompt_when_not_elevated() {
+        let mut app = App::default();
+        app.elevated = false;
+        app.settings.driver_load_mode = 0;
+        app.settings.standard_driver_use_custom_path = true;
+        app.settings.standard_driver_file = r"C:\drivers\sample.sys".into();
+        app.settings.standard_driver_service = "OpenSysView".into();
+        assert_eq!(
+            app.kernel_mode_toggle_action_with(|| false),
+            KernelModeToggleAction::RequestElevation {
+                use_defaults: false
+            }
+        );
+
+        app.settings.standard_driver_file.clear();
+        assert_eq!(
+            app.kernel_mode_toggle_action_with(|| false),
+            KernelModeToggleAction::RequestElevation { use_defaults: true }
+        );
+
+        app.elevated = true;
+        assert_eq!(
+            app.kernel_mode_toggle_action_with(|| false),
+            KernelModeToggleAction::ConfirmEnter { use_defaults: true }
+        );
+    }
+
+    #[test]
+    fn non_admin_kernel_mode_toggle_shows_only_one_elevation_dialog() {
+        struct Harness {
+            app: App,
+            opened: bool,
+        }
+        impl cpui::App for Harness {
+            fn ui(&mut self, ui: &mut cpui::Ui<'_>) {
+                if self.opened {
+                    return;
+                }
+                self.opened = true;
+                self.app.current_filter_window = ui.window();
+                self.app.request_kernel_mode_toggle_with(ui, || false);
+            }
+        }
+        let mut app = App::default();
+        app.elevated = false;
+        app.kernel_mode = false;
+        app.settings.driver_load_mode = 0;
+        app.settings.standard_driver_use_custom_path = true;
+        app.settings.standard_driver_file = r"C:\drivers\sample.sys".into();
+        app.settings.standard_driver_service = "OpenSysView".into();
+        let Ok(mut target) = cpui::Offscreen::new(800.0, 600.0, 1.0) else {
+            return;
+        };
+        let mut ctx = cpui::Context::new(cpui::Theme::light());
+        let mut harness = Harness { app, opened: false };
+        ctx.frame(&mut target, &mut harness);
+        let dialog = harness
+            .app
+            .pending_dialog
+            .as_ref()
+            .expect("single elevation dialog is queued");
+        assert!(matches!(
+            dialog.action,
+            PendingDialogAction::RestartPrivilegesForKernelMode {
+                use_defaults: false
+            }
+        ));
+        assert!(dialog.confirm);
+    }
+
+    #[test]
+    fn kernel_mode_toggle_skips_enter_confirmation_for_loaded_driver_and_unconfigured_command_mode()
+    {
+        let mut app = App::default();
+        app.elevated = false;
+        app.kernel_mode = true;
+        assert_eq!(
+            app.kernel_mode_toggle_action_with(|| false),
+            KernelModeToggleAction::ExitKernelMode
+        );
+
+        let mut app = App::default();
+        app.kernel_mode = false;
+        assert_eq!(
+            app.kernel_mode_toggle_action_with(|| true),
+            KernelModeToggleAction::Activated
+        );
+
+        let mut app = App::default();
+        app.elevated = false;
+        app.settings.driver_load_mode = 1;
+        app.settings.standard_driver_use_custom_path = true;
+        app.settings.standard_driver_file.clear();
+        assert_eq!(
+            app.kernel_mode_toggle_action_with(|| false),
+            KernelModeToggleAction::OpenDriverSettings
+        );
+
+        app.settings.standard_driver_use_custom_path = false;
+        assert_eq!(
+            app.effective_standard_driver_file()
+                .rsplit(['\\', '/'])
+                .next(),
+            Some("OpenSysView.sys")
+        );
+    }
+
+    fn configured_command_mode_app(elevated: bool) -> App {
+        let mut app = App::default();
+        app.elevated = elevated;
+        app.kernel_mode = false;
+        app.current_filter_window = Window::MAIN;
+        app.settings.driver_load_mode = 1;
+        app.settings.command_load_safety_acknowledged = true;
+        app.settings.standard_driver_use_custom_path = true;
+        app.settings.standard_driver_file = r"C:\drivers\sample.sys".into();
+        app.settings.standard_driver_service = "OpenSysView".into();
+        app.settings.command_load_script = "load {name} {sys}".into();
+        app.settings.command_unload_script = "unload {name}".into();
+        app
+    }
+
+    #[test]
+    fn enabling_command_load_mode_applies_after_confirmation() {
+        let mut app = App::default();
+        app.settings.driver_load_mode = 0;
+        assert_eq!(app.settings.driver_load_mode, 0);
+        app.run_pending_dialog_action(PendingDialogAction::EnableCommandLoadMode);
+        assert_eq!(app.settings.driver_load_mode, 1);
+    }
+
+    #[test]
+    fn command_mode_kernel_toggle_requires_safety_notice_before_loading() {
+        struct Harness {
+            app: App,
+            opened: bool,
+        }
+        impl cpui::App for Harness {
+            fn ui(&mut self, ui: &mut cpui::Ui<'_>) {
+                if self.opened {
+                    return;
+                }
+                self.opened = true;
+                self.app.current_filter_window = ui.window();
+                self.app.request_kernel_mode_toggle_with(ui, || false);
+            }
+        }
+        let app = configured_command_mode_app(true);
+        let Ok(mut target) = cpui::Offscreen::new(800.0, 600.0, 1.0) else {
+            return;
+        };
+        let mut ctx = cpui::Context::new(cpui::Theme::light());
+        let mut harness = Harness { app, opened: false };
+        ctx.frame(&mut target, &mut harness);
+        let dialog = harness
+            .app
+            .pending_dialog
+            .as_ref()
+            .expect("safety notice is shown before command-mode loading");
+        assert_eq!(dialog.title, t!("command_load_safety_title").to_string());
+        assert_eq!(dialog.body, t!("command_load_safety_notice").to_string());
+        assert!(matches!(
+            dialog.action,
+            PendingDialogAction::EnterKernelModeWithCommand { use_defaults: false }
+        ));
+        assert!(dialog.confirm);
+    }
+
+    #[test]
+    fn confirming_command_mode_elevation_continues_to_restart_prompt() {
+        let mut app = configured_command_mode_app(false);
+        app.run_pending_dialog_action(PendingDialogAction::EnterKernelModeWithCommand {
+            use_defaults: false,
+        });
+        let dialog = app
+            .pending_dialog
+            .as_ref()
+            .expect("elevation prompt follows safety confirmation");
+        assert!(matches!(
+            dialog.action,
+            PendingDialogAction::RestartPrivilegesForKernelMode {
+                use_defaults: false
+            }
+        ));
+    }
+
+    #[test]
+    fn canceled_kernel_mode_elevation_prompt_can_be_requested_again() {
+        let mut app = App::default();
+        app.elevated = false;
+        app.current_filter_window = Window::MAIN;
+        assert!(app.request_restart_privileges_prompt_for_kernel_mode(
+            Window::MAIN,
+            "title",
+            "body",
+            false
+        ));
+        let canceled = app.pending_dialog.take().expect("prompt queued");
+        assert!(matches!(
+            canceled.action,
+            PendingDialogAction::RestartPrivilegesForKernelMode {
+                use_defaults: false
+            }
+        ));
+
+        assert!(app.request_restart_privileges_prompt_for_kernel_mode(
+            Window::MAIN,
+            "title",
+            "body",
+            false
+        ));
+        assert!(matches!(
+            app.pending_dialog.as_ref().map(|dialog| &dialog.action),
+            Some(PendingDialogAction::RestartPrivilegesForKernelMode {
+                use_defaults: false
+            })
+        ));
+    }
+
+    #[test]
+    fn privilege_restart_resumes_pending_kernel_mode_entry_once() {
+        let mut app = App::default();
+        app.elevated = true;
+        app.restore_kernel_mode_entry_from_args(&["--kernel-mode=defaults".to_owned()]);
+        let mut calls = Vec::new();
+        app.resume_pending_kernel_mode_entry_with(|_, use_defaults| calls.push(use_defaults));
+        app.resume_pending_kernel_mode_entry_with(|_, use_defaults| calls.push(use_defaults));
+        assert_eq!(calls, vec![true]);
+        assert_eq!(app.pending_kernel_mode_entry, None);
+    }
+
+    #[test]
+    fn enter_kernel_mode_reuses_loaded_driver_before_loading_again() {
+        let mut app = App::default();
+        app.elevated = true;
+        let mut load_called = false;
+        app.enter_kernel_mode_from_config_with(
+            true,
+            || true,
+            |_, _| load_called = true,
+        );
+        assert!(!load_called);
+        assert!(app.kernel_mode);
+        assert!(app.check_state("kernel_mode"));
+
+        let mut app = App::default();
+        app.elevated = true;
+        let mut loaded = None;
+        app.enter_kernel_mode_from_config_with(
+            true,
+            || false,
+            |_, use_defaults| loaded = Some(use_defaults),
+        );
+        assert_eq!(loaded, Some(true));
+        assert!(!app.kernel_mode);
+    }
+
+    #[test]
+    fn pending_kernel_mode_entry_is_dropped_when_not_elevated_or_already_active() {
+        let mut app = App::default();
+        app.elevated = false;
+        app.restore_kernel_mode_entry_from_args(&["--kernel-mode=configured".to_owned()]);
+        let mut calls = Vec::new();
+        app.resume_pending_kernel_mode_entry_with(|_, use_defaults| calls.push(use_defaults));
+        assert!(calls.is_empty());
+        assert_eq!(app.pending_kernel_mode_entry, None);
+
+        let mut app = App::default();
+        app.elevated = true;
+        app.kernel_mode = true;
+        app.restore_kernel_mode_entry_from_args(&["--kernel-mode=configured".to_owned()]);
+        app.resume_pending_kernel_mode_entry_with(|_, use_defaults| calls.push(use_defaults));
+        assert!(calls.is_empty());
+        assert_eq!(app.pending_kernel_mode_entry, None);
+    }
+
+    #[test]
     fn elevated_user_elevation_error_uses_toast_instead_of_prompt() {
         let mut app = App::default();
         app.elevated = true;
@@ -1795,7 +2666,63 @@ mod tests {
             },
         );
         assert!(app.pending_dialog.is_none());
-        assert!(app.toast.is_some());
+        assert!(!app.pending_toast_texts(Window::MAIN).is_empty());
+    }
+
+    #[test]
+    fn loaded_driver_activation_sets_kernel_mode_and_toolbar_check() {
+        let mut app = App::default();
+        app.last_refreshed_kernel = Some(("io".to_owned(), "idt".to_owned()));
+        assert!(!app.kernel_mode);
+        assert!(!app.check_state("kernel_mode"));
+        assert!(app.try_activate_loaded_driver_kernel_mode_with(|| true));
+        assert!(app.kernel_mode);
+        assert!(app.check_state("kernel_mode"));
+        assert!(app.last_refreshed_kernel.is_none());
+        assert!(!app.kernel_exit_pending);
+    }
+
+    #[test]
+    fn failed_loaded_driver_probe_keeps_user_mode() {
+        let mut app = App::default();
+        assert!(!app.try_activate_loaded_driver_kernel_mode_with(|| false));
+        assert!(!app.kernel_mode);
+        assert!(!app.check_state("kernel_mode"));
+    }
+
+    #[test]
+    fn offset_unresolved_user_error_guides_to_offset_settings_page() {
+        let mut app = App::default();
+        app.current_filter_window = Window::MAIN;
+        app.handle_app_error(
+            AppError::Kernel(crate::application::error::KernelError::OffsetUnresolved(
+                "missing snapshot".into(),
+            )),
+            Invocation::User {
+                window: Window::MAIN,
+            },
+        );
+        let dialog = app
+            .pending_dialog
+            .as_ref()
+            .expect("missing offset snapshot dialog");
+        assert!(matches!(
+            dialog.action,
+            PendingDialogAction::OpenOffsetSettings
+        ));
+        app.run_pending_dialog_action(PendingDialogAction::OpenOffsetSettings);
+        assert_eq!(app.settings.tab, 5);
+        assert!(app.pending_open_offset_settings);
+
+        let mut passive = App::default();
+        passive.current_toast_window = Window::MAIN;
+        passive.handle_app_error(
+            AppError::Kernel(crate::application::error::KernelError::OffsetUnresolved(
+                "missing snapshot".into(),
+            )),
+            Invocation::Passive(PassiveOrigin::PageEnter { page: 0 }),
+        );
+        assert!(passive.pending_dialog.is_none());
     }
 
     #[test]

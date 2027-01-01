@@ -246,6 +246,9 @@ fn details_base(details: &ProcessDetails) -> Value {
         "sid": details.security_sid,
         "session": details.security_session,
         "integrity": details.security_integrity,
+        "app_container": details.security_app_container,
+        "elevation_type": details.security_elevation_type,
+        "linked_token": details.security_linked_token,
         "protection": details.process_protection,
         "base_loaded": details.base_loaded,
     })
@@ -278,11 +281,13 @@ pub fn process_details(
         add("basic", &details.basic);
         add("groups", &details.groups);
         add("privileges", &details.privileges);
+        add("claims", &details.claims);
         add("eprocess", &details.eprocess);
     }
     if scope.intersects(ProcessDetailsScope::SECURITY) {
         add("groups", &details.groups);
         add("privileges", &details.privileges);
+        add("claims", &details.claims);
     }
     if scope.contains(ProcessDetailsScope::MODULES) {
         add("modules", &details.modules);
@@ -328,7 +333,22 @@ pub fn process_memory_regions(
     validate_pid(pid)?;
     let cancel = crate::services::background::CancelToken::new();
     let (table, _) =
-        crate::windows::process::process_details::query_memory_cancellable(pid, &cancel);
+        crate::windows::process::process_details::query_memory_cancellable_result(
+            pid,
+            Some(&cancel),
+        )
+        .map_err(ToolError::from)?;
+    Ok(detail_table_page(&table, offset, limit))
+}
+
+pub fn process_vad(
+    pid: u32,
+    offset: Option<u64>,
+    limit: Option<u64>,
+) -> Result<Value, ToolError> {
+    validate_pid(pid)?;
+    let table = crate::windows::process::process_details::query_process_vad_table(pid)
+        .map_err(ToolError::from)?;
     Ok(detail_table_page(&table, offset, limit))
 }
 
@@ -595,6 +615,16 @@ mod tests {
             push_tree_node(root, &mut remaining, &mut truncated, false, &mut out);
         }
         (limit - remaining, truncated)
+    }
+
+    #[test]
+    fn process_vad_returns_paged_rows_for_current_process() {
+        let value = process_vad(std::process::id(), Some(0), Some(5))
+            .expect("current process VAD page");
+        assert!(value["total"].as_u64().unwrap() > 0);
+        assert_eq!(value["columns"].as_array().unwrap().len(), 5);
+        assert!(!value["rows"].as_array().unwrap().is_empty());
+        assert!(value["rows"].as_array().unwrap().len() <= 5);
     }
 
     #[test]

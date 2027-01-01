@@ -4,6 +4,7 @@ pub mod checker;
 pub mod error;
 pub mod files;
 pub mod handle;
+pub mod hosts;
 pub mod kernel;
 pub mod mcp;
 pub mod memory;

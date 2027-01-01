@@ -188,3 +188,108 @@ impl OperationRequest for ReadFileHandleRequest {
         Ok(OperationCompletion::Completed(bytes))
     }
 }
+
+#[derive(Clone, Debug)]
+pub struct GetHandleSecurityRequest {
+    pub pid: u32,
+    pub handle: u64,
+    pub kind: String,
+    pub origin: Option<UiOrigin>,
+}
+
+impl GetHandleSecurityRequest {
+    pub fn new(pid: u32, handle: u64, kind: impl Into<String>) -> Self {
+        Self {
+            pid,
+            handle,
+            kind: kind.into(),
+            origin: None,
+        }
+    }
+
+    pub fn with_origin(mut self, origin: UiOrigin) -> Self {
+        self.origin = Some(origin);
+        self
+    }
+}
+
+impl OperationRequest for GetHandleSecurityRequest {
+    const MODE: OperationMode = OperationMode::Sync;
+    type Output = String;
+
+    fn ui_origin(&self) -> Option<UiOrigin> {
+        self.origin
+    }
+
+    fn validate(&self) -> Result<(), ValidationError> {
+        validate_pid(self.pid)
+    }
+
+    fn execute(
+        self,
+        _ctx: &mut OperationContext<'_>,
+    ) -> Result<OperationCompletion<Self::Output>, AppError> {
+        let sddl = crate::windows::process::process_handles::get_handle_security_sddl(
+            self.pid,
+            self.handle,
+            &self.kind,
+        )?;
+        Ok(OperationCompletion::Completed(sddl))
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct SetHandleSecurityRequest {
+    pub pid: u32,
+    pub handle: u64,
+    pub kind: String,
+    pub sddl: String,
+    pub origin: Option<UiOrigin>,
+}
+
+impl SetHandleSecurityRequest {
+    pub fn new(pid: u32, handle: u64, kind: impl Into<String>, sddl: impl Into<String>) -> Self {
+        Self {
+            pid,
+            handle,
+            kind: kind.into(),
+            sddl: sddl.into(),
+            origin: None,
+        }
+    }
+
+    pub fn with_origin(mut self, origin: UiOrigin) -> Self {
+        self.origin = Some(origin);
+        self
+    }
+}
+
+impl OperationRequest for SetHandleSecurityRequest {
+    const MODE: OperationMode = OperationMode::Sync;
+    type Output = String;
+
+    fn ui_origin(&self) -> Option<UiOrigin> {
+        self.origin
+    }
+
+    fn validate(&self) -> Result<(), ValidationError> {
+        validate_pid(self.pid)?;
+        if self.sddl.trim().is_empty() {
+            return Err(ValidationError::MissingField { field: "sddl" });
+        }
+        Ok(())
+    }
+
+    fn execute(
+        self,
+        _ctx: &mut OperationContext<'_>,
+    ) -> Result<OperationCompletion<Self::Output>, AppError> {
+        let sddl = crate::windows::process::process_handles::set_handle_security_sddl(
+            self.pid,
+            self.handle,
+            &self.kind,
+            &self.sddl,
+        )?;
+        Ok(OperationCompletion::Completed(sddl))
+    }
+}

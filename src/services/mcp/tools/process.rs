@@ -266,6 +266,22 @@ impl McpServer {
         ))
     }
 
+    #[tool(description = "List virtual address descriptors (VADs) of a process")]
+    async fn process_vad(
+        &self,
+        Parameters(params): Parameters<PidPageParams>,
+        ct: CancellationToken,
+    ) -> Result<CallToolResult, ErrorData> {
+        let audit = crate::services::mcp::audit::params(&params);
+        Ok(tool_result(
+            self.inner
+                .run_tool("process_vad", audit, ct, move |_| {
+                    api::process_vad(params.pid, params.offset, params.limit)
+                })
+                .await,
+        ))
+    }
+
     #[tool(description = "Get kernel callback (KCB) entries for a process as an async job")]
     async fn process_kcb_symbols(
         &self,

@@ -82,12 +82,41 @@ pub fn present_error(error: &AppError) -> PresentedError {
             KernelError::ReadOnly => {
                 present(ToastLevel::Warn, "memory_view_read_only", None, false)
             }
+            KernelError::Unsupported => present(
+                ToastLevel::Warn,
+                "ntstatus_desc_not_supported",
+                None,
+                false,
+            ),
+            KernelError::OffsetUnresolved(message) => present(
+                ToastLevel::Warn,
+                "error_offset_unavailable",
+                Some(message.clone()),
+                false,
+            ),
+            KernelError::Timeout => present(
+                ToastLevel::Warn,
+                "error_operation_failed",
+                Some(error.to_string()),
+                false,
+            ),
+            KernelError::AccessDenied => {
+                present(ToastLevel::Warn, "error_access_denied", None, false)
+            }
             KernelError::Protocol(message) => present(
                 ToastLevel::Error,
                 "error_operation_failed",
                 Some(message.clone()),
                 false,
             ),
+            KernelError::VersionMismatch { .. } | KernelError::DriverVersionMismatch { .. } => {
+                present(
+                    ToastLevel::Error,
+                    "error_operation_failed",
+                    Some(error.to_string()),
+                    false,
+                )
+            }
             KernelError::Backend(BackendError::Win32 { code: 5, .. }) => {
                 present(ToastLevel::Warn, "error_access_denied", None, false)
             }
@@ -165,6 +194,7 @@ fn present_backend(error: &BackendError) -> PresentedError {
                 "driver_inf" => "driver_inf_required",
                 "driver_external_exe" => "driver_external_exe_required",
                 "driver_external_driver" => "driver_external_driver_required",
+                "driver_command_script" => "driver_command_script_required",
                 "path" => "path_is_empty",
                 "program" => "failed_to_launch_tool",
                 "port" | "ipv4" | "targets" => "invalid_target_or_port",
@@ -221,6 +251,29 @@ mod tests {
             "error_kernel_mode_required"
         );
         assert_eq!(
+            present_error(&AppError::Kernel(KernelError::Unsupported)).message_key,
+            "ntstatus_desc_not_supported"
+        );
+        assert_eq!(
+            present_error(&AppError::Kernel(KernelError::OffsetUnresolved(
+                "missing snapshot".into()
+            )))
+            .message_key,
+            "error_offset_unavailable"
+        );
+        let mismatch = present_error(&AppError::Kernel(KernelError::VersionMismatch {
+            app: 1,
+            driver: 2,
+        }));
+        assert_eq!(mismatch.level, ToastLevel::Error);
+        assert_eq!(mismatch.message_key, "error_operation_failed");
+        assert!(
+            mismatch
+                .detail
+                .as_deref()
+                .is_some_and(|detail| detail.contains("app=1 driver=2"))
+        );
+        assert_eq!(
             present_error(&AppError::Backend(BackendError::Win32 {
                 api: "test",
                 code: 5
@@ -275,12 +328,16 @@ pub fn format_message(presented: &PresentedError) -> String {
     }
 }
 
-pub fn toast_message(error: &AppError) -> crate::ui::toast::ToastMessage {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PresentedToast {
+    pub level: ToastLevel,
+    pub text: String,
+}
+
+pub fn toast(error: &AppError) -> PresentedToast {
     let presented = present_error(error);
-    let text = format_message(&presented);
-    match presented.level {
-        ToastLevel::Info => crate::ui::toast::ToastMessage::info(text),
-        ToastLevel::Warn => crate::ui::toast::ToastMessage::warn(text),
-        ToastLevel::Error => crate::ui::toast::ToastMessage::error(text),
+    PresentedToast {
+        level: presented.level,
+        text: format_message(&presented),
     }
 }

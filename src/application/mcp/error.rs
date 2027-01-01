@@ -120,7 +120,14 @@ impl ToolError {
             | KernelError::DriverNotConnected
             | KernelError::DriverClosing => Self::kernel_required(error.to_string()),
             KernelError::ReadOnly => Self::new("kernel_read_only", error.to_string()),
+            KernelError::Unsupported => Self::new("kernel_unsupported", error.to_string()),
+            KernelError::OffsetUnresolved(_) => Self::new("offset_unresolved", error.to_string()),
+            KernelError::Timeout => Self::new("kernel_timeout", error.to_string()),
+            KernelError::AccessDenied => Self::access_denied(error.to_string()),
             KernelError::Protocol(_) => Self::new("backend_error", error.to_string()),
+            KernelError::VersionMismatch { .. } | KernelError::DriverVersionMismatch { .. } => {
+                Self::new("kernel_version_mismatch", error.to_string())
+            }
             KernelError::Backend(backend) => Self::from_backend(backend),
         }
     }

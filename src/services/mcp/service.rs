@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 
@@ -28,6 +29,7 @@ pub struct McpStartConfig {
     pub port: u16,
     pub token: String,
     pub allow_remote: bool,
+    pub allow_dangerous_writes: bool,
     pub disabled_tools: Vec<String>,
 }
 
@@ -40,6 +42,7 @@ struct ServiceInner {
     status: Arc<RwLock<McpServiceStatus>>,
     token: Arc<RwLock<String>>,
     disabled_tools: Arc<RwLock<HashSet<String>>>,
+    allow_dangerous_writes: Arc<AtomicBool>,
     control: Mutex<ServiceControl>,
 }
 
@@ -166,6 +169,7 @@ impl McpService {
                 status: Arc::new(RwLock::new(McpServiceStatus::Stopped)),
                 token: Arc::new(RwLock::new(String::new())),
                 disabled_tools: Arc::new(RwLock::new(HashSet::new())),
+                allow_dangerous_writes: Arc::new(AtomicBool::new(false)),
                 control: Mutex::new(ServiceControl {
                     cancel: None,
                     join: None,
@@ -188,6 +192,12 @@ impl McpService {
             .token
             .write()
             .unwrap_or_else(|error| error.into_inner()) = token.to_owned();
+    }
+
+    pub fn set_allow_dangerous_writes(&self, enabled: bool) {
+        self.inner
+            .allow_dangerous_writes
+            .store(enabled, Ordering::Release);
     }
 
     pub fn set_disabled_tools(&self, tools: &[String]) {
@@ -241,7 +251,7 @@ impl McpService {
             .ok_or_else(|| format!("invalid MCP address {addr}: no socket address"))?;
         if !bind_target.ip().is_loopback() && !config.allow_remote {
             return Err(format!(
-                "refusing to bind non-loopback address {addr}; set mcp_allow_remote = true to allow"
+                "refusing to bind non-loopback address {addr}; enable allow remote listening (mcp_allow_remote = true)"
             ));
         }
         let listener = bind_reusable_listener(bind_target).map_err(|error| {
@@ -266,6 +276,7 @@ impl McpService {
         );
 
         self.set_token(&config.token);
+        self.set_allow_dangerous_writes(config.allow_dangerous_writes);
         self.set_disabled_tools(&config.disabled_tools);
         *self
             .inner
@@ -278,6 +289,7 @@ impl McpService {
         let status = self.inner.status.clone();
         let token = self.inner.token.clone();
         let disabled = self.inner.disabled_tools.clone();
+        let allow_dangerous_writes = self.inner.allow_dangerous_writes.clone();
         let thread_status = status.clone();
         let thread_cancel = cancel.clone();
         let spawn_result = std::thread::Builder::new()
@@ -295,7 +307,12 @@ impl McpService {
                         return;
                     }
                 };
-                let inner = Arc::new(McpInner::new(thread_status.clone(), token, disabled));
+                let inner = Arc::new(McpInner::new(
+                    thread_status.clone(),
+                    token,
+                    disabled,
+                    allow_dangerous_writes,
+                ));
                 let config_for_service = {
                     StreamableHttpServerConfig::default()
                         .with_legacy_session_mode(false)
@@ -446,6 +463,7 @@ mod tests {
                 port: 0,
                 token: "test-token".into(),
                 allow_remote: false,
+                allow_dangerous_writes: false,
                 disabled_tools: vec!["disk_info".into()],
             })
             .expect("start MCP service");
@@ -499,6 +517,7 @@ mod tests {
                 port: 0,
                 token: "secret".into(),
                 allow_remote: false,
+                allow_dangerous_writes: false,
                 disabled_tools: Vec::new(),
             })
             .expect("start MCP service");
@@ -539,6 +558,7 @@ mod tool_tests {
                 port: 0,
                 token: "tool-token".into(),
                 allow_remote: false,
+                allow_dangerous_writes: false,
                 disabled_tools: Vec::new(),
             })
             .expect("start MCP service");
@@ -789,6 +809,7 @@ mod tool_tests {
                 port: 0,
                 token: "raw-secret".into(),
                 allow_remote: false,
+                allow_dangerous_writes: false,
                 disabled_tools: Vec::new(),
             })
             .expect("start MCP service");
@@ -816,6 +837,23 @@ mod tool_tests {
         service.stop();
     }
 
+    #[test]
+    fn wildcard_bind_requires_explicit_remote_opt_in() {
+        let service = crate::services::mcp::McpService::new();
+        let error = service
+            .start(crate::services::mcp::McpStartConfig {
+                addr: "0.0.0.0".into(),
+                port: 0,
+                token: "wild-secret".into(),
+                allow_remote: false,
+                allow_dangerous_writes: false,
+                disabled_tools: Vec::new(),
+            })
+            .expect_err("wildcard bind must require allow_remote");
+        assert!(error.contains("mcp_allow_remote = true"), "{error}");
+        assert_eq!(service.status(), crate::services::mcp::McpServiceStatus::Stopped);
+    }
+
     #[tokio::test]
     async fn wildcard_bind_reports_concrete_endpoint_and_accepts_it_as_host() {
         use std::io::{Read, Write};
@@ -826,6 +864,7 @@ mod tool_tests {
                 port: 0,
                 token: "wild-secret".into(),
                 allow_remote: true,
+                allow_dangerous_writes: false,
                 disabled_tools: Vec::new(),
             })
             .expect("start wildcard MCP service");

@@ -1,7 +1,201 @@
 use super::*;
 
+const KERNEL_MONITOR_TICK_MS: u64 = 2000;
+const KERNEL_MONITOR_INTERVAL: Duration = Duration::from_secs(5);
+const KERNEL_MONITOR_INITIAL_BACKOFF: Duration = Duration::from_secs(5);
+const KERNEL_MONITOR_MAX_BACKOFF: Duration = Duration::from_secs(60);
+
+static KERNEL_MONITOR_BACKOFF_MS: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+impl App {
+    pub(super) fn reset_kernel_monitor_backoff(&self) {
+        KERNEL_MONITOR_BACKOFF_MS.store(0, Ordering::Relaxed);
+    }
+
+    fn next_kernel_monitor_backoff() -> Duration {
+        let current = KERNEL_MONITOR_BACKOFF_MS.load(Ordering::Relaxed);
+        let next_ms = if current == 0 {
+            KERNEL_MONITOR_INITIAL_BACKOFF.as_millis() as u64
+        } else {
+            current
+                .saturating_mul(2)
+                .min(KERNEL_MONITOR_MAX_BACKOFF.as_millis() as u64)
+        };
+        KERNEL_MONITOR_BACKOFF_MS.store(next_ms, Ordering::Relaxed);
+        Duration::from_millis(next_ms)
+    }
+
+    fn poll_kernel_driver_monitor(&mut self) {
+        use crate::services::background::{OneShot, OneShotPoll};
+
+        if !self.kernel_mode || self.kernel_exit_pending {
+            Self::stop_ticker(&mut self.kernel_monitor_ticker);
+            self.kernel_monitor_job = None;
+            self.kernel_monitor_last_state = None;
+            self.kernel_monitor_next = None;
+            self.reset_kernel_monitor_backoff();
+            return;
+        }
+        if self.kernel_monitor_ticker.is_none() {
+            if let Some(waker) = self.waker.clone() {
+                self.kernel_monitor_ticker =
+                    Some(Self::spawn_wake_ticker(waker, KERNEL_MONITOR_TICK_MS));
+            }
+        }
+        if let Some(poll) = crate::services::background::poll_slot(&mut self.kernel_monitor_job) {
+            let now = Instant::now();
+            match poll {
+                OneShotPoll::Ready(state) => {
+                    use crate::windows::kernel::driver_control::DriverConnectionState;
+                    let delay = match state {
+                        DriverConnectionState::Connected => {
+                            KERNEL_MONITOR_BACKOFF_MS.store(0, Ordering::Relaxed);
+                            KERNEL_MONITOR_INTERVAL
+                        }
+                        DriverConnectionState::Disconnected
+                        | DriverConnectionState::VersionMismatch => Self::next_kernel_monitor_backoff(),
+                        DriverConnectionState::Connecting
+                        | DriverConnectionState::Closing
+                        | DriverConnectionState::Draining => Duration::from_secs(2),
+                    };
+                    self.kernel_monitor_next = Some(now + delay);
+                    self.apply_kernel_driver_state(state);
+                    if matches!(
+                        state,
+                        DriverConnectionState::Disconnected
+                            | DriverConnectionState::VersionMismatch
+                    ) {
+                        let wake = self.background_wake();
+                        let _ = crate::application::kernel::probe::request_background_probe(
+                            false, wake,
+                        );
+                    }
+                }
+                OneShotPoll::Failed => {
+                    log::warn!("driver connection monitor task failed");
+                    self.kernel_monitor_next =
+                        Some(now + Self::next_kernel_monitor_backoff());
+                }
+                OneShotPoll::Pending => {}
+            }
+        }
+        if self.kernel_monitor_job.is_none() {
+            let now = Instant::now();
+            if self
+                .kernel_monitor_next
+                .is_none_or(|deadline| now >= deadline)
+            {
+                self.kernel_monitor_job = Some(OneShot::spawn(|| {
+                    crate::windows::kernel::driver_control::monitor_connection()
+                }));
+            }
+        }
+    }
+
+    fn poll_kernel_background_jobs(&mut self) {
+        let Some((source, result)) =
+            crate::application::kernel::background::poll_clear_unloaded_driver_cache()
+        else {
+            return;
+        };
+        match result {
+            Ok(()) => {
+                log::info!(
+                    "Cleared unloaded driver cache source={}",
+                    source.label()
+                );
+                self.last_refreshed_kernel = None;
+                self.notify_toast(Some(ToastMessage::info(t!("cache_cleared").to_string())));
+            }
+            Err(error) => {
+                log::error!(
+                    "DriverControl::clear_unloaded_driver_cache({}) failed: {error}",
+                    source.label()
+                );
+                self.notify_toast(Some(ToastMessage::error(format!(
+                    "{}: {error}",
+                    t!("clear_cache")
+                ))));
+            }
+        }
+    }
+
+    fn apply_kernel_driver_state(
+        &mut self,
+        state: crate::windows::kernel::driver_control::DriverConnectionState,
+    ) {
+        use crate::windows::kernel::driver_control::DriverConnectionState;
+
+        if self.kernel_monitor_last_state == Some(state) {
+            return;
+        }
+        let previous = self.kernel_monitor_last_state.replace(state);
+        match state {
+            DriverConnectionState::Connected => {
+                if previous.is_some_and(|previous| previous != state) {
+                    log::info!("driver connection restored; kernel mode remains active");
+                    self.notify_toast(Some(ToastMessage::info(
+                        t!("kernel_driver_reconnected").to_string(),
+                    )));
+                    self.last_refreshed_kernel = None;
+                } else {
+                    log::debug!("driver connection monitor: connected");
+                }
+            }
+            DriverConnectionState::Disconnected => {
+                log::warn!("driver connection lost; background monitor will retry");
+                self.notify_toast(Some(ToastMessage::warn(
+                    t!("kernel_driver_connection_lost").to_string(),
+                )));
+            }
+            DriverConnectionState::VersionMismatch => {
+                log::error!("driver protocol version mismatch; background monitor will retry");
+                self.notify_toast(Some(ToastMessage::error(
+                    t!("kernel_driver_version_mismatch").to_string(),
+                )));
+            }
+            DriverConnectionState::Closing | DriverConnectionState::Draining => {
+                log::debug!("driver connection closing: {state:?}");
+            }
+            DriverConnectionState::Connecting => {
+                log::debug!("driver connection connecting");
+            }
+        }
+    }
+}
+
+impl App {
+    fn kernel_monitor_page_visible(&self) -> bool {
+        if self.page != 1 {
+            return false;
+        }
+        let Some(pane) = self.data.layout.kernel.west_panes.get(self.kernel_tab) else {
+            return false;
+        };
+        if pane.tab != "monitor" {
+            return false;
+        }
+        let index = self.kernel_north.get(self.kernel_tab).copied().unwrap_or(0);
+        pane.north_tabs
+            .get(index)
+            .is_some_and(|tab| matches!(tab.tab.as_str(), "callback" | "intercept"))
+    }
+
+    fn stop_kernel_monitor_if_page_hidden(&mut self) {
+        if self.k_event_session.is_some() && !self.kernel_monitor_page_visible() {
+            if let Some(kind) = self.k_event_session.as_ref().map(|session| session.kind) {
+                self.stop_kernel_event_session(kind);
+            }
+        }
+    }
+}
+
 impl CpuiApp for App {
     fn close_requested(&mut self, window: Window) -> bool {
+        if let Some(kind) = self.k_event_session.as_ref().map(|session| session.kind) {
+            self.stop_kernel_event_session(kind);
+        }
         self.window_save_deadline = None;
         self.traffic_save_deadline = None;
         self.save_traffic_history_blocking();
@@ -34,6 +228,7 @@ impl CpuiApp for App {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         let win = ui.window();
         self.current_filter_window = win;
+        self.current_toast_window = win;
         self.filter_pass = self.filter_pass.wrapping_add(1);
         self.previous_filter_panels
             .insert(win, std::mem::take(&mut self.page_filter_panels));
@@ -51,14 +246,26 @@ impl CpuiApp for App {
                     self.filter_redirect_this_pass = false;
                     self.apply_theme(ui);
                     ui.set_language(language_tag(self.lang));
+                    Self::configure_toast_layout(ui);
                     self.render_window(ui, &mut state);
                     self.apply_page_filter_fallback(ui);
                     self.windows.insert(id, state);
+                    self.drain_window_toasts(ui, win);
                 }
             }
             return;
         }
         self.frame += 1;
+        if self.pending_open_settings {
+            self.pending_open_settings = false;
+            self.settings.tab = 1;
+            self.open_settings(ui);
+        }
+        if self.pending_open_offset_settings {
+            self.pending_open_offset_settings = false;
+            self.settings.tab = 5;
+            self.open_settings(ui);
+        }
         self.page_filter_hosts.clear();
         self.filter_redirect_this_pass = false;
         if let Some(deadline) = self.config_save_deadline {
@@ -74,12 +281,7 @@ impl CpuiApp for App {
             ui.set_title(window_title());
         }
         self.apply_theme(ui);
-        let titlebar_height = crate::ui::theme::spec().titlebar.height;
-        ui.set_toast_position(ToastPosition::TopRight);
-        ui.set_toast_insets(Edges {
-            top: titlebar_height,
-            ..Edges::default()
-        });
+        Self::configure_toast_layout(ui);
         self.setup_tray(ui);
         self.setup_elevated_file_drop(ui);
         let closed: Vec<u64> = self
@@ -120,6 +322,7 @@ impl CpuiApp for App {
                 self.etw_detail_events.remove(&host);
             }
             self.page_dialogs.remove(&Window::named(("win", id)));
+            self.remove_window_toasts(Window::named(("win", id)));
             self.windows.remove(&id);
             self.previous_filter_panels
                 .remove(&Window::named(("win", id)));
@@ -131,6 +334,7 @@ impl CpuiApp for App {
                 self.console_window_id = None;
             }
         }
+        self.prune_orphan_toasts();
         self.handle_file_dialogs(ui);
         self.poll_tool_task();
         self.poll_clean_task();
@@ -147,7 +351,7 @@ impl CpuiApp for App {
         if self.tool_task.is_some() || self.clean_task.is_some() {
             ui.request_repaint_after(std::time::Duration::from_millis(33));
         }
-        if self.etw_monitor.is_some() {
+        if self.etw_monitor.is_some() || self.k_event_session.is_some() {
             ui.request_repaint_after(std::time::Duration::from_millis(50));
         }
         let (window_width, window_height) = ui.window_size();
@@ -176,33 +380,15 @@ impl CpuiApp for App {
         self.render_about_dialog(ui);
         self.render_page_dialog(ui);
         self.render_pending_dialog(ui);
-        if let Some(msg) = self.toast.take() {
-            match msg.level {
-                ToastLevel::Info => {
-                    let (title, description) = toast_display(&msg.text);
-                    let toast = ui.toast(title).primary();
-                    if let Some(description) = description {
-                        toast.description(description);
-                    }
-                }
-                ToastLevel::Warn | ToastLevel::Error => {
-                    let (title, description) = toast_display(&msg.text);
-                    let toast = if msg.level == ToastLevel::Error {
-                        ui.toast(title).danger()
-                    } else {
-                        ui.toast(title).warning()
-                    };
-                    if let Some(description) = description {
-                        toast.description(description);
-                    }
-                }
-            }
-        }
+        self.drain_window_toasts(ui, Window::MAIN);
         self.flush_logs_to_console();
     }
 
     fn update(&mut self, app: &mut AppControl<'_>) {
         if !app.windows().contains(&Window::MAIN) {
+            if let Some(kind) = self.k_event_session.as_ref().map(|session| session.kind) {
+                self.stop_kernel_event_session(kind);
+            }
             app.quit();
             return;
         }
@@ -212,6 +398,7 @@ impl CpuiApp for App {
             app.quit();
             return;
         }
+        self.sync_kernel_mode_with_driver_state();
         self.maybe_auto_start_mcp();
         if !self.pending_close_windows.is_empty() {
             let ids = std::mem::take(&mut self.pending_close_windows);
@@ -221,11 +408,15 @@ impl CpuiApp for App {
             self.save_config();
         }
         self.current_filter_window = Window::MAIN;
+        self.current_toast_window = Window::MAIN;
         self.waker = Some(app.waker());
         if self.wake_callback.is_none() {
             let waker = app.waker();
             self.wake_callback = Some(Arc::new(move || waker.wake()));
         }
+        self.resume_pending_kernel_mode_entry();
+        self.poll_kernel_driver_monitor();
+        self.poll_kernel_background_jobs();
         self.handle_app_messages(app);
         self.start_pending_unlock();
         self.poll_unlock_task();
@@ -238,6 +429,8 @@ impl CpuiApp for App {
         self.poll_data_jobs();
         self.poll_hidden_mode_job();
         self.poll_etw_monitor();
+        self.stop_kernel_monitor_if_page_hidden();
+        self.poll_kernel_event_session();
         if let Some(deadline) = self.window_save_deadline
             && Instant::now() >= deadline
         {
@@ -338,10 +531,10 @@ impl CpuiApp for App {
                 Some(Err(error)) => {
                     self.stop_locator();
                     log::error!("Locator failed: {error}");
-                    self.toast = Some(ToastMessage::error(format!(
+                    self.notify_toast(Some(ToastMessage::error(format!(
                         "{}: {error}",
                         t!("locator_failed")
-                    )));
+                    ))));
                     None
                 }
                 None => None,
@@ -363,7 +556,7 @@ impl CpuiApp for App {
                 }
                 Some(LocateEvent::Cancelled) => {
                     self.stop_locator();
-                    self.toast = Some(ToastMessage::info(t!("window_locator_stopped").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("window_locator_stopped").to_string())));
                 }
                 None => {}
             }
@@ -386,10 +579,10 @@ impl CpuiApp for App {
                     Self::stop_ticker(&mut self.restart_ticker);
                     self.restart = None;
                     log::error!("Privilege restart failed: {error}");
-                    self.toast = Some(ToastMessage::error(format!(
+                    self.notify_toast(Some(ToastMessage::error(format!(
                         "{}: {error}",
                         t!("restart_failed")
-                    )));
+                    ))));
                 }
                 None => {}
             }
@@ -412,11 +605,11 @@ impl CpuiApp for App {
             match result {
                 Ok(report) => {
                     self.apply_scan_report(&report);
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {}",
                         t!("scan_finished"),
                         self.scan_path
-                    )));
+                    ))));
                 }
                 Err(error) => {
                     self.scan_loaded = false;
@@ -424,10 +617,10 @@ impl CpuiApp for App {
                     let detail = crate::application::presenter::format_message(
                         &crate::application::presenter::present_error(&error),
                     );
-                    self.toast = Some(ToastMessage::error(format!(
+                    self.notify_toast(Some(ToastMessage::error(format!(
                         "{}: {detail}",
                         t!("scan_failed")
-                    )));
+                    ))));
                 }
             }
         }
@@ -444,29 +637,28 @@ impl CpuiApp for App {
                         def.rows = table.rows;
                         def.row_class = None;
                     }
-                    self.toast = Some(ToastMessage::info(t!("all_strings_collected").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("all_strings_collected").to_string())));
                 }
                 Err(error) => {
                     log::error!("String collection failed: {error}");
                     let detail = crate::application::presenter::format_message(
                         &crate::application::presenter::present_error(&error),
                     );
-                    self.toast = Some(ToastMessage::error(format!(
+                    self.notify_toast(Some(ToastMessage::error(format!(
                         "{}: {detail}",
                         t!("scan_failed")
-                    )));
+                    ))));
                 }
             }
         }
         if let Some(result) = self.exporter.take() {
             match result {
                 Ok(path) => {
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {}",
                         t!("saved"),
                         path.display()
-                    )))
-                }
+                    ))))}
                 Err(error) => {
                     log::error!("Export save failed: {error}");
                     self.handle_app_error(

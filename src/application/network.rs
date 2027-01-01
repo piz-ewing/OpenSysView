@@ -589,17 +589,21 @@ impl OperationRequest for WfpClearBlocksRequest {
 
 #[derive(Clone, Debug)]
 pub struct NetDispatchRequest {
-    pub host: String,
-    pub cells: Vec<String>,
+    pub table: crate::windows::kernel::driver_control::KernelTable,
+    pub target: crate::application::kernel::commands::NetworkDispatchTarget,
     pub enabled: bool,
     pub origin: Option<UiOrigin>,
 }
 
 impl NetDispatchRequest {
-    pub fn new(host: impl Into<String>, cells: &[String], enabled: bool) -> Self {
+    pub fn new(
+        table: crate::windows::kernel::driver_control::KernelTable,
+        target: crate::application::kernel::commands::NetworkDispatchTarget,
+        enabled: bool,
+    ) -> Self {
         Self {
-            host: host.into(),
-            cells: cells.to_vec(),
+            table,
+            target,
             enabled,
             origin: None,
         }
@@ -615,13 +619,10 @@ impl OperationRequest for NetDispatchRequest {
     }
 
     fn validate(&self) -> Result<(), ValidationError> {
-        if !matches!(
-            self.host.as_str(),
-            "table-afd" | "table-tdx" | "table-nsiproxy" | "table-tcpip"
-        ) {
+        if self.target.driver.trim().is_empty() || self.target.function_code.trim().is_empty() {
             return Err(ValidationError::InvalidField {
-                field: "host",
-                reason: "unsupported dispatch table".into(),
+                field: "dispatch_target",
+                reason: "driver and function code are required".into(),
             });
         }
         Ok(())
@@ -630,7 +631,7 @@ impl OperationRequest for NetDispatchRequest {
     fn execute(self, ctx: &mut OperationContext<'_>) -> Result<OperationCompletion<()>, AppError> {
         ctx.runtime
             .app_mut()
-            .submit_net_dispatch_action_job(&self.host, &self.cells, self.enabled);
+            .submit_net_dispatch_action_job(self.table, self.target, self.enabled);
         Ok(OperationCompletion::Submitted)
     }
 }

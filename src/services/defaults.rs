@@ -59,6 +59,13 @@ pub struct SettingsDefaults {
     pub run_admin: bool,
     pub single_instance: bool,
     pub default_kernel_mode: bool,
+    pub driver_load_mode: usize,
+    pub standard_driver_use_custom_path: bool,
+    pub standard_driver_file: String,
+    pub standard_driver_service: String,
+    pub command_load_script: String,
+    pub command_unload_script: String,
+    pub command_load_safety_acknowledged: bool,
     pub console_float: bool,
     pub debug_pass_blank_context: bool,
     pub table_typing_focus_filter: bool,
@@ -76,6 +83,7 @@ pub struct SettingsDefaults {
     pub mcp_addr: String,
     pub mcp_port: String,
     pub mcp_allow_remote: bool,
+    pub mcp_allow_dangerous_writes: bool,
     #[serde(default)]
     pub mcp_disabled_tools: Vec<String>,
     pub mcp_token: String,
@@ -170,9 +178,10 @@ mod tests {
         assert!(!d.paths.log_dir.is_empty());
         assert!(!d.paths.symbol_cache_dir.is_empty());
         assert!(!d.paths.repo_dir.is_empty());
-        assert!(!d.symbols.microsoft_server.is_empty());
+        assert!(d.symbols.microsoft_server.starts_with("https://"));
         assert!(!d.symbols.cn_mirror_server.is_empty());
-        assert_eq!(d.version, 2);
+        assert!(d.symbols.cn_mirror_server.starts_with("http://"));
+        assert_eq!(d.version, 8);
         assert_eq!(d.appearance.system_color_preset, "default");
         assert!(d.appearance.theme_accent_light.is_empty());
         assert!(d.appearance.theme_hover_dark.is_empty());
@@ -188,4 +197,43 @@ mod tests {
         assert_eq!(d.ui.k_etw_cats, [true; 4]);
         assert!(!d.collect_tree[0].items.is_empty());
     }
+
+    #[test]
+    fn command_load_script_contains_service_load_and_result_exit() {
+        let d = load();
+        let script = &d.settings.command_load_script;
+        let create = script
+            .find("sc create {name}")
+            .expect("load script creates the service");
+        let start = script
+            .find("sc start {name}")
+            .expect("load script starts the service");
+        let ret = script
+            .find("set \"RET=%errorlevel%\"")
+            .expect("load script records sc start result");
+        let exit = script
+            .find("exit /b %RET%")
+            .expect("load script exits with sc start result");
+        assert!(create < start && start < ret && ret < exit);
+        assert!(!d.settings.command_load_safety_acknowledged);
+    }
+
+    #[test]
+    fn command_unload_script_quotes_service_and_waits_for_stopped_before_delete() {
+        let d = load();
+        let script = &d.settings.command_unload_script;
+        let stop = script
+            .find("sc stop \"{name}\"")
+            .expect("unload script stops service");
+        let wait = script.find("STOPPED").expect("unload script waits for STOPPED");
+        let delete = script
+            .find("sc delete \"{name}\"")
+            .expect("unload script deletes service");
+        assert!(stop < wait && wait < delete);
+        assert!(!script.contains("sc stop {name}\nsc delete {name}"));
+        assert!(!script.contains("timeout "));
+        assert!(script.contains("ping -n 2 127.0.0.1"));
+        assert!(script.contains(":delete_service"));
+    }
+
 }

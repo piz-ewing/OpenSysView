@@ -74,10 +74,28 @@ pub enum KernelError {
     DriverClosing,
     #[error("kernel operation is read-only")]
     ReadOnly,
+    #[error("kernel operation is not supported by the current driver")]
+    Unsupported,
+    #[error("kernel offset resolution incomplete: {0}")]
+    OffsetUnresolved(String),
+    #[error("kernel request timed out")]
+    Timeout,
+    #[error("kernel access denied")]
+    AccessDenied,
     #[error("kernel response is malformed: {0}")]
     Protocol(String),
+    #[error("driver protocol version mismatch: app={app} driver={driver}")]
+    VersionMismatch { app: u32, driver: u32 },
+    #[error("driver version mismatch: app={app:#x} driver={driver:#x}")]
+    DriverVersionMismatch { app: u32, driver: u32 },
     #[error(transparent)]
     Backend(#[from] BackendError),
+}
+
+impl KernelError {
+    pub fn is_connection_lost(&self) -> bool {
+        matches!(self, Self::DriverNotConnected | Self::DriverClosing)
+    }
 }
 
 #[derive(Debug, thiserror::Error)]

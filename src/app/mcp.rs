@@ -29,6 +29,7 @@ impl super::App {
             port,
             token: self.settings.mcp_token.clone(),
             allow_remote: self.settings.mcp_allow_remote,
+            allow_dangerous_writes: self.settings.mcp_allow_dangerous_writes,
             disabled_tools: self.settings.mcp_disabled_tools.clone(),
         };
         self.mcp_service
@@ -38,6 +39,14 @@ impl super::App {
 
     pub(crate) fn stop_mcp_service(&mut self) {
         self.mcp_service.stop();
+    }
+
+    pub(crate) fn set_mcp_dangerous_writes(&mut self, enabled: bool) -> Result<(), AppError> {
+        // Application-layer MCP policy only; the kernel exposes mechanisms.
+        self.settings.mcp_allow_dangerous_writes = enabled;
+        self.mcp_service.set_allow_dangerous_writes(enabled);
+        self.save_config();
+        Ok(())
     }
 
     pub(crate) fn regenerate_mcp_token(&mut self) -> Result<String, AppError> {

@@ -48,9 +48,11 @@ use crate::windows::system::pe_resources::ResourceKey;
 use crate::windows::system::window::{cascade_step_logical, primary_work_area_logical};
 
 mod jobs;
+pub(crate) mod kernel_adapter;
 mod mcp;
 mod operations;
 mod state;
+mod toast;
 mod update;
 mod window_state;
 
@@ -199,8 +201,21 @@ impl NavLocation {
 
 pub enum PendingDialogAction {
     RestartPrivileges,
+    RestartPrivilegesForKernelMode {
+        use_defaults: bool,
+    },
     RestartAppearance,
     ResetConfig,
+    EnterKernelMode {
+        use_defaults: bool,
+    },
+    EnterKernelModeWithCommand {
+        use_defaults: bool,
+    },
+    EnableCommandLoadMode,
+    ExitKernelMode,
+    OpenDriverSettings,
+    OpenOffsetSettings,
     DeleteEnvironmentVariable {
         pid: u32,
         name: String,
@@ -243,6 +258,10 @@ pub enum PendingDialogAction {
     DefenderTempDisable,
     DefenderPermanentDisable,
     DefenderRestore,
+    RemoveObjectCallback {
+        handle: String,
+        entry: String,
+    },
     DeleteRoute {
         destination: String,
         mask: String,
@@ -299,6 +318,39 @@ pub enum BackgroundFileKind {
 pub struct BackgroundFileJob {
     job: crate::services::background::OneShot<Result<String, crate::application::error::AppError>>,
     kind: BackgroundFileKind,
+    /// 发起该后台任务的窗口；窗口关闭后结果提示回退到主窗口。
+    window: Window,
+}
+
+/// 全局控制台的输出行过滤条件（由 `| grep ...` 管道生成）。
+#[derive(Clone, Debug)]
+pub struct ConsoleLineFilter {
+    regex: regex::Regex,
+    invert: bool,
+}
+
+impl ConsoleLineFilter {
+    pub fn new(
+        pattern: &str,
+        ignore_case: bool,
+        invert: bool,
+        fixed: bool,
+    ) -> Result<Self, String> {
+        let source = if fixed {
+            regex::escape(pattern)
+        } else {
+            pattern.to_owned()
+        };
+        let regex = regex::RegexBuilder::new(&source)
+            .case_insensitive(ignore_case)
+            .build()
+            .map_err(|error| error.to_string())?;
+        Ok(Self { regex, invert })
+    }
+
+    pub fn matches(&self, line: &str) -> bool {
+        self.regex.is_match(line) != self.invert
+    }
 }
 
 /// 全局控制台的异步命令任务，完成后把输出行回填到 console_output。
@@ -306,6 +358,7 @@ pub struct ConsoleJob {
     pub job: crate::services::background::OneShot<
         Result<Vec<String>, crate::application::error::AppError>,
     >,
+    pub filters: Vec<ConsoleLineFilter>,
 }
 
 struct WakeTickerEntry {
@@ -425,7 +478,10 @@ pub enum ScanDumpSource {
 pub struct App {
     pub data: Data,
     pub icons: Icons,
-    pub toast: Option<ToastMessage>,
+    /// 按窗口收集的待显示 toast；各窗口渲染后自行消费，避免提示串到主窗口。
+    pub(crate) pending_toasts: HashMap<Window, VecDeque<ToastMessage>>,
+    /// 当前 `notify_toast` 的目标窗口：UI 渲染期间为正在渲染的窗口，后台轮询期间为结果来源窗口或主窗口。
+    pub(crate) current_toast_window: Window,
     pub pending_dialog: Option<PendingDialog>,
     pub admin_hint: AdminHintState,
     pub(crate) active_invocation: Option<crate::application::operation::Invocation>,
@@ -495,6 +551,7 @@ pub struct App {
     pub console_history: Vec<String>,
     pub console_hist_idx: Option<usize>,
     pub console_jobs: Vec<ConsoleJob>,
+    pub console_pending_filters: Vec<ConsoleLineFilter>,
     pub quit_requested: bool,
     pub console_height: f32,
     pub console_window_id: Option<u64>,
@@ -596,9 +653,8 @@ pub struct App {
     pub k_service: String,
     pub k_inf: String,
     pub k_hwid: String,
-    pub k_external_exe: String,
-    pub k_external_args: String,
-    pub k_external_driver: String,
+    pub k_standard_driver_file: String,
+    pub k_standard_driver_service: String,
     pub k_search_start: String,
     pub k_search_end: String,
     pub k_search_type: usize,
@@ -613,6 +669,18 @@ pub struct App {
     pub k_search_pid_list: String,
     pub k_mem: MemRwState,
     pub k_mem_pool: [bool; 3],
+    pub k_addr_pid: String,
+    pub k_addr_input: String,
+    pub k_addr_status: String,
+    pub k_addr_summary: Option<crate::domain::process_details::DetailTable>,
+    pub k_addr_job: Option<
+        crate::services::background::OneShot<
+            Result<
+                crate::windows::kernel::address_translation::TranslationReport,
+                crate::application::error::KernelError,
+            >,
+        >,
+    >,
     pub k_ioctl_code: String,
     pub k_hosts_text: String,
     pub k_hosts_regex: bool,
@@ -629,7 +697,7 @@ pub struct App {
     pub k_hosts_write_job: Option<
         crate::services::background::OneShot<
             Result<
-                crate::ui::pages::kernel::HostsWriteOutcome,
+                crate::application::hosts::HostsFileOutcome,
                 crate::application::error::AppError,
             >,
         >,
@@ -675,6 +743,9 @@ pub struct App {
     pub etw_event_seq: u64,
     pub k_cb_rules: Vec<MonitorRule>,
     pub k_int_rules: Vec<MonitorRule>,
+    pub k_event_session: Option<crate::windows::kernel::kernel_monitor::KernelMonitorSession>,
+    pub k_event_dropped: u64,
+    pub k_event_coalesced: u64,
     pub etw_monitor: Option<crate::windows::kernel::etw_monitor::EtwMonitorSession>,
     pub k_net_stats: bool,
     pub port_filter_v4: bool,
@@ -787,6 +858,8 @@ pub struct App {
         Option<std::sync::Arc<crate::services::signature::SignatureBatchProgress>>,
     pub signature_verify_context: Option<SignatureVerifyContext>,
     pub signature_verify_single: Option<String>,
+    /// 发起签名校验的窗口；结果 toast 回到该窗口，窗口已关闭时回退主窗口。
+    pub signature_verify_window: Window,
     pub auto_signature_job:
         Option<crate::services::background::OneShot<Vec<signature::SignatureBatchItem>>>,
     pub auto_signature_context: Option<SignatureVerifyContext>,
@@ -892,6 +965,22 @@ pub struct App {
 
     pub settings: SettingsState,
     pub(crate) settings_snapshot: Option<SettingsState>,
+    pub offset_status_state: std::sync::Arc<
+        std::sync::Mutex<crate::windows::kernel::offsets::status::OffsetStatusUiState>,
+    >,
+    pub baseline_job:
+        Option<crate::services::background::OneShot<Result<String, String>>>,
+    pub offset_update_job: Option<
+        crate::services::background::OneShot<
+            Result<
+                crate::windows::kernel::offsets::builtin::SnapshotUpdateOutcome,
+                String,
+            >,
+        >,
+    >,
+    pub offset_update_progress:
+        std::sync::Arc<std::sync::Mutex<crate::windows::kernel::offsets::builtin::SnapshotUpdateProgress>>,
+    pub offset_status_loaded: bool,
     pub mcp_service: crate::services::mcp::McpService,
     pub(crate) mcp_auto_attempted: bool,
     pub appearance_font_active: usize,
@@ -905,7 +994,9 @@ pub struct App {
     >,
     pub instance_guard: Option<crate::windows::system::instance::InstanceGuard>,
     pub pending_unlock_path: Option<String>,
+    pub(crate) pending_unlock_window: Window,
     pub unlock_task: Option<UnlockTask>,
+    pub(crate) unlock_task_window: Window,
     pub config_path: PathBuf,
     pub exporter: Exporter,
     pub pending_export: Option<(Vec<String>, Vec<Vec<String>>)>,
@@ -923,6 +1014,21 @@ pub struct App {
     // 日志 / 定位 / 权限切换
     pub log_cursor: u64,
     pub elevated: bool,
+    pub kernel_mode: bool,
+    pub pending_kernel_mode_entry: Option<bool>,
+    pub startup_driver_checked: bool,
+    pub kernel_exit_pending: bool,
+    pub kernel_monitor_ticker: Option<Arc<AtomicBool>>,
+    pub kernel_monitor_job: Option<
+        crate::services::background::OneShot<
+            crate::windows::kernel::driver_control::DriverConnectionState,
+        >,
+    >,
+    pub kernel_monitor_last_state:
+        Option<crate::windows::kernel::driver_control::DriverConnectionState>,
+    pub kernel_monitor_next: Option<Instant>,
+    pub pending_open_settings: bool,
+    pub pending_open_offset_settings: bool,
     pub waker: Option<Waker>,
     wake_callback: Option<Wake>,
     pub locator: Option<Locator>,

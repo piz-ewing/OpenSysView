@@ -2,6 +2,22 @@
 
 use super::*;
 
+fn kernel_table_row_classes(rows: &[Vec<String>]) -> Option<serde_json::Value> {
+    let mut classes = serde_json::Map::new();
+    for (index, row) in rows.iter().enumerate() {
+        if row
+            .iter()
+            .any(|cell| cell.trim_start().starts_with('!'))
+        {
+            classes.insert(
+                index.to_string(),
+                serde_json::Value::String("row-red".to_owned()),
+            );
+        }
+    }
+    (!classes.is_empty()).then_some(serde_json::Value::Object(classes))
+}
+
 fn kernel_symbol_table_for_table_key(
     key: &str,
 ) -> Option<crate::services::background::KernelSymbolTable> {
@@ -17,8 +33,27 @@ fn kernel_symbol_table_for_table_key(
         "tdx" => Some(Sym::NetDispatch(KernelTable::Tdx)),
         "nsiproxy" => Some(Sym::NetDispatch(KernelTable::NsiProxy)),
         "tcpip" => Some(Sym::NetDispatch(KernelTable::Tcpip)),
+        "ssdt" => Some(Sym::Ssdt),
+        "shadowSsdt" => Some(Sym::ShadowSsdt),
         "ndis" => Some(Sym::Ndis),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod kernel_table_row_class_tests {
+    use super::*;
+
+    #[test]
+    fn kernel_table_anomaly_rows_are_marked_red() {
+        let rows = vec![
+            vec!["IRP_MJ_CREATE".into(), "0x1".into(), "-".into(), "-".into(), "-".into(), "! outside module .text; Example".into()],
+            vec!["IRP_MJ_CLOSE".into(), "0x2".into(), "-".into(), "-".into(), "-".into(), "Example Driver".into()],
+        ];
+        let classes = kernel_table_row_classes(&rows).expect("anomaly class map");
+        let object = classes.as_object().unwrap();
+        assert_eq!(object.len(), 1);
+        assert_eq!(object.get("0").and_then(|value| value.as_str()), Some("row-red"));
     }
 }
 
@@ -353,7 +388,11 @@ impl App {
         cells: &[String],
         enabled: bool,
     ) {
-        let request = crate::application::network::NetDispatchRequest::new(host, cells, enabled);
+        let Some(table) = crate::application::kernel::actions::dispatch_table_for_host(host) else {
+            return;
+        };
+        let target = super::kernel_adapter::network_dispatch_target(cells);
+        let request = crate::application::network::NetDispatchRequest::new(table, target, enabled);
         let _ = self.execute_user(Ok(request));
     }
 
@@ -377,7 +416,20 @@ impl App {
         cells: &[String],
         action: crate::windows::kernel::driver_control::NotifyAction,
     ) {
-        let request = crate::application::kernel::NotifyActionRequest::new(cells, action);
+        match super::kernel_adapter::notify_action_payload(action, cells) {
+            Ok(payload) => self.submit_notify_action_payload(action, payload),
+            Err(error) => {
+                self.notify_toast(Some(ToastMessage::error(error.to_string())));
+            }
+        }
+    }
+
+    pub(crate) fn submit_notify_action_payload(
+        &mut self,
+        action: crate::windows::kernel::driver_control::NotifyAction,
+        payload: crate::application::kernel::commands::NotifyActionPayload,
+    ) {
+        let request = crate::application::kernel::NotifyActionRequest::new(action, payload);
         let _ = self.execute_user(Ok(request));
     }
 
@@ -386,7 +438,8 @@ impl App {
         cells: &[String],
         kind: crate::windows::kernel::driver_control::GuiHookKind,
     ) {
-        let request = crate::application::kernel::RemoveGuiHookRequest::new(cells, kind);
+        let spec = super::kernel_adapter::gui_hook_spec(kind, cells);
+        let request = crate::application::kernel::RemoveGuiHookRequest::new(spec);
         let _ = self.execute_user(Ok(request));
     }
 
@@ -404,10 +457,10 @@ impl App {
     pub(crate) fn kernel_mode_action(
         &mut self,
         action: crate::windows::kernel::driver_control::KernelAction,
-        target: &str,
+        target: crate::windows::kernel::driver_control::KernelActionTarget,
     ) -> bool {
         let request =
-            crate::application::kernel::KernelActionRequest::new(action, target.to_owned())
+            crate::application::kernel::KernelActionRequest::new(action, target)
                 .with_origin(crate::application::operation::UiOrigin {
                     page: "kernel",
                     entry: "action",
@@ -423,40 +476,23 @@ impl App {
     /// 提交系统回调页的内核操作；实际 IOCTL 由 `DriverControl` 实现，当前 stub 返回权限错误。
     pub(crate) fn submit_net_dispatch_action_job(
         &mut self,
-        host: &str,
-        cells: &[String],
+        table: crate::windows::kernel::driver_control::KernelTable,
+        target: crate::application::kernel::commands::NetworkDispatchTarget,
         enabled: bool,
     ) {
         use crate::application::kernel::actions;
         use crate::services::background::{DataJobKey, DataJobValue};
-        let Some(table) = actions::dispatch_table_for_host(host) else {
-            return;
-        };
-        let function_code = cells
-            .get(0)
-            .map(|value| value.trim())
-            .unwrap_or("")
-            .to_owned();
-        let driver = cells
-            .get(2)
-            .map(|value| value.trim())
-            .unwrap_or("")
-            .to_owned();
         let label = if enabled {
             "启用派遣函数"
         } else {
             "禁用派遣函数"
         };
-        let fields = cells.to_vec();
+        let detail = target.detail();
         self.submit_data_job(
             DataJobKey::NetDispatch(table, enabled),
             move || {
-                actions::apply_network_dispatch(table, &fields, enabled)
-                    .map(|()| {
-                        DataJobValue::NotifyActionDone(format!(
-                            "{label}: {driver} / {function_code}"
-                        ))
-                    })
+                actions::apply_network_dispatch(table, &target, enabled)
+                    .map(|()| DataJobValue::NotifyActionDone(format!("{label}: {detail}")))
                     .map_err(crate::application::error::AppError::from)
             },
             true,
@@ -518,55 +554,22 @@ impl App {
 
     pub(crate) fn submit_notify_action_job(
         &mut self,
-        cells: &[String],
         action: crate::windows::kernel::driver_control::NotifyAction,
+        payload: crate::application::kernel::commands::NotifyActionPayload,
     ) {
         use crate::application::kernel::actions;
         use crate::services::background::{DataJobKey, DataJobValue};
-        use crate::windows::kernel::driver_control::NotifyAction;
-        let params = crate::domain::validation::ActionParams::new(cells);
-        let cell = |index: usize| params.cell(index).to_owned();
         let action_label = action.label();
-        let join_detail = |values: &[&str]| {
-            values
-                .iter()
-                .map(|value| value.trim())
-                .filter(|value| !value.is_empty() && *value != "-")
-                .collect::<Vec<_>>()
-                .join(" / ")
-        };
-        let detail = match action {
-            NotifyAction::RemoveCallback
-            | NotifyAction::RemoveDebugCallback
-            | NotifyAction::RemoveExceptionCallback
-            | NotifyAction::DisableCallback
-            | NotifyAction::EnableCallback => {
-                let entry = cell(0);
-                let kind = cell(1);
-                join_detail(&[&entry, &kind])
-            }
-            NotifyAction::DeleteFilter => cell(0),
-            NotifyAction::DisableMinifilter | NotifyAction::EnableMinifilter => cell(0),
-            NotifyAction::RemoveTimer => {
-                let entry = cell(0);
-                let timer = cell(6);
-                join_detail(&[&entry, &timer])
-            }
-            NotifyAction::RemoveHotkey => cell(2),
-            NotifyAction::DisableWfpCallout
-            | NotifyAction::EnableWfpCallout
-            | NotifyAction::DeleteWfpCallout => join_detail(&[&cell(0), &cell(1)]),
-        };
+        let detail = payload.detail(action);
         let detail = if detail.is_empty() {
             "未提供目标".to_owned()
         } else {
             detail
         };
-        let fields = cells.to_vec();
         self.submit_data_job(
             DataJobKey::NotifyAction(action),
             move || {
-                actions::apply_notify_action(action, &fields)
+                actions::apply_notify_action(action, &payload)
                     .map(|()| DataJobValue::NotifyActionDone(format!("{action_label}: {detail}")))
                     .map_err(crate::application::error::AppError::from)
             },
@@ -577,27 +580,12 @@ impl App {
     /// 提交 GUI 钩子表的内核操作（移除钩子）；实际 IOCTL 由 DriverControl 实现。
     pub(crate) fn submit_remove_gui_hook_job(
         &mut self,
-        cells: &[String],
-        kind: crate::windows::kernel::driver_control::GuiHookKind,
+        spec: crate::application::kernel::commands::GuiHookSpec,
     ) {
         use crate::application::kernel::actions;
         use crate::services::background::{DataJobKey, DataJobValue};
-        let fields = cells.to_vec();
-        let handle = cells.first().map(|value| value.trim()).unwrap_or("");
-        let module_col = match kind {
-            crate::windows::kernel::driver_control::GuiHookKind::Message
-            | crate::windows::kernel::driver_control::GuiHookKind::WindowTimer => 4,
-            crate::windows::kernel::driver_control::GuiHookKind::Event => 5,
-        };
-        let module = cells
-            .get(module_col)
-            .map(|value| value.trim())
-            .unwrap_or("");
-        let detail = [handle, module]
-            .into_iter()
-            .filter(|value| !value.is_empty() && *value != "-")
-            .collect::<Vec<_>>()
-            .join(" / ");
+        let kind = spec.kind;
+        let detail = spec.detail();
         let detail = if detail.is_empty() {
             "未提供目标".to_owned()
         } else {
@@ -606,7 +594,7 @@ impl App {
         self.submit_data_job(
             DataJobKey::GuiHookAction(kind),
             move || {
-                actions::apply_remove_gui_hook(kind, &fields)
+                actions::apply_remove_gui_hook(&spec)
                     .map(|()| DataJobValue::GuiHookActionDone(format!("移除钩子: {detail}")))
                     .map_err(crate::application::error::AppError::from)
             },
@@ -624,7 +612,7 @@ impl App {
         use crate::services::background::{DataJobKey, DataJobValue};
         let key = DataJobKey::KernelTableSymbols(table, address);
         if self.data_jobs.is_pending(&key) {
-            self.toast = Some(ToastMessage::info(t!("memrw_symbols_loading").to_string()));
+            self.notify_toast(Some(ToastMessage::info(t!("memrw_symbols_loading").to_string())));
             return;
         }
         let path_hint = path_hint.trim().to_owned();
@@ -644,7 +632,7 @@ impl App {
             },
             false,
         );
-        self.toast = Some(ToastMessage::info(t!("memrw_symbols_loading").to_string()));
+        self.notify_toast(Some(ToastMessage::info(t!("memrw_symbols_loading").to_string())));
     }
 
     /// 进入包含内核地址的列表时，仅从本地 PDB 缓存弱加载符号，不触发下载。
@@ -656,15 +644,12 @@ impl App {
         let Some(def) = self.data.tables.get(table.table_key()) else {
             return;
         };
-        let address_col = table.address_column();
         let path_col = table.path_column();
         let entries: Vec<(u64, String)> = def
             .rows
             .iter()
             .filter_map(|row| {
-                let address = row
-                    .get(address_col)
-                    .and_then(|value| crate::domain::common::parse_hex_u64(value.trim()))?;
+                let address = table.primary_address(row)?;
                 if address < 0x10000 {
                     return None;
                 }
@@ -708,16 +693,12 @@ impl App {
             return 0;
         };
         let symbol_col = table.symbol_column();
-        let address_col = table.address_column();
         let mut resolved = 0usize;
         for row in &mut def.rows {
-            let Some(address) = row
-                .get(address_col)
-                .and_then(|value| crate::domain::common::parse_hex_u64(value.trim()))
+            let Some((_, name)) = symbols
+                .iter()
+                .find(|(address, _)| table.row_matches_address(row, *address))
             else {
-                continue;
-            };
-            let Some((_, name)) = symbols.iter().find(|(addr, _)| *addr == address) else {
                 continue;
             };
             if row.len() <= symbol_col {
@@ -779,13 +760,8 @@ impl App {
             && let Some(def) = self.data.table_mut(table.table_key())
         {
             let symbol_col = table.symbol_column();
-            let address_col = table.address_column();
             for row in &mut def.rows {
-                if row
-                    .get(address_col)
-                    .and_then(|value| crate::domain::common::parse_hex_u64(value.trim()))
-                    == Some(address)
-                {
+                if table.row_matches_address(row, address) {
                     if row.len() <= symbol_col {
                         row.resize(symbol_col + 1, String::new());
                     }
@@ -796,9 +772,9 @@ impl App {
         }
         if resolved > 0 {
             log::info!("符号加载完成");
-            self.toast = Some(ToastMessage::info(
+            self.notify_toast(Some(ToastMessage::info(
                 t!("memrw_symbols_loaded", count = resolved).to_string(),
-            ));
+            )));
         } else {
             let error = result
                 .errors
@@ -806,10 +782,78 @@ impl App {
                 .cloned()
                 .unwrap_or_else(|| "未找到符号".to_owned());
             log::error!("加载符号失败：{error}");
-            self.toast = Some(ToastMessage::error(
+            self.notify_toast(Some(ToastMessage::error(
                 t!("memrw_symbols_failed", error = error.as_str()).to_string(),
-            ));
+            )));
         }
+    }
+
+    pub(crate) fn submit_hosts_read_job(&mut self, label: String, path: String) {
+        use crate::services::background::OneShot;
+        let wake = self.background_wake();
+        self.k_hosts_loading_label = Some(label.clone());
+        self.k_hosts_read_job = Some(OneShot::spawn_wake_optional(
+            move || {
+                let result = std::fs::read_to_string(&path)
+                    .map_err(|error| crate::application::error::AppError::io(
+                        "read hosts file",
+                        error,
+                    ));
+                (label, result)
+            },
+            wake,
+        ));
+    }
+
+    pub(crate) fn submit_hosts_write_job(
+        &mut self,
+        path: String,
+        content: String,
+        backup_name: Option<String>,
+    ) {
+        use crate::application::error::AppError;
+        use crate::application::hosts::HostsFileOutcome;
+        use crate::services::background::OneShot;
+        let wake = self.background_wake();
+        let path = std::path::PathBuf::from(path);
+        self.k_hosts_write_job = Some(OneShot::spawn_wake_optional(
+            move || match backup_name {
+                Some(name) => crate::services::atomic_file::atomic_write(
+                    &path,
+                    content.as_bytes(),
+                )
+                .map(|()| HostsFileOutcome::BackedUp {
+                    name,
+                    path: path.clone(),
+                })
+                .map_err(|error| AppError::io("backup hosts file", error)),
+                None => crate::services::atomic_file::atomic_write(
+                    &path,
+                    content.as_bytes(),
+                )
+                .map(|()| HostsFileOutcome::Saved(path.clone()))
+                .map_err(|error| AppError::io("write hosts file", error)),
+            },
+            wake,
+        ));
+    }
+
+    pub(crate) fn submit_hosts_delete_job(&mut self, path: String, name: String) {
+        use crate::application::error::AppError;
+        use crate::application::hosts::HostsFileOutcome;
+        use crate::services::background::OneShot;
+        let wake = self.background_wake();
+        let path = std::path::PathBuf::from(path);
+        self.k_hosts_write_job = Some(OneShot::spawn_wake_optional(
+            move || match std::fs::remove_file(&path) {
+                Ok(()) => Ok(HostsFileOutcome::Deleted { name, path }),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    Ok(HostsFileOutcome::Deleted { name, path })
+                }
+                Err(error) => Err(AppError::io("delete hosts backup", error)),
+            },
+            wake,
+        ));
     }
 
     pub(crate) fn background_wake(&self) -> Option<Wake> {
@@ -991,6 +1035,7 @@ impl App {
                 wake,
             ),
             kind,
+            window: self.current_invocation_window(),
         });
     }
 
@@ -1010,6 +1055,7 @@ impl App {
                 wake,
             ),
             kind,
+            window: self.current_invocation_window(),
         });
     }
 
@@ -1018,6 +1064,8 @@ impl App {
         let Some(mut pending) = self.background_file_job.take() else {
             return;
         };
+        let previous_toast_window = self.current_toast_window;
+        self.current_toast_window = self.live_toast_window(pending.window);
         match pending.job.poll() {
             OneShotPoll::Pending => self.background_file_job = Some(pending),
             OneShotPoll::Ready(Ok(result)) => match pending.kind {
@@ -1028,23 +1076,23 @@ impl App {
                         self.collect_history =
                             std::sync::Arc::new(crate::services::system::scan_report_history());
                     }
-                    self.toast = Some(ToastMessage::info(format!("{}: {result}", t!("exported"))));
+                    self.notify_toast(Some(ToastMessage::info(format!("{}: {result}", t!("exported")))));
                 }
                 BackgroundFileKind::Dump => {
                     log::info!("Created dump");
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {result}",
                         t!("dump_created")
-                    )));
+                    ))));
                 }
                 BackgroundFileKind::Inject => {
                     let message = format!("{}: {result}", t!("inject_dll_success"));
                     log::info!("{message}");
-                    self.toast = Some(ToastMessage::info(message));
+                    self.notify_toast(Some(ToastMessage::info(message)));
                 }
                 BackgroundFileKind::ModifyIcon => {
                     log::info!("Replaced icon group");
-                    self.toast = Some(ToastMessage::info(t!("done").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("done").to_string())));
                     self.request_scan();
                 }
             },
@@ -1077,14 +1125,15 @@ impl App {
                     );
                     let message = format!("{title}: {detail}");
                     log::error!("{message}");
-                    self.toast = Some(ToastMessage::error(message));
+                    self.notify_toast(Some(ToastMessage::error(message)));
                 }
             }
             OneShotPoll::Failed => {
                 log::error!("Background file task failed");
-                self.toast = Some(ToastMessage::error(t!("export_failed").to_string()));
+                self.notify_toast(Some(ToastMessage::error(t!("export_failed").to_string())));
             }
         }
+        self.current_toast_window = previous_toast_window;
     }
 
     pub(super) fn poll_signature_verify_job(&mut self) {
@@ -1092,6 +1141,8 @@ impl App {
         let Some(mut job) = self.signature_verify_job.take() else {
             return;
         };
+        let previous_toast_window = self.current_toast_window;
+        self.current_toast_window = self.live_toast_window(self.signature_verify_window);
         match job.poll() {
             OneShotPoll::Pending => self.signature_verify_job = Some(job),
             OneShotPoll::Ready(results) => {
@@ -1128,43 +1179,43 @@ impl App {
                             .or(item.result.error)
                             .unwrap_or_else(|| label.to_owned());
                         let message = format!("{}: {label} · {detail}", t!("verify_signature"));
-                        self.toast =
-                            Some(if item.result.status == signature::SignatureStatus::Valid {
+                        self.notify_toast(Some(if item.result.status == signature::SignatureStatus::Valid {
                                 ToastMessage::info(message)
                             } else {
                                 ToastMessage::error(message)
-                            });
+                            }));
                     } else if cancelled {
-                        self.toast = Some(ToastMessage::warn(format!(
+                        self.notify_toast(Some(ToastMessage::warn(format!(
                             "{}: {}",
                             t!("verify_signature"),
                             t!("cancel")
-                        )));
+                        ))));
                     }
                 } else if cancelled {
-                    self.toast = Some(ToastMessage::warn(format!(
+                    self.notify_toast(Some(ToastMessage::warn(format!(
                         "{}: {}/{}",
                         t!("signature_verification_cancelled"),
                         results.len(),
                         snapshot_total
-                    )));
+                    ))));
                 } else {
                     let count = results.len();
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {count}",
                         t!("signature_verification_complete")
-                    )));
+                    ))));
                 }
             }
             OneShotPoll::Failed => {
                 self.signature_verify_progress = None;
                 self.signature_verify_context = None;
                 self.signature_verify_single = None;
-                self.toast = Some(ToastMessage::error(
+                self.notify_toast(Some(ToastMessage::error(
                     "signature verification failed".to_owned(),
-                ));
+                )));
             }
         }
+        self.current_toast_window = previous_toast_window;
     }
 
     pub(crate) fn submit_signature_verification_job(
@@ -1208,6 +1259,7 @@ impl App {
         context: SignatureVerifyContext,
     ) {
         let wake = self.background_wake();
+        self.signature_verify_window = self.current_invocation_window();
         self.signature_verify_single = if single { paths.first().cloned() } else { None };
         let progress = std::sync::Arc::new(
             crate::services::signature::SignatureBatchProgress::new(paths.len()),
@@ -1269,6 +1321,7 @@ impl App {
         use crate::services::background::{
             DataJobKey, DataJobValue, MemSymbolOutcome, SymbolLoadResult,
         };
+        let previous_toast_window = self.current_toast_window;
         for (key, correlation_id, result) in self.data_jobs.poll() {
             let invocation = self.data_job_sources.remove(&key).unwrap_or_else(|| {
                 crate::application::operation::Invocation::Passive(
@@ -1277,6 +1330,8 @@ impl App {
                     },
                 )
             });
+            // 窗口任务的结果提示回到发起窗口；窗口已关闭时自动回退到主窗口。
+            self.current_toast_window = self.data_job_toast_window(&key, &invocation);
             let stale_process_details = matches!(
                 (&key, &result),
                 (DataJobKey::ProcessDetails(pid, scope), Err(_))
@@ -1590,14 +1645,41 @@ impl App {
                     }
                 }
                 (DataJobKey::KernelUnloadedDrivers, Err(error)) => {
-                    log::warn!(
-                        "DriverControl::get_unloaded_drivers 失败：{error}；已卸载驱动列表将显示为空"
-                    );
+                    log::warn!("get_unloaded_drivers failed: {error}");
+                    if matches!(
+                        error,
+                        crate::application::error::AppError::Kernel(
+                            crate::application::error::KernelError::Unsupported
+                        )
+                    ) {
+                        self.notify_toast(Some(ToastMessage::warn(format!(
+                            "{}: {}",
+                            t!("unloaded_drivers"),
+                            t!("ntstatus_desc_not_supported")
+                        ))));
+                    }
                 }
                 (DataJobKey::KernelTable(table), Ok(DataJobValue::KernelTableRows(rows))) => {
+                    let hotkey_paths = (table
+                        == crate::windows::kernel::driver_control::KernelTable::Hotkeys)
+                        .then(|| {
+                            rows.iter()
+                                .map(|row| row.get(4).cloned().unwrap_or_default())
+                                .collect::<Vec<_>>()
+                        });
                     if let Some(def) = self.data.table_mut(table.table_key()) {
                         def.tree_nodes = None;
+                        def.row_class = kernel_table_row_classes(&rows);
                         def.rows = rows;
+                    }
+                    if let Some(paths) = hotkey_paths {
+                        self.assign_row_file_icons(
+                            "hotkeys",
+                            "hotkey",
+                            &paths,
+                            &[],
+                            "icons/procs/app.png",
+                        );
                     }
                     if let Some(symbol_table) = kernel_symbol_table_for_table_key(table.table_key())
                     {
@@ -1605,10 +1687,19 @@ impl App {
                     }
                 }
                 (DataJobKey::KernelTable(table), Err(error)) => {
-                    log::warn!(
-                        "DriverControl::get_kernel_table({}) 失败：{error}；列表将显示为空",
-                        table.label()
-                    );
+                    log::warn!("get_kernel_table({}) failed: {error}", table.label());
+                    if matches!(
+                        error,
+                        crate::application::error::AppError::Kernel(
+                            crate::application::error::KernelError::Unsupported
+                        )
+                    ) {
+                        self.notify_toast(Some(ToastMessage::warn(format!(
+                            "{}: {}",
+                            table.label(),
+                            t!("ntstatus_desc_not_supported")
+                        ))));
+                    }
                 }
                 (
                     DataJobKey::MonitorTable(table, start),
@@ -1659,7 +1750,7 @@ impl App {
                             1 => t!("callback_monitor").to_string(),
                             _ => t!("system_intercept").to_string(),
                         };
-                        self.toast = Some(ToastMessage::error(format!("{prefix}: {error}")));
+                        self.notify_toast(Some(ToastMessage::error(format!("{prefix}: {error}"))));
                     }
                 }
                 (DataJobKey::DriverDevices(window_id), Ok(DataJobValue::DriverInfoRows(rows))) => {
@@ -1677,6 +1768,12 @@ impl App {
                 (DataJobKey::DriverIoDispatch(window_id), Err(error)) => {
                     self.finish_driver_info_job(window_id, 1, Err(error));
                 }
+                (DataJobKey::MinifilterOps(window_id), Ok(DataJobValue::MinifilterOpsRows(rows))) => {
+                    self.finish_minifilter_ops_job(window_id, Ok(rows));
+                }
+                (DataJobKey::MinifilterOps(window_id), Err(error)) => {
+                    self.finish_minifilter_ops_job(window_id, Err(error));
+                }
                 (
                     DataJobKey::DriverDispatch(window_id, enabled),
                     Ok(DataJobValue::DriverActionDone(message)),
@@ -1689,12 +1786,12 @@ impl App {
                             "禁用派遣函数"
                         }
                     );
-                    self.toast = Some(ToastMessage::info(message));
+                    self.notify_toast(Some(ToastMessage::info(message)));
                     self.pending_driver_info_refresh = Some((window_id, true));
                 }
                 (DataJobKey::DriverDispatch(_, _), Err(error)) => {
                     log::error!("{error}");
-                    self.toast = Some(ToastMessage::error(error.to_string()));
+                    self.notify_toast(Some(ToastMessage::error(error.to_string())));
                 }
                 (
                     DataJobKey::DriverDispatchSymbols(window_id, address),
@@ -1725,11 +1822,11 @@ impl App {
                         }
                     );
                     self.last_refreshed_kernel = None;
-                    self.toast = Some(ToastMessage::info(message));
+                    self.notify_toast(Some(ToastMessage::info(message)));
                 }
                 (DataJobKey::NetDispatch(_, _), Err(error)) => {
                     log::error!("{error}");
-                    self.toast = Some(ToastMessage::error(error.to_string()));
+                    self.notify_toast(Some(ToastMessage::error(error.to_string())));
                 }
                 (DataJobKey::SpiList, Ok(DataJobValue::SpiRows(list))) => {
                     if let Some(def) = self.data.table_mut("spi") {
@@ -1744,12 +1841,12 @@ impl App {
                 (DataJobKey::SpiAction(action), Ok(DataJobValue::SpiActionDone(message))) => {
                     log::info!("{}完成", action.label());
                     self.last_refreshed_kernel = None;
-                    self.toast = Some(ToastMessage::info(message));
+                    self.notify_toast(Some(ToastMessage::info(message)));
                 }
                 (DataJobKey::SpiAction(action), Err(error)) => {
                     let message = format!("{}: {error}", action.label());
                     log::error!("{message}");
-                    self.toast = Some(ToastMessage::error(message));
+                    self.notify_toast(Some(ToastMessage::error(message)));
                 }
                 (
                     DataJobKey::NdisProperties(window_id),
@@ -1792,43 +1889,43 @@ impl App {
                 (DataJobKey::WfpFilterDelete(_), Ok(DataJobValue::WfpFilterDeleted)) => {
                     log::info!("Deleted WFP filter");
                     self.last_refreshed_kernel = None;
-                    self.toast = Some(ToastMessage::info(t!("wfp_filter_deleted").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("wfp_filter_deleted").to_string())));
                 }
                 (DataJobKey::WfpFilterDelete(_), Err(error)) => {
                     log::error!("Delete WFP filter failed: {error}");
-                    self.toast = Some(ToastMessage::error(error.to_string()));
+                    self.notify_toast(Some(ToastMessage::error(error.to_string())));
                 }
                 (DataJobKey::WfpClearBlocks, Ok(DataJobValue::WfpBlocksCleared(count))) => {
                     log::info!("Cleared WFP network blocks ({count} filters)");
                     self.last_refreshed_kernel = None;
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {count}",
                         t!("clear_all_wfp_network_blocks")
-                    )));
+                    ))));
                 }
                 (DataJobKey::WfpClearBlocks, Err(error)) => {
                     log::error!("Clear WFP network blocks failed: {error}");
-                    self.toast = Some(ToastMessage::error(error.to_string()));
+                    self.notify_toast(Some(ToastMessage::error(error.to_string())));
                 }
                 (DataJobKey::NotifyAction(action), Ok(DataJobValue::NotifyActionDone(message))) => {
                     log::info!("{}完成", action.label());
                     self.last_refreshed_kernel = None;
-                    self.toast = Some(ToastMessage::info(message));
+                    self.notify_toast(Some(ToastMessage::info(message)));
                 }
                 (DataJobKey::NotifyAction(action), Err(error)) => {
                     let message = format!("{}: {error}", action.label());
                     log::error!("{message}");
-                    self.toast = Some(ToastMessage::error(message));
+                    self.notify_toast(Some(ToastMessage::error(message)));
                 }
                 (DataJobKey::GuiHookAction(_), Ok(DataJobValue::GuiHookActionDone(message))) => {
                     log::info!("移除钩子完成");
                     self.last_refreshed_kernel = None;
-                    self.toast = Some(ToastMessage::info(message));
+                    self.notify_toast(Some(ToastMessage::info(message)));
                 }
                 (DataJobKey::GuiHookAction(_), Err(error)) => {
                     let message = format!("移除钩子: {error}");
                     log::error!("{message}");
-                    self.toast = Some(ToastMessage::error(message));
+                    self.notify_toast(Some(ToastMessage::error(message)));
                 }
                 (
                     DataJobKey::KernelTableSymbols(table, address),
@@ -1918,6 +2015,11 @@ impl App {
                     if let Some(def) = self.data.table_mut("notifySysThreads") {
                         def.rows = rows;
                     }
+                    if let Some(symbol_table) =
+                        kernel_symbol_table_for_table_key("notifySysThreads")
+                    {
+                        self.schedule_kernel_table_weak_symbols(symbol_table);
+                    }
                 }
                 (DataJobKey::KernelSysThreads, Err(error)) => {
                     log::warn!("System threads query failed: {error}；系统线程列表将显示为空");
@@ -1966,44 +2068,43 @@ impl App {
                     log::info!("{} completed", action.label());
                     match action {
                         crate::windows::security::security::DefenderAction::Realtime(enabled) => {
-                            self.toast = Some(ToastMessage::info(
+                            self.notify_toast(Some(ToastMessage::info(
                                 t!(if enabled {
                                     "defender_realtime_enabled"
                                 } else {
                                     "defender_realtime_disabled"
                                 })
                                 .to_string(),
-                            ));
+                            )));
                             self.last_refreshed_kernel = None;
                         }
                         crate::windows::security::security::DefenderAction::TempDisable => {
                             self.k_defender_temp_disabled = true;
-                            self.toast = Some(ToastMessage::info(
+                            self.notify_toast(Some(ToastMessage::info(
                                 t!("defender_temporarily_disabled").to_string(),
-                            ));
+                            )));
                             self.last_refreshed_kernel = None;
                         }
                         crate::windows::security::security::DefenderAction::TempEnable => {
                             self.k_defender_temp_disabled = false;
-                            self.toast =
-                                Some(ToastMessage::info(t!("defender_re_enabled").to_string()));
+                            self.notify_toast(Some(ToastMessage::info(t!("defender_re_enabled").to_string())));
                             self.last_refreshed_kernel = None;
                         }
                         crate::windows::security::security::DefenderAction::PermanentDisable => {
                             self.k_defender_temp_disabled = true;
                             self.k_defender_policy_backup =
                                 crate::windows::security::security::defender_policy_backup_exists();
-                            self.toast = Some(ToastMessage::info(
+                            self.notify_toast(Some(ToastMessage::info(
                                 t!("defender_permanently_disabled").to_string(),
-                            ));
+                            )));
                             self.last_refreshed_kernel = None;
                         }
                         crate::windows::security::security::DefenderAction::Restore => {
                             self.k_defender_temp_disabled = false;
                             self.k_defender_policy_backup = false;
-                            self.toast = Some(ToastMessage::info(
+                            self.notify_toast(Some(ToastMessage::info(
                                 t!("defender_settings_restored").to_string(),
-                            ));
+                            )));
                             self.last_refreshed_kernel = None;
                         }
                     }
@@ -2027,7 +2128,7 @@ impl App {
                             t!("defender_restore_failed").to_string()
                         }
                     };
-                    self.toast = Some(ToastMessage::error(format!("{prefix}: {error}")));
+                    self.notify_toast(Some(ToastMessage::error(format!("{prefix}: {error}"))));
                     self.k_defender_policy_backup =
                         crate::windows::security::security::defender_policy_backup_exists();
                 }
@@ -2248,7 +2349,7 @@ impl App {
                     log::error!("Memory search failed: {error}");
                     let presented = crate::application::presenter::present_error(&error);
                     let detail = crate::application::presenter::format_message(&presented);
-                    self.toast = Some(crate::application::presenter::toast_message(&error));
+                    self.notify_toast(Some(ToastMessage::from_error(&error)));
                     self.k_search_running = false;
                     self.k_search_status =
                         t!("memory_search_failed", error = detail.as_str()).to_string();
@@ -2288,11 +2389,11 @@ impl App {
                 }
                 (DataJobKey::SectionDump, Ok(DataJobValue::SectionDump(path))) => {
                     log::info!("Dumped section");
-                    self.toast = Some(ToastMessage::info(format!("{}: {path}", t!("exported"))));
+                    self.notify_toast(Some(ToastMessage::info(format!("{}: {path}", t!("exported")))));
                 }
                 (DataJobKey::SectionDump, Err(error)) => {
                     log::error!("Dump section failed: {error}");
-                    self.toast = Some(crate::ui::pages::storage::storage_error_toast(error));
+                    self.notify_toast(Some(crate::ui::pages::storage::storage_error_toast(error)));
                 }
                 (DataJobKey::StorageUnlock, Ok(DataJobValue::StorageUnlock(rows))) => {
                     if let Some(def) = self.data.table_mut("unlock") {
@@ -2305,5 +2406,6 @@ impl App {
                 _ => {}
             }
         }
+        self.current_toast_window = previous_toast_window;
     }
 }

@@ -172,49 +172,20 @@ pub fn decode_base64_limited(text: &str, max_bytes: usize) -> Result<Vec<u8>, To
     Ok(decoded)
 }
 
-fn hex_nibble(byte: u8) -> Option<u8> {
-    match byte {
-        b'0'..=b'9' => Some(byte - b'0'),
-        b'a'..=b'f' => Some(byte - b'a' + 10),
-        b'A'..=b'F' => Some(byte - b'A' + 10),
-        _ => None,
-    }
-}
-
 pub fn decode_hex_limited(text: &str, max_bytes: usize) -> Result<Vec<u8>, ToolError> {
-    let digit_count = text
-        .bytes()
-        .filter(|byte| !byte.is_ascii_whitespace())
-        .count();
-    if digit_count % 2 != 0 {
+    let cleaned: String = text
+        .chars()
+        .filter(|character| !character.is_ascii_whitespace())
+        .collect();
+    if cleaned.len() % 2 != 0 {
         return Err(ToolError::invalid("invalid hex: odd number of digits"));
     }
-    if digit_count / 2 > max_bytes {
+    if cleaned.len() / 2 > max_bytes {
         return Err(ToolError::invalid(format!(
             "payload exceeds {max_bytes} bytes"
         )));
     }
-    let mut output = Vec::with_capacity(digit_count / 2);
-    let mut high: Option<u8> = None;
-    for byte in text.bytes() {
-        if byte.is_ascii_whitespace() {
-            continue;
-        }
-        let Some(nibble) = hex_nibble(byte) else {
-            return Err(ToolError::invalid(format!(
-                "invalid hex: unexpected character 0x{byte:02X}"
-            )));
-        };
-        if let Some(high) = high.take() {
-            output.push((high << 4) | nibble);
-        } else {
-            high = Some(nibble);
-        }
-    }
-    if high.is_some() {
-        return Err(ToolError::invalid("invalid hex: odd number of digits"));
-    }
-    Ok(output)
+    hex::decode(&cleaned).map_err(|error| ToolError::invalid(format!("invalid hex: {error}")))
 }
 
 pub fn decode_hex(text: &str) -> Result<Vec<u8>, ToolError> {

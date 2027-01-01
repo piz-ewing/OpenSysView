@@ -42,8 +42,7 @@ pub fn memory_read(pid: u32, address: &str, size: u64) -> Result<Value, ToolErro
             "size must be between 1 and {MAX_MEMORY_READ} bytes"
         )));
     }
-    let bytes = crate::windows::process::process_ops::read_process_memory(pid, address, size)
-        .map_err(|error| ToolError::from_io("read process memory", error))?;
+    let bytes = crate::windows::kernel::sys_ops::read_process_memory(pid, address, size)?;
     Ok(json!({
         "pid": pid,
         "address": format!("0x{address:X}"),
@@ -185,4 +184,20 @@ pub fn memory_search(
         "cancelled": outcome.cancelled,
         "rows": outcome.rows,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn memory_read_uses_shared_sys_ops_path() {
+        let marker: [u8; 4] = [0xDE, 0xAD, 0xBE, 0xEF];
+        let address = format!("0x{:X}", marker.as_ptr() as usize);
+        let value = memory_read(std::process::id(), &address, marker.len() as u64)
+            .expect("current process memory read");
+        assert_eq!(value["size"].as_u64(), Some(marker.len() as u64));
+        assert_eq!(value["hex"].as_str(), Some("deadbeef"));
+        assert_eq!(value["base64"].as_str(), Some("3q2+7w=="));
+    }
 }

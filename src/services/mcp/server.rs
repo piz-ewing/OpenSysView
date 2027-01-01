@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 use std::io::{self, Write};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
@@ -37,6 +38,7 @@ pub struct McpInner {
     pub status: Arc<RwLock<McpServiceStatus>>,
     pub token: Arc<RwLock<String>>,
     pub disabled_tools: Arc<RwLock<HashSet<String>>>,
+    pub allow_dangerous_writes: Arc<AtomicBool>,
     pub jobs: Arc<McpJobs>,
     pub semaphore: Arc<Semaphore>,
 }
@@ -46,14 +48,20 @@ impl McpInner {
         status: Arc<RwLock<McpServiceStatus>>,
         token: Arc<RwLock<String>>,
         disabled_tools: Arc<RwLock<HashSet<String>>>,
+        allow_dangerous_writes: Arc<AtomicBool>,
     ) -> Self {
         Self {
             status,
             token,
             disabled_tools,
+            allow_dangerous_writes,
             jobs: Arc::new(McpJobs::new()),
             semaphore: Arc::new(Semaphore::new(MAX_CONCURRENCY)),
         }
+    }
+
+    pub fn dangerous_writes_allowed(&self) -> bool {
+        self.allow_dangerous_writes.load(Ordering::Acquire)
     }
 
     pub fn token_matches(&self, provided: &str) -> bool {

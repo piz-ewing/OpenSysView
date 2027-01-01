@@ -63,7 +63,14 @@ pub fn driver_rows(offset: Option<u64>, limit: Option<u64>) -> Result<Value, Too
 fn parse_unloaded_source(source: Option<&str>) -> Result<UnloadedDriverSource, ToolError> {
     let source = source.unwrap_or("mm_unloaded_drivers").trim();
     if let Ok(index) = source.parse::<usize>() {
-        return Ok(UnloadedDriverSource::from_index(index));
+        return UnloadedDriverSource::ALL
+            .get(index)
+            .copied()
+            .ok_or_else(|| {
+                ToolError::invalid(format!(
+                    "unknown unloaded driver source index: {index}; expected 0-3"
+                ))
+            });
     }
     match source.to_ascii_lowercase().as_str() {
         "mm_unloaded_drivers" | "mmunloadeddrivers" | "0" => {
@@ -90,7 +97,7 @@ pub fn unloaded_drivers_list(
     limit: Option<u64>,
 ) -> Result<Value, ToolError> {
     let source = parse_unloaded_source(source)?;
-    let list = actions::with_kernel_driver(|driver| driver.get_unloaded_drivers(source))?;
+    let list = crate::windows::kernel::driver_control::with_driver(|driver| driver.get_unloaded_drivers(source))?;
     let mut value = rows_page(&list.rows, offset, limit);
     value["source"] = json!(source.label());
     Ok(value)
@@ -98,16 +105,106 @@ pub fn unloaded_drivers_list(
 
 pub fn unloaded_drivers_clear_cache(source: Option<&str>) -> Result<Value, ToolError> {
     let source = parse_unloaded_source(source)?;
-    actions::with_kernel_driver(|driver| driver.clear_unloaded_driver_cache(source))?;
+    crate::windows::kernel::driver_control::with_driver(|driver| driver.clear_unloaded_driver_cache(source))?;
     Ok(json!({ "source": source.label(), "cleared": true }))
+}
+
+pub fn kernel_force_delete_file(path: &str) -> Result<Value, ToolError> {
+    let path = validate_path(path, "path")?;
+    crate::windows::kernel::driver_control::with_driver(|driver| driver.force_delete_file(&path))?;
+    Ok(json!({ "path": path, "deleted": true }))
+}
+
+pub fn kernel_rule_status() -> Result<Value, ToolError> {
+    let status = crate::windows::kernel::rules::query_rule_status()?;
+    Ok(json!({
+        "schema_version": status.schema_version,
+        "active": status.active != 0,
+        "generation": status.generation,
+        "rule_count": status.rule_count,
+        "monitor_flags": status.monitor_flags,
+        "monitor_active": status.monitor_active != 0,
+        "dropped_count": status.dropped_count,
+        "enqueued_count": status.enqueued_count,
+        "coalesced_count": status.coalesced_count,
+        "next_sequence": status.next_sequence,
+    }))
+}
+
+pub fn kernel_rule_set(
+    rules: &[crate::windows::kernel::rules::RuleSpec],
+) -> Result<Value, ToolError> {
+    let snapshot = crate::windows::kernel::rules::RuleSnapshot::compile_for_driver(rules)?;
+    let response = crate::windows::kernel::rules::enforce_rule_snapshot(&snapshot)?;
+    Ok(json!({
+        "schema_version": response.schema_version,
+        "generation": response.generation,
+        "accepted_rules": response.accepted_rules,
+        "pool_units": response.pool_units,
+        "rejected_rules": response.rejected_rules,
+    }))
+}
+
+pub fn kernel_monitor_start(flags: u32) -> Result<Value, ToolError> {
+    let response = crate::windows::kernel::rules::start_monitor(flags)?;
+    Ok(json!({
+        "active": response.active != 0,
+        "flags": response.flags,
+        "dropped_count": response.dropped_count,
+        "coalesced_count": response.coalesced_count,
+        "next_sequence": response.next_sequence,
+    }))
+}
+
+pub fn kernel_monitor_stop() -> Result<Value, ToolError> {
+    let response = crate::windows::kernel::rules::stop_monitor()?;
+    Ok(json!({
+        "active": response.active != 0,
+        "flags": response.flags,
+        "dropped_count": response.dropped_count,
+        "coalesced_count": response.coalesced_count,
+        "next_sequence": response.next_sequence,
+    }))
+}
+
+pub fn kernel_monitor_pull(limit: Option<u32>) -> Result<Value, ToolError> {
+    let batch = crate::windows::kernel::rules::pull_events(limit.unwrap_or(16))?;
+    let events: Vec<Value> = batch
+        .events
+        .iter()
+        .map(|event| {
+            json!({
+                "sequence": event.sequence,
+                "timestamp": event.timestamp,
+                "rule_id": event.rule_id,
+                "domain": crate::windows::kernel::kernel_monitor::event_domain_label(event.domain),
+                "action": event.action,
+                "decision": crate::windows::kernel::kernel_monitor::event_decision_label(event.decision),
+                "pid": event.pid,
+                "tid": event.tid,
+                "access": format!("0x{:X}", event.access),
+                "path": event.path,
+                "detail": event.detail,
+            })
+        })
+        .collect();
+    Ok(json!({
+        "dropped_count": batch.dropped_count,
+        "coalesced_count": batch.coalesced_count,
+        "total_events": batch.total_events,
+        "next_sequence": batch.next_sequence,
+        "events": events,
+    }))
 }
 
 fn kernel_table_variants() -> &'static [(&'static str, KernelTable)] {
     &[
         ("hotkeys", KernelTable::Hotkeys),
         ("notify_callbacks", KernelTable::NotifyCallbacks),
+        ("object_callbacks", KernelTable::ObjectCallbacks),
         ("notify_filters", KernelTable::NotifyFilters),
         ("notify_minifilters", KernelTable::NotifyMinifilters),
+        ("minifilter_operations", KernelTable::MinifilterOperations),
         ("notify_timers", KernelTable::NotifyTimers),
         ("notify_workers", KernelTable::NotifyWorkers),
         ("ssdt", KernelTable::Ssdt),
@@ -128,10 +225,6 @@ fn kernel_table_variants() -> &'static [(&'static str, KernelTable)] {
         ("spi", KernelTable::Spi),
         ("debug_callbacks", KernelTable::DebugCallbacks),
         ("debug_exceptions", KernelTable::DebugExceptions),
-        ("monitor_etw", KernelTable::MonitorEtw),
-        ("monitor_callback", KernelTable::MonitorCallback),
-        ("monitor_intercept", KernelTable::MonitorIntercept),
-        ("address_translation", KernelTable::AddressTranslation),
         ("system_handles", KernelTable::SystemHandles),
     ]
 }
@@ -156,16 +249,50 @@ fn parse_kernel_table(name: &str) -> Result<KernelTable, ToolError> {
     )))
 }
 
+fn system_handles_response(
+    pid: u32,
+    offset: Option<u64>,
+    limit: Option<u64>,
+    include_pid: bool,
+) -> Result<Value, ToolError> {
+    let (offset, limit) = crate::application::mcp::util::page_bounds(offset, limit);
+    let offset_u32 =
+        u32::try_from(offset).map_err(|_| ToolError::invalid("offset is too large"))?;
+    let (total, rows) = actions::system_handles_rows(pid, offset_u32, limit)?;
+    let mut value = json!({
+        "table": "kernelHandles",
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "rows": rows,
+    });
+    if include_pid {
+        value["pid"] = json!(pid);
+    }
+    Ok(value)
+}
+
 pub fn kernel_table(
     table: &str,
     offset: Option<u64>,
     limit: Option<u64>,
 ) -> Result<Value, ToolError> {
     let table = parse_kernel_table(table)?;
-    let rows = actions::with_kernel_driver(|driver| driver.get_kernel_table(table))?;
+    if table == KernelTable::SystemHandles {
+        return system_handles_response(0, offset, limit, false);
+    }
+    let rows = actions::kernel_table_rows(table).map_err(ToolError::from)?;
     let mut value = rows_page(&rows, offset, limit);
     value["table"] = json!(table.table_key());
     Ok(value)
+}
+
+pub fn kernel_system_handles(
+    pid: Option<u32>,
+    offset: Option<u64>,
+    limit: Option<u64>,
+) -> Result<Value, ToolError> {
+    system_handles_response(pid.unwrap_or(0), offset, limit, true)
 }
 
 fn parse_kernel_action(action: &str) -> Result<KernelAction, ToolError> {
@@ -177,20 +304,12 @@ fn parse_kernel_action(action: &str) -> Result<KernelAction, ToolError> {
         "resume_system_thread" => KernelAction::ResumeSystemThread,
         "view_system_thread_info" => KernelAction::ViewSystemThreadInfo,
         "view_system_thread_stack" => KernelAction::ViewSystemThreadStack,
-        "read_driver_memory" => KernelAction::ReadDriverMemory,
-        "dump_driver_memory" => KernelAction::DumpDriverMemory,
-        "scan_driver_module_memory" => KernelAction::ScanDriverModuleMemory,
-        "edit_driver_memory" => KernelAction::EditDriverMemory,
-        "save_driver_memory_to_file" => KernelAction::SaveDriverMemoryToFile,
-        "locate_driver_memory" => KernelAction::LocateDriverMemory,
         "view_driver_devices" => KernelAction::ViewDriverDevices,
         "view_driver_io_dispatch" => KernelAction::ViewDriverIoDispatch,
-        "dump_driver_pe" => KernelAction::DumpDriverPe,
-        "protect_process" => KernelAction::ProtectProcess,
         "set_process_protection" => KernelAction::SetProcessProtection,
         other => {
             return Err(ToolError::invalid(format!(
-                "unknown kernel action: {other}; expected view_type_methods/view_process_page_table/suspend_system_thread/resume_system_thread/view_system_thread_info/view_system_thread_stack/read_driver_memory/dump_driver_memory/scan_driver_module_memory/edit_driver_memory/save_driver_memory_to_file/locate_driver_memory/view_driver_devices/view_driver_io_dispatch/dump_driver_pe/protect_process/set_process_protection"
+                "unknown kernel action: {other}; expected view_type_methods/view_process_page_table/suspend_system_thread/resume_system_thread/view_system_thread_info/view_system_thread_stack/view_driver_devices/view_driver_io_dispatch/set_process_protection"
             )));
         }
     })
@@ -198,14 +317,16 @@ fn parse_kernel_action(action: &str) -> Result<KernelAction, ToolError> {
 
 pub fn kernel_action(action: &str, target: &str) -> Result<Value, ToolError> {
     let action = parse_kernel_action(action)?;
-    let target = validate_name(target, "target")?;
-    actions::with_kernel_driver(|driver| driver.kernel_action(action, &target))?;
-    Ok(json!({ "action": action.label(), "target": target, "ok": true }))
+    let target_text = validate_name(target, "target")?;
+    let target = crate::application::kernel::parse_kernel_action_target(action, &target_text)
+        .map_err(ToolError::from_validation)?;
+    crate::windows::kernel::driver_control::with_driver(|driver| driver.kernel_action(action, &target))?;
+    Ok(json!({ "action": action.label(), "target": target_text, "ok": true }))
 }
 
 pub fn kernel_driver_devices(driver: &str) -> Result<Value, ToolError> {
     let driver = validate_name(driver, "driver")?;
-    let rows = actions::with_kernel_driver(|control| control.get_driver_devices(&driver))?;
+    let rows = crate::windows::kernel::driver_control::with_driver(|control| control.get_driver_devices(&driver))?;
     Ok(json!({ "driver": driver, "total": rows.len(), "rows": rows }))
 }
 
@@ -215,7 +336,7 @@ pub fn kernel_driver_dispatch(
     limit: Option<u64>,
 ) -> Result<Value, ToolError> {
     let driver = validate_name(driver, "driver")?;
-    let rows = actions::with_kernel_driver(|control| control.get_driver_io_dispatch(&driver))?;
+    let rows = crate::windows::kernel::driver_control::with_driver(|control| control.get_driver_io_dispatch(&driver))?;
     Ok(rows_page(&rows, offset, limit))
 }
 
@@ -226,7 +347,7 @@ pub fn kernel_driver_dispatch_action(
 ) -> Result<Value, ToolError> {
     let driver = validate_name(driver, "driver")?;
     let function_code = validate_name(function_code, "function_code")?;
-    actions::with_kernel_driver(|ctx| {
+    crate::windows::kernel::driver_control::with_driver(|ctx| {
         ctx.set_driver_dispatch_enabled(&driver, &function_code, enabled)
     })?;
     Ok(json!({
@@ -240,7 +361,7 @@ pub fn kernel_thread_ethread(pid: u32, tid: u32) -> Result<Value, ToolError> {
     if pid == 0 || tid == 0 {
         return Err(ToolError::invalid("pid and tid must be positive"));
     }
-    let rows = actions::with_kernel_driver(|driver| driver.get_thread_ethread(pid, tid))?;
+    let rows = crate::windows::kernel::driver_control::with_driver(|driver| driver.get_thread_ethread(pid, tid))?;
     Ok(json!({ "pid": pid, "tid": tid, "total": rows.len(), "rows": rows }))
 }
 
@@ -256,9 +377,9 @@ pub fn kernel_memory_read(
         return Err(ToolError::invalid("size must be between 1 and 1048576"));
     }
     let bytes = if physical {
-        actions::with_kernel_driver(|driver| driver.read_physical_memory(address, size))?
+        crate::windows::kernel::driver_control::with_driver(|driver| driver.read_physical_memory(address, size))?
     } else {
-        actions::with_kernel_driver(|driver| driver.read_memory(pid, address, size))?
+        crate::windows::kernel::driver_control::with_driver(|driver| driver.read_memory(pid, address, size))?
     };
     Ok(json!({
         "pid": pid,
@@ -294,9 +415,9 @@ pub fn kernel_memory_write(
         ));
     }
     if physical {
-        actions::with_kernel_driver(|driver| driver.write_physical_memory(address, &payload))?;
+        crate::windows::kernel::driver_control::with_driver(|driver| driver.write_physical_memory(address, &payload))?;
     } else {
-        actions::with_kernel_driver(|driver| driver.write_memory(pid, address, &payload))?;
+        crate::windows::kernel::driver_control::with_driver(|driver| driver.write_memory(pid, address, &payload))?;
     }
     Ok(json!({
         "pid": pid,
@@ -305,20 +426,8 @@ pub fn kernel_memory_write(
     }))
 }
 
-pub fn kernel_ndis_properties(cells: &[String]) -> Result<Value, ToolError> {
-    let cell = |index: usize| cells.get(index).map(String::as_str).unwrap_or("");
-    let rows = actions::with_kernel_driver(|driver| {
-        driver.get_ndis_properties(
-            cell(0),
-            cell(1),
-            cell(2),
-            cell(3),
-            cell(4),
-            cell(5),
-            cell(6),
-            cell(7),
-        )
-    })?;
+pub fn kernel_ndis_properties(fields: &crate::application::kernel::commands::NdisPropertiesFields) -> Result<Value, ToolError> {
+    let rows = actions::ndis_properties(fields)?;
     let items: Vec<Value> = rows
         .into_iter()
         .map(|(key, value)| json!({"name": key, "value": value}))
@@ -427,21 +536,35 @@ fn parse_notify_action(action: &str) -> Result<NotifyAction, ToolError> {
         "disable_wfp_callout" => NotifyAction::DisableWfpCallout,
         "enable_wfp_callout" => NotifyAction::EnableWfpCallout,
         "delete_wfp_callout" => NotifyAction::DeleteWfpCallout,
+        "remove_object_callback" => NotifyAction::RemoveObjectCallback,
+        "disable_object_callback" => NotifyAction::DisableObjectCallback,
+        "enable_object_callback" => NotifyAction::EnableObjectCallback,
+        "disable_ndis_filter" => NotifyAction::DisableNdisFilter,
+        "enable_ndis_filter" => NotifyAction::EnableNdisFilter,
         other => {
             return Err(ToolError::invalid(format!(
-                "unknown notify action: {other}; expected remove_callback/remove_debug_callback/remove_exception_callback/disable_callback/enable_callback/delete_filter/disable_minifilter/enable_minifilter/remove_timer/remove_hotkey/disable_wfp_callout/enable_wfp_callout/delete_wfp_callout"
+                "unknown notify action: {other}; expected remove_callback/remove_debug_callback/remove_exception_callback/disable_callback/enable_callback/delete_filter/disable_minifilter/enable_minifilter/remove_timer/remove_hotkey/disable_wfp_callout/enable_wfp_callout/delete_wfp_callout/remove_object_callback/disable_object_callback/enable_object_callback/disable_ndis_filter/enable_ndis_filter"
             )));
         }
     })
 }
 
-pub fn notify_action(action: &str, cells: &[String]) -> Result<Value, ToolError> {
+pub fn notify_action(
+    action: &str,
+    fields: &crate::application::kernel::commands::NotifyActionFields,
+) -> Result<Value, ToolError> {
     let action = parse_notify_action(action)?;
-    actions::apply_notify_action(action, cells)?;
+    let payload = crate::application::kernel::commands::NotifyActionPayload::from_named(
+        action, fields,
+    )?;
+    actions::apply_notify_action(action, &payload)?;
     Ok(json!({ "action": action.label(), "ok": true }))
 }
 
-pub fn remove_gui_hook(kind: &str, cells: &[String]) -> Result<Value, ToolError> {
+pub fn remove_gui_hook(
+    kind: &str,
+    fields: &crate::application::kernel::commands::GuiHookFields,
+) -> Result<Value, ToolError> {
     let kind_enum = match kind.trim().to_ascii_lowercase().as_str() {
         "message" => GuiHookKind::Message,
         "event" => GuiHookKind::Event,
@@ -452,7 +575,8 @@ pub fn remove_gui_hook(kind: &str, cells: &[String]) -> Result<Value, ToolError>
             )));
         }
     };
-    actions::apply_remove_gui_hook(kind_enum, cells)?;
+    let spec = crate::application::kernel::commands::GuiHookSpec::from_named(kind_enum, fields);
+    actions::apply_remove_gui_hook(&spec)?;
     Ok(json!({ "kind": kind, "ok": true }))
 }
 
@@ -668,4 +792,81 @@ pub fn hosts_write(
         "backup_name": backup_name,
         "backup_path": backup_path,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kernel_table_parser_covers_user_mode_wfp_filters_and_spi() {
+        assert_eq!(
+            parse_kernel_table("wfp_filters").unwrap(),
+            KernelTable::WfpFilters
+        );
+        assert_eq!(parse_kernel_table("spi").unwrap(), KernelTable::Spi);
+        assert_eq!(
+            parse_kernel_table("minifilter_operations").unwrap(),
+            KernelTable::MinifilterOperations
+        );
+        assert_eq!(
+            parse_kernel_table("system_handles").unwrap(),
+            KernelTable::SystemHandles
+        );
+        for unsupported in [
+            "monitor_etw",
+            "monitor_callback",
+            "monitor_intercept",
+            "address_translation",
+        ] {
+            assert!(
+                parse_kernel_table(unsupported).is_err(),
+                "{unsupported} must be rejected instead of routed to the kernel table handler"
+            );
+        }
+    }
+
+    #[test]
+    fn unloaded_source_parser_rejects_out_of_range_indexes() {
+        assert_eq!(
+            parse_unloaded_source(Some("2")).unwrap(),
+            UnloadedDriverSource::KernelHashBucketList
+        );
+        assert_eq!(
+            parse_unloaded_source(Some("3")).unwrap(),
+            UnloadedDriverSource::PeProcessHashBucketList
+        );
+        assert!(parse_unloaded_source(Some("4")).is_err());
+        assert!(parse_unloaded_source(Some("9")).is_err());
+    }
+
+    #[test]
+    fn kernel_action_parser_covers_all_supported_actions() {
+        for (name, expected) in [
+            ("view_type_methods", KernelAction::ViewTypeMethods),
+            ("view_process_page_table", KernelAction::ViewProcessPageTable),
+            ("suspend_system_thread", KernelAction::SuspendSystemThread),
+            ("resume_system_thread", KernelAction::ResumeSystemThread),
+            ("view_system_thread_info", KernelAction::ViewSystemThreadInfo),
+            ("view_system_thread_stack", KernelAction::ViewSystemThreadStack),
+            ("view_driver_devices", KernelAction::ViewDriverDevices),
+            ("view_driver_io_dispatch", KernelAction::ViewDriverIoDispatch),
+            ("set_process_protection", KernelAction::SetProcessProtection),
+        ] {
+            assert_eq!(parse_kernel_action(name).unwrap(), expected);
+        }
+        assert!(parse_kernel_action("legacy_unknown").is_err());
+    }
+
+    #[test]
+    fn notify_action_parser_covers_ndis_filter_actions() {
+        assert_eq!(
+            parse_notify_action("disable_ndis_filter").unwrap(),
+            NotifyAction::DisableNdisFilter
+        );
+        assert_eq!(
+            parse_notify_action("enable-ndis-filter").unwrap(),
+            NotifyAction::EnableNdisFilter
+        );
+    }
 }

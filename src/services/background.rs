@@ -385,6 +385,8 @@ pub enum KernelSymbolTable {
     NotifySysThreads,
     WfpCallouts,
     NetDispatch(crate::windows::kernel::driver_control::KernelTable),
+    Ssdt,
+    ShadowSsdt,
     Ndis,
 }
 
@@ -397,6 +399,8 @@ impl KernelSymbolTable {
             Self::NotifySysThreads => "notifySysThreads",
             Self::WfpCallouts => "wfpCallouts",
             Self::NetDispatch(table) => table.table_key(),
+            Self::Ssdt => "ssdt",
+            Self::ShadowSsdt => "shadowSsdt",
             Self::Ndis => "ndis",
         }
     }
@@ -407,6 +411,7 @@ impl KernelSymbolTable {
             Self::NotifyTimers | Self::NotifyWorkers | Self::NotifySysThreads => 9,
             Self::WfpCallouts => 8,
             Self::NetDispatch(_) => 6,
+            Self::Ssdt | Self::ShadowSsdt => 2,
             Self::Ndis => 8,
         }
     }
@@ -417,6 +422,7 @@ impl KernelSymbolTable {
             Self::NotifyWorkers | Self::NotifySysThreads => 5,
             Self::WfpCallouts => 2,
             Self::NetDispatch(_) => 1,
+            Self::Ssdt | Self::ShadowSsdt => 3,
             Self::Ndis => 1,
         }
     }
@@ -428,8 +434,42 @@ impl KernelSymbolTable {
             Self::NotifyWorkers | Self::NotifySysThreads => 6,
             Self::WfpCallouts => 5,
             Self::NetDispatch(_) => 2,
+            Self::Ssdt | Self::ShadowSsdt => 4,
             Self::Ndis => 4,
         }
+    }
+
+    /// 该表用于符号加载的地址列；WFP Callouts 行的 Classify/Notify/FlowDelete
+    /// 任意一个都可能是指向其他驱动的函数指针。
+    pub fn address_columns(self) -> &'static [usize] {
+        match self {
+            Self::WfpCallouts => &[2, 3, 4],
+            _ => &[],
+        }
+    }
+
+    pub fn primary_address(self, row: &[String]) -> Option<u64> {
+        if !self.address_columns().is_empty() {
+            return self.address_columns().iter().find_map(|column| {
+                row.get(*column)
+                    .and_then(|value| crate::domain::common::parse_hex_u64(value.trim()))
+            });
+        }
+        row.get(self.address_column())
+            .and_then(|value| crate::domain::common::parse_hex_u64(value.trim()))
+    }
+
+    pub fn row_matches_address(self, row: &[String], address: u64) -> bool {
+        if !self.address_columns().is_empty() {
+            return self.address_columns().iter().any(|column| {
+                row.get(*column)
+                    .and_then(|value| crate::domain::common::parse_hex_u64(value.trim()))
+                    == Some(address)
+            });
+        }
+        row.get(self.address_column())
+            .and_then(|value| crate::domain::common::parse_hex_u64(value.trim()))
+            == Some(address)
     }
 }
 
@@ -531,6 +571,7 @@ pub enum DataJobValue {
     KernelUnloadedDrivers(crate::windows::kernel::drivers::UnloadedDriverList),
     KernelTableRows(Vec<Vec<String>>),
     DriverInfoRows(Vec<Vec<String>>),
+    MinifilterOpsRows(Vec<Vec<String>>),
     DriverActionDone(String),
     DriverDispatchSymbols(SymbolLoadResult),
     NotifyActionDone(String),
@@ -586,6 +627,7 @@ pub enum DataJobKey {
     MonitorTable(crate::windows::kernel::driver_control::KernelTable, bool),
     DriverDevices(u64),
     DriverIoDispatch(u64),
+    MinifilterOps(u64),
     DriverDispatch(u64, bool),
     DriverDispatchSymbols(u64, u64),
     NotifyAction(crate::windows::kernel::driver_control::NotifyAction),
@@ -801,6 +843,99 @@ impl<K, V> Drop for TaskCenter<K, V> {
         for (_, (_, cancel)) in self.pending.drain() {
             cancel.cancel();
         }
+    }
+}
+
+#[cfg(test)]
+mod symbol_table_column_tests {
+    use super::KernelSymbolTable;
+
+    #[test]
+    fn wfp_callout_symbol_matching_accepts_classify_notify_and_flow_delete() {
+        let row = vec![
+            "1".into(),
+            "0xFFFF800000001000".into(),
+            "-".into(),
+            "0xFFFFF80000002000".into(),
+            "0xFFFFF80000003000".into(),
+            r"C:\Windows\System32\drivers\example.sys".into(),
+            "-".into(),
+            "-".into(),
+            "-".into(),
+            "Enabled".into(),
+        ];
+        assert_eq!(
+            KernelSymbolTable::WfpCallouts.primary_address(&row),
+            Some(0xFFFF_F800_0000_2000)
+        );
+        assert!(KernelSymbolTable::WfpCallouts.row_matches_address(&row, 0xFFFF_F800_0000_2000));
+        assert!(KernelSymbolTable::WfpCallouts.row_matches_address(&row, 0xFFFF_F800_0000_3000));
+        assert!(!KernelSymbolTable::WfpCallouts.row_matches_address(&row, 0xFFFF_F800_0000_1000));
+    }
+
+    #[test]
+    fn symbol_table_columns_match_table_configuration() {
+        let tables: serde_json::Value =
+            serde_json::from_str(include_str!("../../assets/data/tables.json")).unwrap();
+        let cases = [
+            ("notifyCallbacks", KernelSymbolTable::NotifyCallbacks),
+            ("notifyTimers", KernelSymbolTable::NotifyTimers),
+            ("notifyWorkers", KernelSymbolTable::NotifyWorkers),
+            ("notifySysThreads", KernelSymbolTable::NotifySysThreads),
+            ("wfpCallouts", KernelSymbolTable::WfpCallouts),
+            ("afd", KernelSymbolTable::NetDispatch(crate::windows::kernel::driver_control::KernelTable::Afd)),
+            ("tdx", KernelSymbolTable::NetDispatch(crate::windows::kernel::driver_control::KernelTable::Tdx)),
+            ("nsiproxy", KernelSymbolTable::NetDispatch(crate::windows::kernel::driver_control::KernelTable::NsiProxy)),
+            ("tcpip", KernelSymbolTable::NetDispatch(crate::windows::kernel::driver_control::KernelTable::Tcpip)),
+            ("ssdt", KernelSymbolTable::Ssdt),
+            ("shadowSsdt", KernelSymbolTable::ShadowSsdt),
+            ("ndis", KernelSymbolTable::Ndis),
+        ];
+        for (key, table) in cases {
+            let headers: Vec<&str> = tables[key]["cols"]
+                .as_array()
+                .expect("table columns")
+                .iter()
+                .map(|col| col["t"].as_str().unwrap_or_default())
+                .collect();
+            assert!(
+                table.address_column() < headers.len(),
+                "{key} address column out of range"
+            );
+            assert!(
+                table.path_column() < headers.len(),
+                "{key} path column out of range"
+            );
+            assert!(
+                table.symbol_column() < headers.len(),
+                "{key} symbol column out of range"
+            );
+            assert!(
+                headers[table.path_column()].contains("路径"),
+                "{key} path column header drifted: {}",
+                headers[table.path_column()]
+            );
+            let symbol_header = headers[table.symbol_column()];
+            assert!(
+                symbol_header.contains("符号") || symbol_header.contains("名称"),
+                "{key} symbol column header drifted: {symbol_header}"
+            );
+        }
+    }
+
+    #[test]
+    fn primary_address_uses_declared_column_for_other_tables() {
+        let row = vec![
+            "0xFFFFF80000001000".into(),
+            "0xFFFFF80000002000".into(),
+            r"C:\Windows\System32\ntoskrnl.exe".into(),
+        ];
+        assert_eq!(
+            KernelSymbolTable::NotifyCallbacks.primary_address(&row),
+            Some(0xFFFF_F800_0000_1000)
+        );
+        assert!(KernelSymbolTable::NotifyCallbacks.row_matches_address(&row, 0xFFFF_F800_0000_1000));
+        assert!(!KernelSymbolTable::NotifyCallbacks.row_matches_address(&row, 0xFFFF_F800_0000_2000));
     }
 }
 

@@ -106,11 +106,10 @@ impl OperationRequest for ReadProcessMemoryRequest {
         self,
         _ctx: &mut OperationContext<'_>,
     ) -> Result<OperationCompletion<Vec<u8>>, AppError> {
-        let bytes = crate::windows::process::process_details::read_process_memory(
-            self.pid,
-            self.address,
-            self.size,
-        )?;
+        let size = usize::try_from(self.size)
+            .map_err(|_| ValidationError::OutOfRange { field: "size" })?;
+        let bytes =
+            crate::windows::kernel::sys_ops::read_process_memory(self.pid, self.address, size)?;
         Ok(OperationCompletion::Completed(bytes))
     }
 }

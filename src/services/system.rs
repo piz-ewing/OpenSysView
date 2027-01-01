@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use crate::domain::process::ProcessNode;
 use crate::domain::process_details::{DetailTable, ProcessDetails, ProcessDetailsScope};
 use crate::services::background::{CancelToken, Wake};
-use crate::windows::kernel::driver_control::{KernelTable, call_driver};
+use crate::windows::kernel::driver_control::{KernelTable, with_driver};
 use crate::windows::kernel::system::{kernel_status, memory_info, system_info};
 use crate::windows::process::process::Collector;
 
@@ -158,7 +158,7 @@ pub fn initial_collect_rows(selected: &[(String, Vec<String>)]) -> Vec<Vec<Strin
 }
 
 fn kernel_table(table: KernelTable) -> Result<CollectTable, AppError> {
-    call_driver(|driver| driver.get_kernel_table(table))
+    crate::windows::kernel::table_rows::kernel_table_rows(table)
         .map(|rows| named_table(table.table_key(), rows))
         .map_err(AppError::from)
 }
@@ -631,7 +631,7 @@ fn collect_item(
                 .map(|list| named_table("drivers", list.rows)),
         ),
         "已卸载驱动" => app_result(
-            call_driver(|driver| {
+            with_driver(|driver| {
                 driver.get_unloaded_drivers(
                     crate::windows::kernel::drivers::UnloadedDriverSource::MmUnloadedDrivers,
                 )

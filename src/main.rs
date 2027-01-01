@@ -46,6 +46,38 @@ fn font_chain(primary: &str, fonts: &[&'static str]) -> Vec<&'static str> {
     chain
 }
 
+fn show_unlock_result(path: &str) {
+    use crate::windows::system::desktop::{show_error_message_box, show_message_box};
+    let title = cpui::t!("file_unlock").to_string();
+    match crate::windows::process::process_handles::unlock_file(path) {
+        Ok((closed, _)) if closed > 0 => {
+            show_message_box(
+                &title,
+                &format!("{}: {path} ({closed})", cpui::t!("unlock_finished")),
+            );
+        }
+        Ok((_, failed)) if failed > 0 => {
+            show_error_message_box(
+                &title,
+                &format!("{}: {path}", cpui::t!("unlock_permission_denied")),
+            );
+        }
+        Ok(_) => {
+            show_message_box(
+                &title,
+                &format!("{}: {path}", cpui::t!("unlock_no_handles")),
+            );
+        }
+        Err(error) => {
+            log::error!("File unlock failed: {error}");
+            show_error_message_box(
+                &title,
+                &format!("{}: {path}\n{error}", cpui::t!("unlock_failed")),
+            );
+        }
+    }
+}
+
 fn main() -> Result<(), Error> {
     services::logs::init();
     let hidden_mode = crate::windows::system::stealth::initialize();
@@ -79,12 +111,15 @@ fn main() -> Result<(), Error> {
             }
         }
     }
+    if let Some(app::CliAction::Unlock(path)) = cli_action.as_ref() {
+        show_unlock_result(path);
+        return Ok(());
+    }
     if !replacement
         && !hidden_instance
         && config.settings.single_instance
         && crate::windows::system::instance::is_running()
     {
-        crate::windows::system::instance::notify_existing(&cli_args);
         return Ok(());
     }
     if config.settings.run_admin && !elevated && !replacement && !hidden_instance {
@@ -104,7 +139,6 @@ fn main() -> Result<(), Error> {
             ) {
                 crate::windows::system::instance::Acquire::Acquired(guard) => Some(guard),
                 crate::windows::system::instance::Acquire::AlreadyRunning => {
-                    crate::windows::system::instance::notify_existing(&cli_args);
                     return Ok(());
                 }
             }
@@ -169,6 +203,7 @@ fn main() -> Result<(), Error> {
         app.run_cli_action(action);
     }
     app.restore_navigation_from_args(&cli_args);
+    app.restore_kernel_mode_entry_from_args(&cli_args);
     app.pending_start_hidden = config.settings.start_tray && !has_cli_action;
     run(options, app)
 }

@@ -394,9 +394,15 @@ impl McpServer {
         ct: CancellationToken,
     ) -> Result<CallToolResult, ErrorData> {
         let audit = crate::services::mcp::audit::params(&params);
+        let inner = self.inner.clone();
         Ok(tool_result(
             self.inner
                 .run_tool("spi_action", audit, ct, move |_| {
+                    if !inner.dangerous_writes_allowed() {
+                        return Err(crate::application::mcp::error::ToolError::access_denied(
+                            "dangerous writes are disabled; enable Settings -> MCP -> Allow dangerous write operations",
+                        ));
+                    }
                     api::spi_action(&params.action, params.is_64, params.id)
                 })
                 .await,

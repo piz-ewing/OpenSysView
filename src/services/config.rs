@@ -23,6 +23,15 @@ pub struct SettingsState {
     pub single_instance: bool,
     // 常规
     pub default_kernel_mode: bool,
+    /// 0 = 标准加载，1 = 命令行加载；两种方式共用驱动路径和服务名。
+    pub driver_load_mode: usize,
+    pub standard_driver_use_custom_path: bool,
+    pub standard_driver_file: String,
+    pub standard_driver_service: String,
+    pub command_load_script: String,
+    pub command_unload_script: String,
+    /// 是否已勾选命令行加载安全须知；默认关闭，未勾选时不执行自定义脚本。
+    pub command_load_safety_acknowledged: bool,
     pub console_float: bool,
     /// 调试模式：空白处右键继续向下传递，并绕过动作参数预检查，便于测试驱动接口接线。
     pub debug_pass_blank_context: bool,
@@ -50,11 +59,12 @@ pub struct SettingsState {
     pub mcp_addr: String,
     pub mcp_port: String,
     pub mcp_allow_remote: bool,
+    pub mcp_allow_dangerous_writes: bool,
     #[serde(default)]
     pub mcp_disabled_tools: Vec<String>,
     pub mcp_token: String,
     // 外观
-    /// 0 = 冷月, 1 = 工装, 2 = 经典, 3 = 极客, 4 = 圣诞, 5 = 中国红
+    /// 0 = 冷月, 1 = 工装, 2 = 经典, 3 = 极客, 4 = 圣诞, 5 = 中国红, 6 = 元旦
     pub theme_style: usize,
     pub appearance_scale: usize,
     pub appearance_font: usize,
@@ -90,6 +100,13 @@ impl Default for SettingsState {
             run_admin: settings.run_admin,
             single_instance: settings.single_instance,
             default_kernel_mode: settings.default_kernel_mode,
+            driver_load_mode: settings.driver_load_mode,
+            standard_driver_use_custom_path: settings.standard_driver_use_custom_path,
+            standard_driver_file: settings.standard_driver_file.clone(),
+            standard_driver_service: settings.standard_driver_service.clone(),
+            command_load_script: settings.command_load_script.clone(),
+            command_unload_script: settings.command_unload_script.clone(),
+            command_load_safety_acknowledged: settings.command_load_safety_acknowledged,
             console_float: settings.console_float,
             debug_pass_blank_context: settings.debug_pass_blank_context,
             table_typing_focus_filter: settings.table_typing_focus_filter,
@@ -109,6 +126,7 @@ impl Default for SettingsState {
             mcp_addr: settings.mcp_addr.clone(),
             mcp_port: settings.mcp_port.clone(),
             mcp_allow_remote: settings.mcp_allow_remote,
+            mcp_allow_dangerous_writes: settings.mcp_allow_dangerous_writes,
             mcp_disabled_tools: settings.mcp_disabled_tools.clone(),
             mcp_token: settings.mcp_token.clone(),
             theme_style: appearance.theme_style,
@@ -818,6 +836,47 @@ mod tests {
         let restored = AppConfig::load(&path).unwrap();
         assert_eq!(restored.theme_mode, 2);
         assert!(restored.ui.process_tree);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn driver_settings_roundtrip() {
+        let directory = env::temp_dir().join(format!(
+            "opensysview-driver-config-test-{}-{}",
+            process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("config.toml");
+        let mut config = AppConfig::default();
+        config.settings.driver_load_mode = 1;
+        config.settings.standard_driver_use_custom_path = true;
+        config.settings.standard_driver_file = r"C:\drivers\standard.sys".into();
+        config.settings.standard_driver_service = "OpenSysViewTest".into();
+        config.settings.command_load_script = "load {name} {sys}".into();
+        config.settings.command_unload_script = "unload {name}".into();
+        config.settings.command_load_safety_acknowledged = true;
+        config.save(&path).unwrap();
+
+        let content = fs::read_to_string(&path).unwrap();
+        assert!(content.contains("driver_load_mode = 1"));
+        assert!(content.contains("command_load_safety_acknowledged = true"));
+        assert!(content.contains("standard_driver_use_custom_path = true"));
+        assert!(content.contains(r"standard_driver_file = 'C:\drivers\standard.sys'"));
+        let restored = AppConfig::load(&path).unwrap();
+        assert_eq!(restored.settings.driver_load_mode, 1);
+        assert!(restored.settings.standard_driver_use_custom_path);
+        assert_eq!(
+            restored.settings.standard_driver_file,
+            r"C:\drivers\standard.sys"
+        );
+        assert_eq!(restored.settings.standard_driver_service, "OpenSysViewTest");
+        assert_eq!(restored.settings.command_load_script, "load {name} {sys}");
+        assert_eq!(restored.settings.command_unload_script, "unload {name}");
+        assert!(restored.settings.command_load_safety_acknowledged);
         fs::remove_dir_all(directory).unwrap();
     }
 

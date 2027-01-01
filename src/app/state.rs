@@ -400,6 +400,7 @@ impl App {
             "console" => self.console_visible(),
             "ontop" => self.always_on_top,
             "invisible" => self.invisible,
+            "kernel_mode" => self.kernel_mode,
             "locating" => self.locating,
             "admin" => self.elevated,
             "lang:system" => self.language_follows_system,
@@ -411,6 +412,7 @@ impl App {
             "theme_style:geek" => self.settings.theme_style == 3,
             "theme_style:christmas" => self.settings.theme_style == 4,
             "theme_style:china_red" => self.settings.theme_style == 5,
+            "theme_style:new_year" => self.settings.theme_style == 6,
             "theme_mode:system" => self.theme_mode == 0,
             "theme_mode:light" => self.theme_mode == 1,
             "theme_mode:dark" => self.theme_mode == 2,
@@ -457,13 +459,13 @@ impl App {
             Command::ToggleInvisible => {
                 if self.invisible || crate::windows::system::stealth::hidden_mode() {
                     log::info!("Invisible mode is already active");
-                    self.toast = Some(ToastMessage::info(t!("invisible_mode_active").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("invisible_mode_active").to_string())));
                     return;
                 }
                 if self.hidden_mode_job.is_some() {
-                    self.toast = Some(ToastMessage::info(
+                    self.notify_toast(Some(ToastMessage::info(
                         t!("invisible_mode_switching").to_string(),
-                    ));
+                    )));
                     return;
                 }
                 let request = crate::application::stealth::LaunchHiddenModeRequest::new()
@@ -473,10 +475,11 @@ impl App {
                     });
                 let _ = self.execute_user(Ok(request));
             }
+            Command::ToggleKernelMode => self.request_kernel_mode_toggle(ui),
             Command::LocateProcess => {
                 if self.locating {
                     self.stop_locator();
-                    self.toast = Some(ToastMessage::info(t!("window_locator_stopped").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("window_locator_stopped").to_string())));
                 } else {
                     match Locator::start() {
                         Ok(locator) => {
@@ -491,10 +494,10 @@ impl App {
                         Err(error) => {
                             self.locating = false;
                             log::error!("Failed to start locator: {error}");
-                            self.toast = Some(ToastMessage::error(format!(
+                            self.notify_toast(Some(ToastMessage::error(format!(
                                 "{}: {error}",
                                 t!("failed_to_start_locator")
-                            )));
+                            ))));
                         }
                     }
                 }
@@ -519,13 +522,13 @@ impl App {
                 process_domain::collect_parent_ids(&self.processes, &mut self.proc_expanded);
                 self.proc_expanded_revision = self.proc_expanded_revision.wrapping_add(1);
                 self.table_collapsed.clear();
-                self.toast = Some(ToastMessage::info(t!("expanded_all").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("expanded_all").to_string())));
             }
             Command::CollapseAll => {
                 self.proc_expanded.clear();
                 self.proc_expanded_revision = self.proc_expanded_revision.wrapping_add(1);
                 self.table_collapsed.clear();
-                self.toast = Some(ToastMessage::info(t!("collapsed_all").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("collapsed_all").to_string())));
             }
             Command::Backward => self.navigation_back(),
             Command::Forward => self.navigation_forward(),
@@ -534,15 +537,15 @@ impl App {
                 self.table_gutter.clear();
                 self.table_sort.clear();
                 self.proc_sort = None;
-                self.toast = Some(ToastMessage::info(t!("layout_reset").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("layout_reset").to_string())));
             }
             Command::Run => {
                 if let Err(error) = desktop::run_dialog() {
                     log::error!("Failed to open Run dialog: {error}");
-                    self.toast = Some(ToastMessage::error(format!(
+                    self.notify_toast(Some(ToastMessage::error(format!(
                         "{}: {error}",
                         t!("failed_to_open_run_dialog")
-                    )));
+                    ))));
                 }
             }
             Command::Open => {
@@ -728,7 +731,7 @@ impl App {
         if self.pending_locate.is_some() {
             self.pending_locate = None;
             log::warn!("Process not found");
-            self.toast = Some(ToastMessage::warn(t!("process_not_found").to_string()));
+            self.notify_toast(Some(ToastMessage::warn(t!("process_not_found").to_string())));
         }
     }
 
@@ -1040,9 +1043,9 @@ impl App {
             }
             _ => {
                 log::warn!("Current page does not support saving");
-                self.toast = Some(ToastMessage::warn(
+                self.notify_toast(Some(ToastMessage::warn(
                     t!("this_page_does_not_support_saving").to_string(),
-                ));
+                )));
                 return;
             }
         };
@@ -1586,7 +1589,8 @@ impl Default for App {
         let mut app = Self {
             data,
             icons: Icons::new(),
-            toast: None,
+            pending_toasts: HashMap::new(),
+            current_toast_window: cpui::Window::MAIN,
             pending_dialog: None,
             admin_hint: crate::app::AdminHintState::default(),
             active_invocation: None,
@@ -1662,6 +1666,7 @@ impl Default for App {
             console_history: Vec::new(),
             console_hist_idx: None,
             console_jobs: Vec::new(),
+            console_pending_filters: Vec::new(),
             quit_requested: false,
             console_height: 178.0,
             console_window_id: None,
@@ -1754,9 +1759,11 @@ impl Default for App {
             k_service: String::new(),
             k_inf: String::new(),
             k_hwid: String::new(),
-            k_external_exe: String::new(),
-            k_external_args: String::new(),
-            k_external_driver: String::new(),
+            k_standard_driver_file: String::new(),
+            k_standard_driver_service: crate::services::defaults::load()
+                .settings
+                .standard_driver_service
+                .clone(),
             k_search_start: "0x0".into(),
             k_search_end: "0x7FFFFFFFFFFF".into(),
             k_search_type: 0,
@@ -1771,6 +1778,11 @@ impl Default for App {
             k_search_pid_list: String::new(),
             k_mem: MemRwState::default(),
             k_mem_pool: [true, true, true],
+            k_addr_pid: "0".into(),
+            k_addr_input: "0xFFFFF80000000000".into(),
+            k_addr_status: String::new(),
+            k_addr_summary: None,
+            k_addr_job: None,
             k_ioctl_code: String::new(),
             k_hosts_text: String::new(),
             k_hosts_regex: config.ui.k_hosts_regex,
@@ -1790,7 +1802,14 @@ impl Default for App {
             k_sym_repo: config.settings.symbol_repo,
             k_sym_cn_mirror: {
                 let env = std::env::var("_NT_SYMBOL_PATH").unwrap_or_default();
-                env.trim().is_empty() || env.to_ascii_lowercase().contains("blackint3.com")
+                let configured = !crate::services::defaults::load()
+                    .symbols
+                    .cn_mirror_server
+                    .trim()
+                    .is_empty();
+                configured
+                    && (env.trim().is_empty()
+                        || env.to_ascii_lowercase().contains("blackint3.com"))
             },
             k_sym_official: {
                 let env = std::env::var("_NT_SYMBOL_PATH").unwrap_or_default();
@@ -1805,6 +1824,15 @@ impl Default for App {
             k_plugins_job: None,
             k_plugins_requested_key: None,
             k_debugger_detect_job: None,
+            offset_status_state: std::sync::Arc::new(std::sync::Mutex::new(
+                crate::windows::kernel::offsets::status::OffsetStatusUiState::default(),
+            )),
+            baseline_job: None,
+            offset_update_job: None,
+            offset_update_progress: std::sync::Arc::new(std::sync::Mutex::new(
+                crate::windows::kernel::offsets::builtin::SnapshotUpdateProgress::default(),
+            )),
+            offset_status_loaded: false,
             startup_disabled: Vec::new(),
             hijack_disabled: Vec::new(),
             route_disabled: Vec::new(),
@@ -1823,6 +1851,9 @@ impl Default for App {
             etw_event_seq: 0,
             k_cb_rules: config.ui.k_cb_rules.clone(),
             k_int_rules: config.ui.k_int_rules.clone(),
+            k_event_session: None,
+            k_event_dropped: 0,
+            k_event_coalesced: 0,
             etw_monitor: None,
             k_net_stats: config.ui.k_net_stats,
             port_filter_v4: true,
@@ -1916,6 +1947,7 @@ impl Default for App {
             signature_verify_progress: None,
             signature_verify_context: None,
             signature_verify_single: None,
+            signature_verify_window: cpui::Window::MAIN,
             auto_signature_job: None,
             auto_signature_context: None,
             auto_signature_queue: VecDeque::new(),
@@ -2013,7 +2045,9 @@ impl Default for App {
             hidden_mode_job: None,
             instance_guard: None,
             pending_unlock_path: None,
+            pending_unlock_window: cpui::Window::MAIN,
             unlock_task: None,
+            unlock_task_window: cpui::Window::MAIN,
             config_path,
             exporter: Exporter::default(),
             pending_export: None,
@@ -2027,6 +2061,16 @@ impl Default for App {
             window_save_deadline: None,
             log_cursor: 0,
             elevated: desktop::elevated().unwrap_or(false),
+            kernel_mode: false,
+            pending_kernel_mode_entry: None,
+            startup_driver_checked: false,
+            kernel_exit_pending: false,
+            kernel_monitor_ticker: None,
+            kernel_monitor_job: None,
+            kernel_monitor_last_state: None,
+            kernel_monitor_next: None,
+            pending_open_settings: false,
+            pending_open_offset_settings: false,
             waker: None,
             wake_callback: None,
             locator: None,
@@ -2038,6 +2082,7 @@ impl Default for App {
             restart_ticker: None,
             restart_skip_save: false,
         };
+        app.k_standard_driver_file = app.default_standard_driver_file();
         app.rebuild_tool_rows();
         log::info!("OpenSysView started");
         app

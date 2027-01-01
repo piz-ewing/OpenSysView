@@ -105,3 +105,43 @@ impl OperationRequest for RegenerateMcpTokenRequest {
         Ok(OperationCompletion::Completed(token))
     }
 }
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SetDangerousWritesRequest {
+    pub enabled: bool,
+    pub origin: Option<UiOrigin>,
+}
+
+impl SetDangerousWritesRequest {
+    pub fn new(enabled: bool) -> Self {
+        Self {
+            enabled,
+            origin: None,
+        }
+    }
+
+    pub fn with_origin(mut self, origin: UiOrigin) -> Self {
+        self.origin = Some(origin);
+        self
+    }
+}
+
+impl OperationRequest for SetDangerousWritesRequest {
+    const MODE: OperationMode = OperationMode::Sync;
+    type Output = ();
+
+    fn ui_origin(&self) -> Option<UiOrigin> {
+        self.origin
+    }
+
+    fn validate(&self) -> Result<(), ValidationError> {
+        Ok(())
+    }
+
+    fn execute(self, ctx: &mut OperationContext<'_>) -> Result<OperationCompletion<()>, AppError> {
+        ctx.runtime
+            .app_mut()
+            .set_mcp_dangerous_writes(self.enabled)?;
+        Ok(OperationCompletion::Completed(()))
+    }
+}
