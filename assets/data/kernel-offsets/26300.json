@@ -1,0 +1,3055 @@
+{
+  "schema_version": 2,
+  "os_build": 26300,
+  "name": "Windows 11 26300 x64",
+  "snapshots": [
+    {
+      "module_id": 1,
+      "module": "ntoskrnl",
+      "fingerprint": {
+        "size_of_image": 21299200,
+        "time_date_stamp": 1718926174,
+        "check_sum": 13213186,
+        "pdb_guid": "704F88CEA9F55D0253DB35D8BE8BFF79",
+        "pdb_age": 1,
+        "pdb_name": "ntkrnlmp.pdb"
+      },
+      "entries": [
+        {
+          "slot_id": 1,
+          "kind": "struct_size",
+          "value": 1944,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 2,
+          "kind": "field_offset",
+          "value": 1248,
+          "width": 8,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 3,
+          "kind": "field_offset",
+          "value": 388,
+          "width": 1,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 4,
+          "kind": "field_offset",
+          "value": 643,
+          "width": 1,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 5,
+          "kind": "field_offset",
+          "value": 1440,
+          "width": 4,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 12,
+          "kind": "field_offset",
+          "value": 340,
+          "width": 4,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 13,
+          "kind": "field_offset",
+          "value": 652,
+          "width": 4,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 14,
+          "kind": "field_offset",
+          "value": 732,
+          "width": 4,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 15,
+          "kind": "data_rva",
+          "value": 18880704,
+          "width": 32,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 16,
+          "kind": "data_rva",
+          "value": 16548480,
+          "width": 64,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 17,
+          "kind": "struct_size",
+          "value": 2112,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 18,
+          "kind": "field_offset",
+          "value": 1368,
+          "width": 8,
+          "struct_size": 2112,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 19,
+          "kind": "struct_size",
+          "value": 8,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 20,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 8,
+          "struct_size": 8,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 21,
+          "kind": "struct_size",
+          "value": 24,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 22,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 8,
+          "struct_size": 24,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 23,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 8,
+          "struct_size": 24,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 24,
+          "kind": "struct_size",
+          "value": 64,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 25,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 24,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 26,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 4,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 27,
+          "kind": "field_offset",
+          "value": 28,
+          "width": 4,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 28,
+          "kind": "field_offset",
+          "value": 32,
+          "width": 1,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 29,
+          "kind": "field_offset",
+          "value": 33,
+          "width": 1,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 30,
+          "kind": "field_offset",
+          "value": 48,
+          "width": 4,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 31,
+          "kind": "struct_size",
+          "value": 16,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 32,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 8,
+          "struct_size": 16,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 33,
+          "kind": "field_offset",
+          "value": 1344,
+          "width": 16,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 34,
+          "kind": "field_offset",
+          "value": 1360,
+          "width": 8,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 35,
+          "kind": "field_offset",
+          "value": 1336,
+          "width": 8,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 36,
+          "kind": "struct_size",
+          "value": 16920,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 37,
+          "kind": "field_offset",
+          "value": 512,
+          "width": 16384,
+          "struct_size": 16920,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 38,
+          "kind": "struct_size",
+          "value": 32,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 39,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 16,
+          "struct_size": 32,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 40,
+          "kind": "struct_size",
+          "value": 64,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 41,
+          "kind": "field_offset",
+          "value": 32,
+          "width": 16,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 42,
+          "kind": "field_offset",
+          "value": 48,
+          "width": 8,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 43,
+          "kind": "field_offset",
+          "value": 60,
+          "width": 4,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 44,
+          "kind": "field_offset",
+          "value": 58,
+          "width": 2,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 45,
+          "kind": "struct_size",
+          "value": 64,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 46,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 47,
+          "kind": "struct_size",
+          "value": 52992,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 48,
+          "kind": "field_offset",
+          "value": 16640,
+          "width": 16920,
+          "struct_size": 52992,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 49,
+          "kind": "data_rva",
+          "value": 16555072,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 50,
+          "kind": "data_rva",
+          "value": 16547704,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 51,
+          "kind": "data_rva",
+          "value": 16548432,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 52,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 8,
+          "struct_size": 16,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 53,
+          "kind": "struct_size",
+          "value": 48,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 54,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 16,
+          "struct_size": 48,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 55,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 48,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 56,
+          "kind": "field_offset",
+          "value": 40,
+          "width": 8,
+          "struct_size": 48,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 57,
+          "kind": "field_offset",
+          "value": 2,
+          "width": 2,
+          "struct_size": 48,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 58,
+          "kind": "data_rva",
+          "value": 16308336,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 59,
+          "kind": "field_offset",
+          "value": 14400,
+          "width": 96,
+          "struct_size": 52992,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 60,
+          "kind": "struct_size",
+          "value": 48,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 61,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 16,
+          "struct_size": 48,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 62,
+          "kind": "struct_size",
+          "value": 16,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 63,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 8,
+          "struct_size": 16,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 64,
+          "kind": "struct_size",
+          "value": 8,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 65,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 8,
+          "struct_size": 8,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 66,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 8,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 67,
+          "kind": "code_rva",
+          "value": 5169392,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 81,
+          "kind": "data_rva",
+          "value": 15874080,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 82,
+          "kind": "data_rva",
+          "value": 15874128,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 121,
+          "kind": "field_offset",
+          "value": 40,
+          "width": 8,
+          "struct_size": 2112,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 122,
+          "kind": "field_offset",
+          "value": 344,
+          "width": 8,
+          "struct_size": 2112,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 123,
+          "kind": "struct_size",
+          "value": 24,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 124,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 8,
+          "struct_size": 24,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 125,
+          "kind": "data_rva",
+          "value": 15753440,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 126,
+          "kind": "data_rva",
+          "value": 15753952,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 127,
+          "kind": "data_rva",
+          "value": 15754464,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 128,
+          "kind": "data_rva",
+          "value": 15685264,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 129,
+          "kind": "data_rva",
+          "value": 15685256,
+          "width": 4,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 130,
+          "kind": "struct_size",
+          "value": 40,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 131,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 2,
+          "struct_size": 40,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 132,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 8,
+          "struct_size": 40,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 133,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 8,
+          "struct_size": 40,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 134,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 40,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 135,
+          "kind": "field_offset",
+          "value": 32,
+          "width": 8,
+          "struct_size": 40,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 136,
+          "kind": "data_rva",
+          "value": 16626832,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 137,
+          "kind": "data_rva",
+          "value": 16625800,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 138,
+          "kind": "struct_size",
+          "value": 56,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 139,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 2,
+          "struct_size": 56,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 140,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 56,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 141,
+          "kind": "field_offset",
+          "value": 32,
+          "width": 4,
+          "struct_size": 56,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 142,
+          "kind": "field_offset",
+          "value": 36,
+          "width": 4,
+          "struct_size": 56,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 143,
+          "kind": "data_rva",
+          "value": 16303584,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 144,
+          "kind": "data_rva",
+          "value": 15695392,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 145,
+          "kind": "struct_size",
+          "value": 80,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 146,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 16,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 147,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 148,
+          "kind": "field_offset",
+          "value": 32,
+          "width": 8,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 149,
+          "kind": "field_offset",
+          "value": 40,
+          "width": 8,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 150,
+          "kind": "field_offset",
+          "value": 48,
+          "width": 2,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 151,
+          "kind": "field_offset",
+          "value": 56,
+          "width": 8,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 152,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 16,
+          "struct_size": 56,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 233,
+          "kind": "struct_size",
+          "value": 88,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 234,
+          "kind": "field_offset",
+          "value": 48,
+          "width": 8,
+          "struct_size": 88,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 249,
+          "kind": "field_offset",
+          "value": 1530,
+          "width": 1,
+          "struct_size": 2112,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 250,
+          "kind": "field_offset",
+          "value": 56,
+          "width": 8,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 251,
+          "kind": "field_offset",
+          "value": 48,
+          "width": 8,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 252,
+          "kind": "field_offset",
+          "value": 88,
+          "width": 8,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 253,
+          "kind": "field_offset",
+          "value": 144,
+          "width": 8,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 254,
+          "kind": "field_offset",
+          "value": 456,
+          "width": 8,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 255,
+          "kind": "field_offset",
+          "value": 1656,
+          "width": 8,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 256,
+          "kind": "field_offset",
+          "value": 1664,
+          "width": 8,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 257,
+          "kind": "field_offset",
+          "value": 1368,
+          "width": 8,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 258,
+          "kind": "field_offset",
+          "value": 436,
+          "width": 4,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 259,
+          "kind": "field_offset",
+          "value": 562,
+          "width": 1,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 260,
+          "kind": "field_offset",
+          "value": 563,
+          "width": 1,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 261,
+          "kind": "field_offset",
+          "value": 390,
+          "width": 1,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 262,
+          "kind": "field_offset",
+          "value": 391,
+          "width": 1,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 263,
+          "kind": "field_offset",
+          "value": 586,
+          "width": 1,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 264,
+          "kind": "field_offset",
+          "value": 587,
+          "width": 1,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 265,
+          "kind": "field_offset",
+          "value": 588,
+          "width": 4,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 266,
+          "kind": "field_offset",
+          "value": 540,
+          "width": 4,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 267,
+          "kind": "field_offset",
+          "value": 128,
+          "width": 4,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 268,
+          "kind": "field_offset",
+          "value": 132,
+          "width": 4,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 269,
+          "kind": "field_offset",
+          "value": 1444,
+          "width": 4,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 270,
+          "kind": "field_offset",
+          "value": 1448,
+          "width": 4,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 271,
+          "kind": "field_offset",
+          "value": 1696,
+          "width": 8,
+          "struct_size": 1944,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 272,
+          "kind": "field_offset",
+          "value": 32,
+          "width": 16,
+          "struct_size": 208,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 273,
+          "kind": "struct_size",
+          "value": 208,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 274,
+          "kind": "struct_size",
+          "value": 224,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 275,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 2,
+          "struct_size": 224,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 276,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 224,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 277,
+          "kind": "field_offset",
+          "value": 64,
+          "width": 120,
+          "struct_size": 224,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 278,
+          "kind": "field_offset",
+          "value": 184,
+          "width": 8,
+          "struct_size": 224,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 279,
+          "kind": "field_offset",
+          "value": 200,
+          "width": 16,
+          "struct_size": 224,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 280,
+          "kind": "data_rva",
+          "value": 16549888,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 281,
+          "kind": "struct_size",
+          "value": 120,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 282,
+          "kind": "field_offset",
+          "value": 48,
+          "width": 8,
+          "struct_size": 120,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 283,
+          "kind": "field_offset",
+          "value": 56,
+          "width": 8,
+          "struct_size": 120,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 284,
+          "kind": "field_offset",
+          "value": 64,
+          "width": 8,
+          "struct_size": 120,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 285,
+          "kind": "field_offset",
+          "value": 72,
+          "width": 8,
+          "struct_size": 120,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 286,
+          "kind": "field_offset",
+          "value": 80,
+          "width": 8,
+          "struct_size": 120,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 287,
+          "kind": "field_offset",
+          "value": 88,
+          "width": 8,
+          "struct_size": 120,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 288,
+          "kind": "field_offset",
+          "value": 96,
+          "width": 8,
+          "struct_size": 120,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 289,
+          "kind": "field_offset",
+          "value": 104,
+          "width": 8,
+          "struct_size": 120,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 290,
+          "kind": "struct_size",
+          "value": 64,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 291,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 16,
+          "struct_size": 64,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 292,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 4,
+          "struct_size": 64,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 293,
+          "kind": "field_offset",
+          "value": 20,
+          "width": 4,
+          "struct_size": 64,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 294,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 64,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 295,
+          "kind": "field_offset",
+          "value": 32,
+          "width": 8,
+          "struct_size": 64,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 296,
+          "kind": "field_offset",
+          "value": 40,
+          "width": 8,
+          "struct_size": 64,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 297,
+          "kind": "field_offset",
+          "value": 48,
+          "width": 8,
+          "struct_size": 64,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 298,
+          "kind": "field_offset",
+          "value": 56,
+          "width": 8,
+          "struct_size": 64,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 299,
+          "kind": "struct_size",
+          "value": 32,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 300,
+          "kind": "field_offset",
+          "value": 2,
+          "width": 2,
+          "struct_size": 32,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 301,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 8,
+          "struct_size": 32,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 302,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 2,
+          "struct_size": 32,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 303,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 32,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 304,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 8,
+          "struct_size": 24,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 305,
+          "kind": "code_rva",
+          "value": 2961232,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 306,
+          "kind": "code_rva",
+          "value": 4508752,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 307,
+          "kind": "code_rva",
+          "value": 4308132,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 308,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 4,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 309,
+          "kind": "field_offset",
+          "value": 64,
+          "width": 16,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 310,
+          "kind": "code_rva",
+          "value": 7376348,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 311,
+          "kind": "code_rva",
+          "value": 9999456,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 312,
+          "kind": "code_rva",
+          "value": 4194336,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 313,
+          "kind": "code_rva",
+          "value": 4329024,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 314,
+          "kind": "struct_size",
+          "value": 64,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 315,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 16,
+          "struct_size": 64,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 316,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 16,
+          "struct_size": 64,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 317,
+          "kind": "field_offset",
+          "value": 40,
+          "width": 8,
+          "struct_size": 64,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 318,
+          "kind": "code_rva",
+          "value": 9212508,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 319,
+          "kind": "code_rva",
+          "value": 9212400,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 320,
+          "kind": "code_rva",
+          "value": 11304872,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 321,
+          "kind": "data_rva",
+          "value": 16308144,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 322,
+          "kind": "data_rva",
+          "value": 16307840,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        }
+      ]
+    },
+    {
+      "module_id": 2,
+      "module": "ndis",
+      "fingerprint": {
+        "size_of_image": 1851392,
+        "time_date_stamp": 925367537,
+        "check_sum": 1878806,
+        "pdb_guid": "1A715D9FFD380C7E5FDA9B0CD4E76C49",
+        "pdb_age": 1,
+        "pdb_name": "ndis.pdb"
+      },
+      "entries": [
+        {
+          "slot_id": 68,
+          "kind": "struct_size",
+          "value": 64,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 69,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 16,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 70,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 8,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 71,
+          "kind": "field_offset",
+          "value": 40,
+          "width": 8,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 72,
+          "kind": "field_offset",
+          "value": 56,
+          "width": 1,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 73,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 74,
+          "kind": "field_offset",
+          "value": 32,
+          "width": 4,
+          "struct_size": 64,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 75,
+          "kind": "struct_size",
+          "value": 48,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 76,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 16,
+          "struct_size": 48,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 77,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 8,
+          "struct_size": 48,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 78,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 48,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 79,
+          "kind": "field_offset",
+          "value": 40,
+          "width": 4,
+          "struct_size": 48,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 80,
+          "kind": "field_offset",
+          "value": 44,
+          "width": 1,
+          "struct_size": 48,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 83,
+          "kind": "struct_size",
+          "value": 16,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 84,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 2,
+          "struct_size": 16,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 85,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 8,
+          "struct_size": 16,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 86,
+          "kind": "struct_size",
+          "value": 1424,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 87,
+          "kind": "field_offset",
+          "value": 104,
+          "width": 8,
+          "struct_size": 1424,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 88,
+          "kind": "field_offset",
+          "value": 32,
+          "width": 8,
+          "struct_size": 1424,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 89,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 8,
+          "struct_size": 1424,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 90,
+          "kind": "field_offset",
+          "value": 48,
+          "width": 8,
+          "struct_size": 1424,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 91,
+          "kind": "field_offset",
+          "value": 64,
+          "width": 1,
+          "struct_size": 1424,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 92,
+          "kind": "field_offset",
+          "value": 680,
+          "width": 4,
+          "struct_size": 1424,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 93,
+          "kind": "struct_size",
+          "value": 368,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 94,
+          "kind": "field_offset",
+          "value": 344,
+          "width": 16,
+          "struct_size": 368,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 95,
+          "kind": "struct_size",
+          "value": 6128,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 96,
+          "kind": "field_offset",
+          "value": 3848,
+          "width": 8,
+          "struct_size": 6128,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 97,
+          "kind": "field_offset",
+          "value": 3808,
+          "width": 16,
+          "struct_size": 6128,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 98,
+          "kind": "field_offset",
+          "value": 3856,
+          "width": 8,
+          "struct_size": 6128,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 99,
+          "kind": "field_offset",
+          "value": 3760,
+          "width": 8,
+          "struct_size": 6128,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 100,
+          "kind": "field_offset",
+          "value": 2248,
+          "width": 4,
+          "struct_size": 6128,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 101,
+          "kind": "field_offset",
+          "value": 4056,
+          "width": 4,
+          "struct_size": 6128,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 102,
+          "kind": "struct_size",
+          "value": 1192,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 103,
+          "kind": "field_offset",
+          "value": 872,
+          "width": 16,
+          "struct_size": 1192,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 104,
+          "kind": "field_offset",
+          "value": 488,
+          "width": 16,
+          "struct_size": 1192,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 105,
+          "kind": "struct_size",
+          "value": 896,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 106,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 8,
+          "struct_size": 896,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 107,
+          "kind": "field_offset",
+          "value": 72,
+          "width": 16,
+          "struct_size": 896,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 108,
+          "kind": "field_offset",
+          "value": 808,
+          "width": 16,
+          "struct_size": 896,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 109,
+          "kind": "field_offset",
+          "value": 448,
+          "width": 8,
+          "struct_size": 896,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 110,
+          "kind": "data_rva",
+          "value": 1187328,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 111,
+          "kind": "data_rva",
+          "value": 1186784,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 112,
+          "kind": "data_rva",
+          "value": 1187344,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 113,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 1424,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 114,
+          "kind": "field_offset",
+          "value": 624,
+          "width": 8,
+          "struct_size": 1424,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 115,
+          "kind": "field_offset",
+          "value": 632,
+          "width": 8,
+          "struct_size": 1424,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 116,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 8,
+          "struct_size": 368,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 117,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 6128,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 118,
+          "kind": "field_offset",
+          "value": 40,
+          "width": 8,
+          "struct_size": 1192,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 119,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 8,
+          "struct_size": 896,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 120,
+          "kind": "field_offset",
+          "value": 64,
+          "width": 4,
+          "struct_size": 896,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 345,
+          "kind": "field_offset",
+          "value": 584,
+          "width": 8,
+          "struct_size": 1424,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 346,
+          "kind": "field_offset",
+          "value": 608,
+          "width": 8,
+          "struct_size": 1424,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 347,
+          "kind": "field_offset",
+          "value": 432,
+          "width": 8,
+          "struct_size": 1424,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 348,
+          "kind": "field_offset",
+          "value": 440,
+          "width": 8,
+          "struct_size": 1424,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 349,
+          "kind": "field_offset",
+          "value": 496,
+          "width": 8,
+          "struct_size": 1424,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 350,
+          "kind": "field_offset",
+          "value": 504,
+          "width": 8,
+          "struct_size": 1424,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 351,
+          "kind": "field_offset",
+          "value": 2648,
+          "width": 8,
+          "struct_size": 6128,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 352,
+          "kind": "field_offset",
+          "value": 2552,
+          "width": 8,
+          "struct_size": 6128,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 353,
+          "kind": "field_offset",
+          "value": 2624,
+          "width": 8,
+          "struct_size": 6128,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 354,
+          "kind": "field_offset",
+          "value": 2496,
+          "width": 8,
+          "struct_size": 6128,
+          "source": "pdb"
+        }
+      ]
+    },
+    {
+      "module_id": 3,
+      "module": "win32kbase",
+      "fingerprint": {
+        "size_of_image": 3432448,
+        "time_date_stamp": 2148605310,
+        "check_sum": 3447657,
+        "pdb_guid": "1BCFAF22EFF04BEFC9C8DBC2FED7DBF7",
+        "pdb_age": 1,
+        "pdb_name": "win32kbase.pdb"
+      },
+      "entries": [
+        {
+          "slot_id": 229,
+          "kind": "struct_size",
+          "value": 24,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 230,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 4,
+          "struct_size": 24,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 231,
+          "kind": "field_offset",
+          "value": 12,
+          "width": 2,
+          "struct_size": 24,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 232,
+          "kind": "data_rva",
+          "value": 2437120,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 330,
+          "kind": "code_rva",
+          "value": 1572960,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 331,
+          "kind": "code_rva",
+          "value": 280784,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 332,
+          "kind": "code_rva",
+          "value": 1028848,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 333,
+          "kind": "code_rva",
+          "value": 1135664,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 334,
+          "kind": "code_rva",
+          "value": 1271568,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 335,
+          "kind": "code_rva",
+          "value": 64896,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 336,
+          "kind": "code_rva",
+          "value": 901520,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        }
+      ]
+    },
+    {
+      "module_id": 4,
+      "module": "win32kfull",
+      "fingerprint": {
+        "size_of_image": 4435968,
+        "time_date_stamp": 1981102547,
+        "check_sum": 4491971,
+        "pdb_guid": "FF80C2350B42484A88D2EA7DB102882A",
+        "pdb_age": 1,
+        "pdb_name": "win32kfull.pdb"
+      },
+      "entries": [
+        {
+          "slot_id": 166,
+          "kind": "data_rva",
+          "value": 4067440,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 167,
+          "kind": "struct_size",
+          "value": 59648,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 168,
+          "kind": "field_offset",
+          "value": 13968,
+          "width": 8,
+          "struct_size": 59648,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 169,
+          "kind": "struct_size",
+          "value": 72,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 170,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 8,
+          "struct_size": 72,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 171,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 8,
+          "struct_size": 72,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 172,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 8,
+          "struct_size": 72,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 173,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 72,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 174,
+          "kind": "field_offset",
+          "value": 32,
+          "width": 2,
+          "struct_size": 72,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 175,
+          "kind": "field_offset",
+          "value": 34,
+          "width": 2,
+          "struct_size": 72,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 176,
+          "kind": "field_offset",
+          "value": 36,
+          "width": 4,
+          "struct_size": 72,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 177,
+          "kind": "field_offset",
+          "value": 40,
+          "width": 4,
+          "struct_size": 72,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 178,
+          "kind": "field_offset",
+          "value": 48,
+          "width": 8,
+          "struct_size": 72,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 179,
+          "kind": "field_offset",
+          "value": 56,
+          "width": 16,
+          "struct_size": 72,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 180,
+          "kind": "field_offset",
+          "value": 45056,
+          "width": 16,
+          "struct_size": 59648,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 181,
+          "kind": "field_offset",
+          "value": 58080,
+          "width": 8,
+          "struct_size": 59648,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 182,
+          "kind": "struct_size",
+          "value": 1120,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 183,
+          "kind": "field_offset",
+          "value": 408,
+          "width": 8,
+          "struct_size": 1120,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 184,
+          "kind": "struct_size",
+          "value": 1104,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 185,
+          "kind": "field_offset",
+          "value": 464,
+          "width": 8,
+          "struct_size": 1104,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 186,
+          "kind": "field_offset",
+          "value": 512,
+          "width": 8,
+          "struct_size": 1104,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 187,
+          "kind": "field_offset",
+          "value": 968,
+          "width": 8,
+          "struct_size": 1104,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 188,
+          "kind": "struct_size",
+          "value": 176,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 189,
+          "kind": "field_offset",
+          "value": 40,
+          "width": 8,
+          "struct_size": 176,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 190,
+          "kind": "struct_size",
+          "value": 104,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 191,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 8,
+          "struct_size": 104,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 192,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 8,
+          "struct_size": 104,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 193,
+          "kind": "field_offset",
+          "value": 40,
+          "width": 8,
+          "struct_size": 104,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 194,
+          "kind": "field_offset",
+          "value": 48,
+          "width": 4,
+          "struct_size": 104,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 195,
+          "kind": "field_offset",
+          "value": 56,
+          "width": 8,
+          "struct_size": 104,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 196,
+          "kind": "field_offset",
+          "value": 64,
+          "width": 4,
+          "struct_size": 104,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 197,
+          "kind": "field_offset",
+          "value": 68,
+          "width": 4,
+          "struct_size": 104,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 198,
+          "kind": "field_offset",
+          "value": 72,
+          "width": 8,
+          "struct_size": 104,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 199,
+          "kind": "struct_size",
+          "value": 80,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 200,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 8,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 201,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 8,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 202,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 203,
+          "kind": "field_offset",
+          "value": 32,
+          "width": 4,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 204,
+          "kind": "field_offset",
+          "value": 36,
+          "width": 4,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 205,
+          "kind": "field_offset",
+          "value": 40,
+          "width": 4,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 206,
+          "kind": "field_offset",
+          "value": 48,
+          "width": 8,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 207,
+          "kind": "field_offset",
+          "value": 56,
+          "width": 4,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 208,
+          "kind": "field_offset",
+          "value": 64,
+          "width": 8,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 209,
+          "kind": "field_offset",
+          "value": 72,
+          "width": 4,
+          "struct_size": 80,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 210,
+          "kind": "struct_size",
+          "value": 144,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 211,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 144,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 212,
+          "kind": "field_offset",
+          "value": 32,
+          "width": 8,
+          "struct_size": 144,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 213,
+          "kind": "field_offset",
+          "value": 40,
+          "width": 4,
+          "struct_size": 144,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 214,
+          "kind": "field_offset",
+          "value": 48,
+          "width": 4,
+          "struct_size": 144,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 215,
+          "kind": "field_offset",
+          "value": 72,
+          "width": 16,
+          "struct_size": 144,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 216,
+          "kind": "field_offset",
+          "value": 21000,
+          "width": 4,
+          "struct_size": 59648,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 217,
+          "kind": "field_offset",
+          "value": 21004,
+          "width": 4,
+          "struct_size": 59648,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 218,
+          "kind": "field_offset",
+          "value": 21016,
+          "width": 8,
+          "struct_size": 59648,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 219,
+          "kind": "field_offset",
+          "value": 21072,
+          "width": 8,
+          "struct_size": 59648,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 220,
+          "kind": "field_offset",
+          "value": 21080,
+          "width": 4,
+          "struct_size": 59648,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 221,
+          "kind": "struct_size",
+          "value": 32,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 222,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 8,
+          "struct_size": 32,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 223,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 1,
+          "struct_size": 32,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 224,
+          "kind": "field_offset",
+          "value": 25,
+          "width": 1,
+          "struct_size": 32,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 225,
+          "kind": "field_offset",
+          "value": 26,
+          "width": 2,
+          "struct_size": 32,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 226,
+          "kind": "struct_size",
+          "value": 40,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 227,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 8,
+          "struct_size": 40,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 228,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 8,
+          "struct_size": 40,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 323,
+          "kind": "code_rva",
+          "value": 343412,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 324,
+          "kind": "code_rva",
+          "value": 1264720,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 325,
+          "kind": "code_rva",
+          "value": 504416,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 326,
+          "kind": "code_rva",
+          "value": 2599332,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 327,
+          "kind": "code_rva",
+          "value": 2263672,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 328,
+          "kind": "code_rva",
+          "value": 2535032,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 329,
+          "kind": "code_rva",
+          "value": 2075100,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        }
+      ]
+    },
+    {
+      "module_id": 5,
+      "module": "fltmgr",
+      "fingerprint": {
+        "size_of_image": 593920,
+        "time_date_stamp": 1769218960,
+        "check_sum": 660497,
+        "pdb_guid": "BAAE5531979798B50D524AB5CF3FA01E",
+        "pdb_age": 1,
+        "pdb_name": "fltMgr.pdb"
+      },
+      "entries": [
+        {
+          "slot_id": 6,
+          "kind": "struct_size",
+          "value": 704,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 7,
+          "kind": "field_offset",
+          "value": 432,
+          "width": 8,
+          "struct_size": 704,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 8,
+          "kind": "struct_size",
+          "value": 32,
+          "width": 0,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 9,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 1,
+          "struct_size": 32,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 10,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 8,
+          "struct_size": 32,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 11,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 8,
+          "struct_size": 32,
+          "source": "pdb"
+        }
+      ]
+    },
+    {
+      "module_id": 6,
+      "module": "netio",
+      "fingerprint": {
+        "size_of_image": 741376,
+        "time_date_stamp": 1541581586,
+        "check_sum": 764554,
+        "pdb_guid": "49DEC021D167DB28F42C5FFDB0125951",
+        "pdb_age": 1,
+        "pdb_name": "netio.pdb"
+      },
+      "entries": [
+        {
+          "slot_id": 153,
+          "kind": "data_rva",
+          "value": 604944,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 154,
+          "kind": "struct_size",
+          "value": 1792,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 155,
+          "kind": "field_offset",
+          "value": 408,
+          "width": 4,
+          "struct_size": 1792,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 156,
+          "kind": "field_offset",
+          "value": 416,
+          "width": 8,
+          "struct_size": 1792,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 157,
+          "kind": "struct_size",
+          "value": 96,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 158,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 4,
+          "struct_size": 96,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 159,
+          "kind": "field_offset",
+          "value": 4,
+          "width": 4,
+          "struct_size": 96,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 160,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 8,
+          "struct_size": 96,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 161,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 96,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 162,
+          "kind": "field_offset",
+          "value": 32,
+          "width": 8,
+          "struct_size": 96,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 163,
+          "kind": "field_offset",
+          "value": 40,
+          "width": 8,
+          "struct_size": 96,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 164,
+          "kind": "field_offset",
+          "value": 48,
+          "width": 4,
+          "struct_size": 96,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 165,
+          "kind": "field_offset",
+          "value": 64,
+          "width": 8,
+          "struct_size": 96,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 339,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 4,
+          "struct_size": 96,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 340,
+          "kind": "field_offset",
+          "value": 12,
+          "width": 1,
+          "struct_size": 96,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 341,
+          "kind": "field_offset",
+          "value": 56,
+          "width": 4,
+          "struct_size": 96,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 342,
+          "kind": "field_offset",
+          "value": 128,
+          "width": 8,
+          "struct_size": 1792,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 343,
+          "kind": "code_rva",
+          "value": 28388,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 344,
+          "kind": "code_rva",
+          "value": 30648,
+          "width": 16,
+          "struct_size": 0,
+          "source": "pdb"
+        }
+      ]
+    },
+    {
+      "module_id": 8,
+      "module": "ci",
+      "fingerprint": {
+        "size_of_image": 1171456,
+        "time_date_stamp": 2662829414,
+        "check_sum": 1265277,
+        "pdb_guid": "928DCD44B3E2881214684ED8EE5AB563",
+        "pdb_age": 1,
+        "pdb_name": "ci.pdb"
+      },
+      "entries": [
+        {
+          "slot_id": 235,
+          "kind": "struct_size",
+          "value": 72,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 236,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 8,
+          "struct_size": 72,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 237,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 2,
+          "struct_size": 72,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 238,
+          "kind": "field_offset",
+          "value": 16,
+          "width": 8,
+          "struct_size": 72,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 239,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 20,
+          "struct_size": 72,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 240,
+          "kind": "field_offset",
+          "value": 64,
+          "width": 4,
+          "struct_size": 72,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 241,
+          "kind": "struct_size",
+          "value": 56,
+          "width": 0,
+          "struct_size": 0,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 242,
+          "kind": "field_offset",
+          "value": 0,
+          "width": 8,
+          "struct_size": 56,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 243,
+          "kind": "field_offset",
+          "value": 8,
+          "width": 8,
+          "struct_size": 56,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 244,
+          "kind": "field_offset",
+          "value": 24,
+          "width": 8,
+          "struct_size": 56,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 245,
+          "kind": "field_offset",
+          "value": 32,
+          "width": 4,
+          "struct_size": 56,
+          "source": "private",
+          "method": "baseline"
+        },
+        {
+          "slot_id": 246,
+          "kind": "data_rva",
+          "value": 979088,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 247,
+          "kind": "data_rva",
+          "value": 979064,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        },
+        {
+          "slot_id": 248,
+          "kind": "data_rva",
+          "value": 290976,
+          "width": 8,
+          "struct_size": 0,
+          "source": "pdb"
+        }
+      ]
+    }
+  ]
+}

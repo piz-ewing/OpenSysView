@@ -1,0 +1,12 @@
+[package]
+name = "opensysview-proto"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "opensysview_proto"
+path = "src/lib.rs"
+
+[dependencies]
+sha2 = { version = "0.11", default-features = false }
