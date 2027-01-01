@@ -209,9 +209,6 @@ pub enum PendingDialogAction {
     EnterKernelMode {
         use_defaults: bool,
     },
-    EnterKernelModeWithCommand {
-        use_defaults: bool,
-    },
     EnableCommandLoadMode,
     ExitKernelMode,
     OpenDriverSettings,

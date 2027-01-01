@@ -292,8 +292,7 @@ impl App {
                 Some(t!("enter_kernel_mode").to_string()),
                 Some(t!("cancel").to_string()),
             ),
-            PendingDialogAction::EnterKernelModeWithCommand { .. }
-            | PendingDialogAction::EnableCommandLoadMode => (
+            PendingDialogAction::EnableCommandLoadMode => (
                 Some(t!("command_load_safety_confirm").to_string()),
                 Some(t!("cancel").to_string()),
             ),
@@ -394,11 +393,9 @@ impl App {
             PendingDialogAction::EnterKernelMode { use_defaults } => {
                 self.enter_kernel_mode_from_config(use_defaults);
             }
-            PendingDialogAction::EnterKernelModeWithCommand { use_defaults } => {
-                self.enter_kernel_mode_from_config(use_defaults);
-            }
             PendingDialogAction::EnableCommandLoadMode => {
                 self.settings.driver_load_mode = 1;
+                self.settings.command_load_safety_acknowledged = true;
             }
             PendingDialogAction::ExitKernelMode => self.exit_kernel_mode_from_toolbar(),
             PendingDialogAction::OpenDriverSettings => {
@@ -758,48 +755,30 @@ impl App {
                 );
             }
             KernelModeToggleAction::ConfirmEnter { use_defaults } => {
-                if self.settings.driver_load_mode.min(1) == 1 {
-                    self.show_confirm_dialog(
-                        ui,
-                        t!("command_load_safety_title").to_string(),
-                        t!("command_load_safety_notice").to_string(),
-                        PendingDialogAction::EnterKernelModeWithCommand { use_defaults },
-                    );
+                let body = if use_defaults {
+                    t!("kernel_driver_not_configured_confirm").to_string()
                 } else {
-                    let body = if use_defaults {
-                        t!("kernel_driver_not_configured_confirm").to_string()
-                    } else {
-                        t!("enter_kernel_mode_confirm").to_string()
-                    };
-                    self.show_confirm_dialog(
-                        ui,
-                        t!("enter_kernel_mode").to_string(),
-                        body,
-                        PendingDialogAction::EnterKernelMode { use_defaults },
-                    );
-                }
+                    t!("enter_kernel_mode_confirm").to_string()
+                };
+                self.show_confirm_dialog(
+                    ui,
+                    t!("enter_kernel_mode").to_string(),
+                    body,
+                    PendingDialogAction::EnterKernelMode { use_defaults },
+                );
             }
             KernelModeToggleAction::RequestElevation { use_defaults } => {
-                if self.settings.driver_load_mode.min(1) == 1 {
-                    self.show_confirm_dialog(
-                        ui,
-                        t!("command_load_safety_title").to_string(),
-                        t!("command_load_safety_notice").to_string(),
-                        PendingDialogAction::EnterKernelModeWithCommand { use_defaults },
-                    );
+                let body = if use_defaults {
+                    t!("enter_kernel_mode_admin_required_defaults").to_string()
                 } else {
-                    let body = if use_defaults {
-                        t!("enter_kernel_mode_admin_required_defaults").to_string()
-                    } else {
-                        t!("enter_kernel_mode_admin_required").to_string()
-                    };
-                    let _ = self.request_restart_privileges_prompt_for_kernel_mode(
-                        ui.window(),
-                        t!("enter_kernel_mode").to_string(),
-                        body,
-                        use_defaults,
-                    );
-                }
+                    t!("enter_kernel_mode_admin_required").to_string()
+                };
+                let _ = self.request_restart_privileges_prompt_for_kernel_mode(
+                    ui.window(),
+                    t!("enter_kernel_mode").to_string(),
+                    body,
+                    use_defaults,
+                );
             }
         }
     }
@@ -2502,16 +2481,17 @@ mod tests {
     }
 
     #[test]
-    fn enabling_command_load_mode_applies_after_confirmation() {
+    fn enabling_command_load_mode_acknowledges_safety_notice() {
         let mut app = App::default();
         app.settings.driver_load_mode = 0;
-        assert_eq!(app.settings.driver_load_mode, 0);
+        app.settings.command_load_safety_acknowledged = false;
         app.run_pending_dialog_action(PendingDialogAction::EnableCommandLoadMode);
         assert_eq!(app.settings.driver_load_mode, 1);
+        assert!(app.settings.command_load_safety_acknowledged);
     }
 
     #[test]
-    fn command_mode_kernel_toggle_requires_safety_notice_before_loading() {
+    fn command_mode_kernel_toggle_uses_normal_confirmation_when_acknowledged() {
         struct Harness {
             app: App,
             opened: bool,
@@ -2537,26 +2517,26 @@ mod tests {
             .app
             .pending_dialog
             .as_ref()
-            .expect("safety notice is shown before command-mode loading");
-        assert_eq!(dialog.title, t!("command_load_safety_title").to_string());
-        assert_eq!(dialog.body, t!("command_load_safety_notice").to_string());
+            .expect("normal kernel mode confirmation is shown");
+        assert_eq!(dialog.title, t!("enter_kernel_mode").to_string());
+        assert_eq!(dialog.body, t!("enter_kernel_mode_confirm").to_string());
         assert!(matches!(
             dialog.action,
-            PendingDialogAction::EnterKernelModeWithCommand { use_defaults: false }
+            PendingDialogAction::EnterKernelMode { use_defaults: false }
         ));
         assert!(dialog.confirm);
     }
 
     #[test]
-    fn confirming_command_mode_elevation_continues_to_restart_prompt() {
+    fn command_mode_enter_continues_to_restart_prompt() {
         let mut app = configured_command_mode_app(false);
-        app.run_pending_dialog_action(PendingDialogAction::EnterKernelModeWithCommand {
+        app.run_pending_dialog_action(PendingDialogAction::EnterKernelMode {
             use_defaults: false,
         });
         let dialog = app
             .pending_dialog
             .as_ref()
-            .expect("elevation prompt follows safety confirmation");
+            .expect("elevation prompt follows kernel mode confirmation");
         assert!(matches!(
             dialog.action,
             PendingDialogAction::RestartPrivilegesForKernelMode {

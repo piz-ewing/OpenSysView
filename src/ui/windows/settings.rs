@@ -872,7 +872,7 @@ impl App {
                 ui.radio(&mut mode, 1, t!("command_line_load_driver").to_string());
             });
             if mode != current {
-                if mode == 1 {
+                if mode == 1 && !self.settings.command_load_safety_acknowledged {
                     self.show_confirm_dialog(
                         ui,
                         t!("command_load_safety_title").to_string(),
@@ -880,7 +880,7 @@ impl App {
                         crate::app::PendingDialogAction::EnableCommandLoadMode,
                     );
                 } else {
-                    self.settings.driver_load_mode = 0;
+                    self.settings.driver_load_mode = mode;
                 }
             }
         });
