@@ -23,24 +23,37 @@ pub fn system_time_to_filetime_ticks(time: SystemTime) -> u64 {
         .unwrap_or(0)
 }
 
+fn unix_epoch_date() -> jiff::civil::Date {
+    jiff::civil::Date::new(1970, 1, 1).expect("Unix epoch date is valid")
+}
+
 pub fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    let year = year - if month <= 2 { 1 } else { 0 };
-    let era = if year >= 0 { year } else { year - 399 } / 400;
-    let yoe = year - era * 400;
-    let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
+    let (Ok(year), Ok(month), Ok(day)) = (
+        i16::try_from(year),
+        i8::try_from(month),
+        i8::try_from(day),
+    ) else {
+        return 0;
+    };
+    let Ok(date) = jiff::civil::Date::new(year, month, day) else {
+        return 0;
+    };
+    unix_epoch_date()
+        .until(date)
+        .map(|span| i64::from(span.get_days()))
+        .unwrap_or(0)
 }
 
 pub fn civil_from_days(days: i64) -> (i64, i64, i64) {
-    let z = days + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let year = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = mp + if mp < 10 { 3 } else { -9 };
-    (year + if month <= 2 { 1 } else { 0 }, month, day)
+    let Ok(days) = jiff::Span::new().try_days(days) else {
+        return (1970, 1, 1);
+    };
+    let Ok(date) = unix_epoch_date().checked_add(days) else {
+        return (1970, 1, 1);
+    };
+    (
+        i64::from(date.year()),
+        i64::from(date.month()),
+        i64::from(date.day()),
+    )
 }

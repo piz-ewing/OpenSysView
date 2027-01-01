@@ -693,17 +693,38 @@ pub fn dump_module_pe_with_options(
             "invalid module base",
         ));
     }
-    unsafe {
-        let process = Handle::new(OpenProcess(
-            PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_QUERY_LIMITED_INFORMATION,
-            0,
-            pid,
-        ))?;
-        let dos = read_remote_bytes(&process, base, 0x40)?;
+    let process = if pid == 0 {
+        None
+    } else {
+        Some(unsafe {
+            Handle::new(OpenProcess(
+                PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_QUERY_LIMITED_INFORMATION,
+                0,
+                pid,
+            ))?
+        })
+    };
+    let read_bytes = |address: u64, len: usize| -> io::Result<Vec<u8>> {
+        match process.as_ref() {
+            Some(process) => read_remote_bytes(process, address, len),
+            None => {
+                let mut bytes = crate::windows::kernel::sys_ops::read_process_memory(
+                    0, address, len,
+                )
+                .map_err(|error| io::Error::other(error.to_string()))?;
+                if bytes.len() > len {
+                    bytes.truncate(len);
+                }
+                Ok(bytes)
+            }
+        }
+    };
+    {
+        let dos = read_bytes(base, 0x40)?;
         let pe_offset = crate::windows::system::pe_layout::pe_offset(&dos)
             .ok_or_else(|| io::Error::other("invalid DOS header"))?;
         let pe_offset = u64::from(pe_offset);
-        let pe_header = read_remote_bytes(&process, base.wrapping_add(pe_offset), 24)?;
+        let pe_header = read_bytes(base.wrapping_add(pe_offset), 24)?;
         let pe_header = crate::windows::system::pe_layout::parse_pe_header(&pe_header)
             .ok_or_else(|| io::Error::other("invalid PE signature"))?;
         let section_count = pe_header.section_count as usize;
@@ -716,7 +737,7 @@ pub fn dump_module_pe_with_options(
             return Err(io::Error::other("invalid PE header sizes"));
         }
         let optional_bytes =
-            read_remote_bytes(&process, base.wrapping_add(pe_offset + 24), optional_size)?;
+            read_bytes(base.wrapping_add(pe_offset + 24), optional_size)?;
         if optional_bytes.len() < optional_size {
             return Err(io::Error::other("invalid optional header"));
         }
@@ -736,8 +757,7 @@ pub fn dump_module_pe_with_options(
         let image_base = optional.image_base;
         let dir_start = optional.data_directory_start;
         let section_table_offset = (pe_offset as usize) + 24 + optional_size;
-        let section_table = read_remote_bytes(
-            &process,
+        let section_table = read_bytes(
             base.wrapping_add(section_table_offset as u64),
             section_count * 40,
         )?;
@@ -763,7 +783,7 @@ pub fn dump_module_pe_with_options(
         }
         let mut mem = vec![0u8; size_of_image];
         let header_len = size_of_headers.min(size_of_image);
-        let headers = read_remote_bytes(&process, base, header_len)?;
+        let headers = read_bytes(base, header_len)?;
         let copy_len = headers.len().min(mem.len());
         mem[..copy_len].copy_from_slice(&headers[..copy_len]);
         for section in &sections {
@@ -778,7 +798,7 @@ pub fn dump_module_pe_with_options(
             if read_len == 0 {
                 continue;
             }
-            match read_remote_bytes(&process, base.wrapping_add(va as u64), read_len) {
+            match read_bytes(base.wrapping_add(va as u64), read_len) {
                 Ok(bytes) => {
                     let n = bytes.len().min(mem.len() - va);
                     mem[va..va + n].copy_from_slice(&bytes[..n]);
@@ -1347,33 +1367,6 @@ pub fn current_image_base() -> u64 {
     unsafe { GetModuleHandleW(ptr::null()) as usize as u64 }
 }
 
-pub fn read_process_memory(pid: u32, address: u64, size: usize) -> io::Result<Vec<u8>> {
-    if size == 0 || size > 512 * 1024 * 1024 {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "invalid read size",
-        ));
-    }
-    unsafe {
-        let raw = OpenProcess(PROCESS_VM_READ | PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-        let handle = Handle::new(raw)?;
-        let mut buffer = vec![0u8; size];
-        let mut read = 0usize;
-        let ok = ReadProcessMemory(
-            handle.0,
-            address as *const _,
-            buffer.as_mut_ptr() as *mut _,
-            size,
-            &mut read,
-        );
-        if ok == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        buffer.truncate(read);
-        Ok(buffer)
-    }
-}
-
 #[cfg(test)]
 pub fn write_process_memory(pid: u32, address: u64, data: &[u8]) -> io::Result<usize> {
     if data.is_empty() {
@@ -1489,7 +1482,8 @@ mod tests {
         let address = buffer.as_mut_ptr() as u64;
         write_process_memory(pid, address, &[9, 8, 7, 6]).unwrap();
         assert_eq!(
-            read_process_memory(pid, address, buffer.len()).unwrap(),
+            crate::windows::kernel::sys_ops::read_process_memory(pid, address, buffer.len())
+                .unwrap(),
             vec![9, 8, 7, 6]
         );
     }

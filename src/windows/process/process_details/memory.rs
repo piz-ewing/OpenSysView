@@ -1,4 +1,6 @@
 use super::*;
+use crate::windows::kernel::sys_ops::{self, MemoryMapRegion, VadRegion};
+use opensysview_proto::{vad_flags, vad_kind};
 
 pub(crate) fn protect_name(protect: u32) -> String {
     if protect == 0 {
@@ -190,113 +192,118 @@ pub(crate) fn query_memory_cancellable(
     query_memory_inner(pid, Some(cancel))
 }
 
-pub(crate) fn query_memory_inner(
+pub(crate) fn query_memory_cancellable_result(
     pid: u32,
+    cancel: Option<&crate::services::background::CancelToken>,
+) -> Result<(DetailTable, Vec<MemoryInfo>), crate::application::error::KernelError> {
+    let entries = sys_ops::query_memory_map(pid)?;
+    let device_map = dos_device_map();
+    let handle = open_process_result(pid, true).ok();
+    let mut modules = handle
+        .as_ref()
+        .map(|_| collect_modules(pid))
+        .unwrap_or_default();
+    if modules.is_empty() && crate::windows::kernel::driver_control::is_connected() {
+        modules = modules_from_driver(pid);
+    }
+    let peb = handle
+        .as_ref()
+        .and_then(|handle| unsafe { query_process_basic(handle.0) })
+        .map(|info| info.peb_base_address)
+        .unwrap_or(0);
+    let process_heap = if peb != 0 {
+        handle
+            .as_ref()
+            .and_then(|handle| read_mem::<usize>(handle.0, peb + 0x30))
+            .unwrap_or(0) as u64
+    } else {
+        0
+    };
+    let stacks = handle
+        .as_ref()
+        .map(|handle| thread_stacks(pid, handle))
+        .unwrap_or_default();
+    Ok(build_memory_map_table(
+        &entries,
+        &modules,
+        &device_map,
+        process_heap,
+        &stacks,
+        cancel,
+    ))
+}
+
+fn build_memory_map_table(
+    entries: &[MemoryMapRegion],
+    modules: &[ModuleInfo],
+    device_map: &[(String, String)],
+    process_heap: u64,
+    stacks: &[(u64, u64, u32)],
     cancel: Option<&crate::services::background::CancelToken>,
 ) -> (DetailTable, Vec<MemoryInfo>) {
     let cancelled = || cancel.is_some_and(|token| token.is_cancelled());
     let mut table = memory_table();
-    let mut records = Vec::new();
-    let handle = match open_process_result(pid, true) {
-        Ok(handle) => handle,
-        Err(error) => {
-            log::warn!("无法读取进程内存：{error}；内存列表将显示为空");
-            return (table, records);
-        }
-    };
-    let device_map = dos_device_map();
-    let modules = collect_modules(pid);
-    let peb = unsafe { query_process_basic(handle.0) }
-        .map(|info| info.peb_base_address)
-        .unwrap_or(0);
-    let process_heap = if peb != 0 {
-        read_mem::<usize>(handle.0, peb + 0x30).unwrap_or(0) as u64
-    } else {
-        0
-    };
-    let stacks = thread_stacks(pid, &handle);
-    let mut mapped_cache: HashMap<usize, String> = HashMap::new();
+    let mut records = Vec::with_capacity(entries.len());
     let mut section_cache: HashMap<usize, Vec<(String, u64, u64)>> = HashMap::new();
-    let mut address = 0usize;
-    for _ in 0..100_000 {
+    let mut mapped_path_cache: HashMap<String, String> = HashMap::new();
+    let mut module_path_cache: HashMap<u64, String> = HashMap::new();
+    for entry in entries {
         if cancelled() {
             break;
         }
-        let mut mbi = MEMORY_BASIC_INFORMATION::default();
-        let written = unsafe {
-            VirtualQueryEx(
-                handle.0,
-                address as *const c_void,
-                &mut mbi,
-                size_of::<MEMORY_BASIC_INFORMATION>(),
-            )
-        };
-        if written == 0 {
-            break;
-        }
-        let base = mbi.BaseAddress as usize;
-        let size = mbi.RegionSize;
-        if size == 0 {
-            break;
-        }
-        let module = if mbi.Type == MEM_IMAGE || mbi.Type == MEM_MAPPED {
-            let alloc = mbi.AllocationBase as usize;
-            if let Some(cached) = mapped_cache.get(&alloc) {
+        let base = entry.base_address;
+        let alloc_base = entry.allocation_base;
+        let module = if !entry.mapped_path.is_empty() {
+            if let Some(cached) = mapped_path_cache.get(&entry.mapped_path) {
                 cached.clone()
             } else {
-                let mut buffer = vec![0u16; 1024];
-                let len = unsafe {
-                    GetMappedFileNameW(
-                        handle.0,
-                        base as *const c_void,
-                        buffer.as_mut_ptr(),
-                        buffer.len() as u32,
-                    )
-                };
-                let path = if len > 0 {
-                    nt_to_dos_path(
-                        &String::from_utf16_lossy(&buffer[..len as usize]),
-                        &device_map,
-                    )
-                } else {
-                    String::new()
-                };
-                mapped_cache.insert(alloc, path.clone());
+                let path = nt_to_dos_path(&entry.mapped_path, device_map);
+                mapped_path_cache.insert(entry.mapped_path.clone(), path.clone());
+                path
+            }
+        } else if entry.kind == MEM_IMAGE || entry.kind == MEM_MAPPED {
+            if let Some(cached) = module_path_cache.get(&alloc_base) {
+                cached.clone()
+            } else {
+                let path = modules
+                    .iter()
+                    .find(|module| module.base == alloc_base)
+                    .map(|module| module.path.clone())
+                    .unwrap_or_default();
+                module_path_cache.insert(alloc_base, path.clone());
                 path
             }
         } else {
             String::new()
         };
-        let base64 = base as u64;
-        let alloc_base = mbi.AllocationBase as usize as u64;
-        let area = if mbi.State == MEM_FREE {
-            "已释放".into()
-        } else if mbi.State != MEM_COMMIT {
+        let area = if entry.state == MEM_FREE {
+            "\u{5DF2}\u{91CA}\u{653E}".into()
+        } else if entry.state != MEM_COMMIT {
             String::new()
-        } else if mbi.Type == MEM_IMAGE {
-            image_area_label(base, &modules, &mut section_cache)
-        } else if mbi.Type == MEM_MAPPED {
+        } else if entry.kind == MEM_IMAGE {
+            image_area_label(base as usize, modules, &mut section_cache)
+        } else if entry.kind == MEM_MAPPED {
             "Mapped Memory".into()
         } else if let Some((_, _, tid)) = stacks
             .iter()
-            .find(|(limit, end, _)| base64 >= *limit && base64 < *end)
+            .find(|(limit, end, _)| base >= *limit && base < *end)
         {
             format!("Stack (TID {tid})")
         } else if process_heap != 0 && alloc_base == process_heap {
             "Heap (Default)".into()
-        } else if mbi.Type == MEM_PRIVATE {
+        } else if entry.kind == MEM_PRIVATE {
             "Private Memory".into()
         } else {
             String::new()
         };
-        let protect = protect_name(mbi.Protect);
-        let state = state_name(mbi.State).to_owned();
-        let kind = type_name(mbi.Type).to_owned();
+        let protect = protect_name(entry.protect);
+        let state = state_name(entry.state).to_owned();
+        let kind = type_name(entry.kind).to_owned();
         let record = MemoryInfo {
-            address: base64,
-            size: size as u64,
+            address: base,
+            size: entry.region_size,
             base: alloc_base,
-            protect: mbi.Protect,
+            protect: entry.protect,
             state,
             kind,
             area,
@@ -309,7 +316,7 @@ pub(crate) fn query_memory_inner(
             0,
             vec![
                 format!("0x{base:X}"),
-                format!("0x{size:X}"),
+                format!("0x{:X}", entry.region_size),
                 protect,
                 record.state.clone(),
                 record.kind.clone(),
@@ -320,14 +327,82 @@ pub(crate) fn query_memory_inner(
             row_class,
         );
         records.push(record);
-        address = base.saturating_add(size);
-        if address == 0 {
-            break;
-        }
     }
     (table, records)
 }
 
+pub(crate) fn query_memory_inner(
+    pid: u32,
+    cancel: Option<&crate::services::background::CancelToken>,
+) -> (DetailTable, Vec<MemoryInfo>) {
+    match query_memory_cancellable_result(pid, cancel) {
+        Ok(result) => result,
+        Err(error) => {
+            log::warn!("failed to query process memory: {error}");
+            (memory_table(), Vec::new())
+        }
+    }
+}
+
+fn vad_kind_name(kind: u32) -> &'static str {
+    match kind {
+        vad_kind::PRIVATE => "Private",
+        vad_kind::MAPPED => "Mapped",
+        vad_kind::IMAGE => "Image",
+        vad_kind::AWE => "AWE",
+        vad_kind::DEVICE => "Device",
+        _ => "Other",
+    }
+}
+
+fn vad_flags_text(flags: u32) -> String {
+    let mut parts = Vec::new();
+    if flags & vad_flags::PRIVATE_MEMORY != 0 {
+        parts.push("Private");
+    }
+    if flags & vad_flags::LARGE_PAGE != 0 {
+        parts.push("LargePage");
+    }
+    if flags & vad_flags::DELETE_IN_PROGRESS != 0 {
+        parts.push("Deleting");
+    }
+    if parts.is_empty() {
+        "-".into()
+    } else {
+        parts.join(", ")
+    }
+}
+
+pub(crate) fn build_vad_table(regions: &[VadRegion]) -> DetailTable {
+    let mut table = DetailTable::new(
+        &[
+            ("Address", 150.0),
+            ("Size", 100.0),
+            ("Protection", 110.0),
+            ("Type", 90.0),
+            ("Flags", 180.0),
+        ],
+        &[0, 1, 2],
+    );
+    for (index, region) in regions.iter().enumerate() {
+        table.row_keys.push(index.to_string());
+        table.push(vec![
+            format!("0x{:X}", region.start_address),
+            format!("0x{:X}", region.size),
+            protect_name(region.protection),
+            vad_kind_name(region.kind).to_owned(),
+            vad_flags_text(region.flags),
+        ]);
+    }
+    table
+}
+
+pub(crate) fn query_process_vad_table(
+    pid: u32,
+) -> Result<DetailTable, crate::application::error::KernelError> {
+    let regions = sys_ops::query_process_vad(pid)?;
+    Ok(build_vad_table(&regions))
+}
 pub(crate) fn collect_base_relocations(pe: &goblin::pe::PE<'_>) -> Vec<(u32, u8)> {
     let mut relocations = Vec::new();
     let Some(data) = &pe.relocation_data else {
@@ -773,47 +848,6 @@ pub(crate) fn set_memory_protection(
     }
 }
 
-pub(crate) fn read_process_memory(
-    pid: u32,
-    address: u64,
-    size: u64,
-) -> Result<Vec<u8>, BackendError> {
-    if size == 0 {
-        return Ok(Vec::new());
-    }
-    if size > 512 * 1024 * 1024 {
-        return Err(BackendError::other("内存区域过大"));
-    }
-    let handle =
-        Handle::new(unsafe { OpenProcess(PROCESS_VM_READ | PROCESS_QUERY_INFORMATION, 0, pid) })
-            .or_else(|_| {
-                Handle::new(unsafe {
-                    OpenProcess(PROCESS_VM_READ | PROCESS_QUERY_LIMITED_INFORMATION, 0, pid)
-                })
-            })
-            .map_err(|error| BackendError::other(error.to_string()))?;
-    let mut output = vec![0u8; size as usize];
-    let mut read_total = 0usize;
-    while read_total < output.len() {
-        let mut read = 0usize;
-        let want = (output.len() - read_total).min(1024 * 1024);
-        let ok = unsafe {
-            ReadProcessMemory(
-                handle.0,
-                address.wrapping_add(read_total as u64) as *const c_void,
-                output[read_total..].as_mut_ptr().cast(),
-                want,
-                &mut read,
-            )
-        };
-        if ok == 0 || read == 0 {
-            return Err(BackendError::last_os("Win32"));
-        }
-        read_total += read;
-    }
-    Ok(output)
-}
-
 pub(crate) fn module_export_map(path: &str) -> HashMap<u64, String> {
     let mut map = HashMap::new();
     let Ok(file) = fs::File::open(path) else {
@@ -942,4 +976,161 @@ pub(crate) fn collect_eprocess(protection: Option<u8>) -> DetailTable {
         table.push(vec!["-".into(), name.into(), value, extra.into()]);
     }
     table
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows_sys::Win32::System::Memory::{
+        MEM_COMMIT, MEM_FREE, MEM_IMAGE, MEM_PRIVATE, PAGE_EXECUTE_READ, PAGE_READWRITE,
+    };
+
+    #[test]
+    fn sys_ops_memory_map_entries_build_rows_and_module_labels() {
+        let modules = vec![ModuleInfo {
+            name: "example.exe".into(),
+            base: 0x1_4000_0000,
+            size: 0x1_0000,
+            path: r"C:\Example\example.exe".into(),
+            load_time: String::new(),
+        }];
+        let entries = [
+            MemoryMapRegion {
+                base_address: 0x1_4000_0000,
+                allocation_base: 0x1_4000_0000,
+                region_size: 0x4000,
+                allocation_protect: PAGE_EXECUTE_READ,
+                state: MEM_COMMIT,
+                protect: PAGE_EXECUTE_READ,
+                kind: MEM_IMAGE,
+                mapped_path: r"\Device\HarddiskVolume1\Example\example.exe".into(),
+            },
+            MemoryMapRegion {
+                base_address: 0x2000_0000,
+                allocation_base: 0x2000_0000,
+                region_size: 0x1000,
+                allocation_protect: PAGE_READWRITE,
+                state: MEM_COMMIT,
+                protect: PAGE_READWRITE,
+                kind: MEM_PRIVATE,
+                mapped_path: String::new(),
+            },
+            MemoryMapRegion {
+                base_address: 0x7FFF_0000_0000,
+                allocation_base: 0,
+                region_size: 0x1000,
+                allocation_protect: 0,
+                state: MEM_FREE,
+                protect: 0,
+                kind: 0,
+                mapped_path: String::new(),
+            },
+        ];
+        let device_map = vec![(r"\Device\HarddiskVolume1".to_owned(), "C:".to_owned())];
+        let (table, records) =
+            build_memory_map_table(&entries, &modules, &device_map, 0, &[], None);
+        assert_eq!(table.rows.len(), 3);
+        assert_eq!(records.len(), 3);
+        assert_eq!(records[0].module, r"C:\Example\example.exe");
+        assert!(records[0].area.contains("example.exe"));
+        assert_eq!(records[1].state, "MEM_COMMIT");
+        assert_eq!(records[1].kind, "MEM_PRIVATE");
+        assert_eq!(records[1].area, "Private Memory");
+        assert_eq!(records[2].state, "MEM_FREE");
+        assert_eq!(records[2].area, "\u{5DF2}\u{91CA}\u{653E}");
+    }
+
+    #[test]
+    fn duplicate_mapped_and_module_paths_keep_identical_rows() {
+        let modules = vec![ModuleInfo {
+            name: "example.exe".into(),
+            base: 0x1_4000_0000,
+            size: 0x1_0000,
+            path: r"C:\Example\example.exe".into(),
+            load_time: String::new(),
+        }];
+        let entries = [
+            MemoryMapRegion {
+                base_address: 0x1_4000_0000,
+                allocation_base: 0x1_4000_0000,
+                region_size: 0x1000,
+                allocation_protect: PAGE_EXECUTE_READ,
+                state: MEM_COMMIT,
+                protect: PAGE_EXECUTE_READ,
+                kind: MEM_IMAGE,
+                mapped_path: r"\Device\HarddiskVolume1\Example\example.exe".into(),
+            },
+            MemoryMapRegion {
+                base_address: 0x1_4000_1000,
+                allocation_base: 0x1_4000_0000,
+                region_size: 0x1000,
+                allocation_protect: PAGE_EXECUTE_READ,
+                state: MEM_COMMIT,
+                protect: PAGE_EXECUTE_READ,
+                kind: MEM_IMAGE,
+                mapped_path: r"\Device\HarddiskVolume1\Example\example.exe".into(),
+            },
+            MemoryMapRegion {
+                base_address: 0x1_4000_2000,
+                allocation_base: 0x1_4000_0000,
+                region_size: 0x1000,
+                allocation_protect: PAGE_EXECUTE_READ,
+                state: MEM_COMMIT,
+                protect: PAGE_EXECUTE_READ,
+                kind: MEM_IMAGE,
+                mapped_path: String::new(),
+            },
+            MemoryMapRegion {
+                base_address: 0x1_4000_3000,
+                allocation_base: 0x1_4000_0000,
+                region_size: 0x1000,
+                allocation_protect: PAGE_READWRITE,
+                state: MEM_COMMIT,
+                protect: PAGE_READWRITE,
+                kind: MEM_MAPPED,
+                mapped_path: String::new(),
+            },
+        ];
+        let device_map = vec![(r"\Device\HarddiskVolume1".to_owned(), "C:".to_owned())];
+        let (table, records) =
+            build_memory_map_table(&entries, &modules, &device_map, 0, &[], None);
+        assert_eq!(table.rows.len(), entries.len());
+        assert_eq!(records.len(), entries.len());
+        assert!(records
+            .iter()
+            .all(|record| record.module == r"C:\Example\example.exe"));
+        assert!(table.rows[0][7] == table.rows[1][7]);
+        assert_eq!(table.rows[0][0], "0x140000000");
+        assert_eq!(table.rows[1][0], "0x140001000");
+        assert_eq!(table.rows[2][6], "Image");
+        assert_eq!(table.rows[3][6], "Mapped Memory");
+        assert_eq!(table.rows[2][7], r"C:\Example\example.exe");
+        assert_eq!(table.rows[3][7], r"C:\Example\example.exe");
+    }
+
+    #[test]
+    fn vad_table_formats_kind_protection_and_flags() {
+        let table = build_vad_table(&[
+            VadRegion {
+                start_address: 0x10000,
+                size: 0x2000,
+                protection: PAGE_READWRITE | PAGE_GUARD,
+                kind: vad_kind::PRIVATE,
+                flags: vad_flags::PRIVATE_MEMORY | vad_flags::LARGE_PAGE,
+            },
+            VadRegion {
+                start_address: 0x1_4000_0000,
+                size: 0x10000,
+                protection: PAGE_EXECUTE_READ,
+                kind: vad_kind::IMAGE,
+                flags: 0,
+            },
+        ]);
+        assert_eq!(table.rows.len(), 2);
+        assert_eq!(table.rows[0][2], "RW-+G");
+        assert_eq!(table.rows[0][3], "Private");
+        assert_eq!(table.rows[0][4], "Private, LargePage");
+        assert_eq!(table.rows[1][3], "Image");
+        assert_eq!(table.rows[1][4], "-");
+    }
 }

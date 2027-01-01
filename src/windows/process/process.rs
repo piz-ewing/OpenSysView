@@ -1,5 +1,6 @@
 use super::super::{Handle, filetime_ticks, format_local_filetime};
 use crate::domain::process::ProcessNode;
+use crate::windows::process::process_codec;
 use cpui::Bitmap;
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::Path;
@@ -56,6 +57,10 @@ pub struct Sample {
 
 #[derive(Clone, Default)]
 struct CachedProcess {
+    name: String,
+    ppid: u32,
+    is_wow64: bool,
+    create_time: Option<u64>,
     path: String,
     description: String,
     company: String,
@@ -67,6 +72,10 @@ struct CachedProcess {
     start_time: String,
     cpu_total: u64,
     icon: Option<Bitmap>,
+    /// 驱动摘要只在首次出现/驱动刚连接时查询一次。
+    driver_summary_loaded: bool,
+    /// 用户态令牌不可用时，驱动令牌只在首次出现/驱动刚连接时查询一次。
+    driver_token_loaded: bool,
 }
 
 #[derive(Default)]
@@ -88,8 +97,9 @@ fn format_start_time(ticks: u64) -> String {
     if text == "-" { String::new() } else { text }
 }
 
-/// 查询所有线程都处于 Suspended 状态的进程 PID。
-fn suspended_processes() -> HashSet<u32> {
+/// 一次 NtQuerySystemInformation 快照同时得到全挂起进程 PID 与所有进程的创建时间
+/// （用于无法 OpenProcess 的 PPL 进程仍能以 `(pid, start_key)` 稳定缓存）。
+fn process_snapshot_metadata() -> (HashSet<u32>, HashMap<u32, u64>) {
     const SYSTEM_PROCESS_INFORMATION_CLASS: u32 = 5;
     unsafe {
         let Ok(buffer) = crate::windows::kernel::nt_query::query_system_information(
@@ -97,9 +107,10 @@ fn suspended_processes() -> HashSet<u32> {
             64 * 1024,
             256 * 1024 * 1024,
         ) else {
-            return HashSet::new();
+            return (HashSet::new(), HashMap::new());
         };
-        let mut result = HashSet::new();
+        let mut suspended = HashSet::new();
+        let mut create_times = HashMap::new();
         let bytes = buffer.bytes();
         let total = bytes.len();
         let base = bytes.as_ptr();
@@ -110,6 +121,14 @@ fn suspended_processes() -> HashSet<u32> {
             }
             let info = ptr::read_unaligned(base.add(offset).cast::<SYSTEM_PROCESS_INFORMATION>());
             let pid = info.UniqueProcessId as usize as u32;
+            // windows-sys 将 x64/ARM64 的 CreateTime（结构偏移 0x20）折叠进从偏移 8
+            // 开始的 Reserved1，因此 CreateTime 位于 Reserved1[24..32]。
+            let mut raw_create_time = [0u8; 8];
+            raw_create_time.copy_from_slice(&info.Reserved1[24..32]);
+            let create_time = u64::from_ne_bytes(raw_create_time);
+            if create_time != 0 {
+                create_times.insert(pid, create_time);
+            }
             let count = info.NumberOfThreads as usize;
             if count > 0 && count <= 65536 {
                 let threads = base
@@ -124,7 +143,7 @@ fn suspended_processes() -> HashSet<u32> {
                     }
                 }
                 if all_suspended {
-                    result.insert(pid);
+                    suspended.insert(pid);
                 }
             }
             if info.NextEntryOffset == 0 {
@@ -132,7 +151,7 @@ fn suspended_processes() -> HashSet<u32> {
             }
             offset += info.NextEntryOffset as usize;
         }
-        result
+        (suspended, create_times)
     }
 }
 
@@ -736,21 +755,30 @@ impl Collector {
             &mut self.last_brute_scan,
             cancel,
         )?;
-        let suspended = suspended_processes();
+        let (suspended, create_times) = process_snapshot_metadata();
         let cpus = thread::available_parallelism()
             .map(|n| n.get() as f64)
             .unwrap_or(1.0);
         let mut result = Vec::new();
         let mut live = HashSet::new();
         let mut live_paths = HashSet::new();
+        let driver_connected = crate::windows::kernel::driver_control::is_connected();
+        let process_cache = &mut self.process_cache;
+        let icon_cache = &mut self.icon_cache;
         for candidate in candidates {
-            let pid = candidate.pid;
+            let ProcCandidate {
+                pid,
+                name,
+                ppid,
+                handle,
+            } = candidate;
+            let process = handle.or_else(|| open_process_for_info(pid));
             let mut node = ProcessNode {
                 suspended: suspended.contains(&pid),
-                name: candidate.name,
+                name,
                 is_wow64: false,
                 pid: pid.to_string(),
-                ppid: candidate.ppid.to_string(),
+                ppid: ppid.to_string(),
                 path: String::new(),
                 mem: "-".into(),
                 cpu: "-".into(),
@@ -773,10 +801,13 @@ impl Collector {
                 icon: None,
                 children: Vec::new(),
             };
-            if let Some(process) = candidate.handle.or_else(|| open_process_for_info(pid)) {
+            let mut handle_created = None;
+            let mut handle_wow64 = false;
+            let mut cpu_total = None;
+            if let Some(process) = &process {
                 unsafe {
                     let mut wow64 = 0i32;
-                    node.is_wow64 = IsWow64Process(process.0, &mut wow64) != 0 && wow64 != 0;
+                    handle_wow64 = IsWow64Process(process.0, &mut wow64) != 0 && wow64 != 0;
                     let (mut created, mut exited, mut kernel, mut user_time) = (
                         FILETIME::default(),
                         FILETIME::default(),
@@ -791,108 +822,8 @@ impl Collector {
                         &mut user_time,
                     ) != 0
                     {
-                        let started = filetime_ticks(created);
-                        node.create_time = Some(started);
-                        let key = (pid, started);
-                        let total = filetime_ticks(kernel) + filetime_ticks(user_time);
-                        if let (Some(entry), Some(seconds)) = (
-                            self.process_cache.get(&key),
-                            elapsed.filter(|seconds| *seconds > 0.0),
-                        ) {
-                            node.cpu = format!(
-                                "{:.2}%",
-                                (total.saturating_sub(entry.cpu_total) as f64
-                                    / 10_000_000.0
-                                    / seconds
-                                    / cpus
-                                    * 100.0)
-                                    .clamp(0.0, 100.0)
-                            );
-                        }
-                        let entry = if self.process_cache.contains_key(&key) {
-                            let entry = self.process_cache.get_mut(&key).unwrap();
-                            entry.cpu_total = total;
-                            entry.clone()
-                        } else {
-                            let mut path = vec![0u16; 32768];
-                            let mut size = path.len() as u32;
-                            let path = if QueryFullProcessImageNameW(
-                                process.0,
-                                0,
-                                path.as_mut_ptr(),
-                                &mut size,
-                            ) != 0
-                            {
-                                String::from_utf16_lossy(&path[..size as usize])
-                            } else {
-                                String::new()
-                            };
-                            let (description, company, version) =
-                                crate::windows::process::process_details::version_fields(&path);
-                            let command_line =
-                                crate::windows::process::process_details::command_line_for_handle(
-                                    process.0,
-                                );
-                            let (user, integrity) =
-                                crate::windows::process::process_details::token_user_and_integrity(
-                                    process.0,
-                                );
-                            let session =
-                                crate::windows::process::process_details::session_id_for_pid(pid);
-                            let icon = if path.is_empty() {
-                                None
-                            } else if let Some(cached) = self.icon_cache.get(&path) {
-                                cached.clone()
-                            } else {
-                                let icon =
-                                    crate::windows::process::process_icons::icon_for_path(&path);
-                                self.icon_cache.insert(path.clone(), icon.clone());
-                                icon
-                            };
-                            let entry = CachedProcess {
-                                path,
-                                description,
-                                company,
-                                version,
-                                command_line,
-                                user,
-                                session,
-                                integrity: integrity.unwrap_or_default().to_owned(),
-                                start_time: format_start_time(started),
-                                cpu_total: total,
-                                icon,
-                            };
-                            self.process_cache.insert(key, entry.clone());
-                            entry
-                        };
-                        live.insert(key);
-                        if !entry.path.is_empty() {
-                            live_paths.insert(entry.path.clone());
-                        }
-                        node.icon = entry.icon.clone();
-                        node.start_time = entry.start_time.clone();
-                        node.path = entry.path;
-                        if !entry.description.is_empty() {
-                            node.description = entry.description;
-                        }
-                        if !entry.company.is_empty() {
-                            node.company = entry.company;
-                        }
-                        if !entry.version.is_empty() {
-                            node.version = entry.version;
-                        }
-                        if !entry.command_line.is_empty() {
-                            node.command_line = entry.command_line;
-                        }
-                        if !entry.user.is_empty() {
-                            node.user = entry.user;
-                        }
-                        if !entry.session.is_empty() {
-                            node.session = entry.session;
-                        }
-                        if !entry.integrity.is_empty() {
-                            node.il = entry.integrity;
-                        }
+                        handle_created = Some(filetime_ticks(created));
+                        cpu_total = Some(filetime_ticks(kernel) + filetime_ticks(user_time));
                     }
                     let mut memory = PROCESS_MEMORY_COUNTERS {
                         cb: size_of::<PROCESS_MEMORY_COUNTERS>() as u32,
@@ -913,12 +844,181 @@ impl Collector {
                     }
                 }
             }
+            // 启动键优先使用 GetProcessTimes 的创建时间；PPL 等无法打开进程时，
+            // 使用系统进程快照里同一进程的创建时间，保证缓存键稳定且可识别 PID 复用。
+            let created = handle_created.or_else(|| create_times.get(&pid).copied());
+            let key = (pid, created.unwrap_or(0));
+            let (existed, entry) = match process_cache.entry(key) {
+                std::collections::hash_map::Entry::Occupied(entry) => (true, entry.into_mut()),
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    (false, entry.insert(CachedProcess::default()))
+                }
+            };
+            if !existed {
+                entry.name = node.name.clone();
+                entry.ppid = ppid;
+                entry.is_wow64 = handle_wow64;
+                entry.create_time = created;
+                entry.start_time = created.map(format_start_time).unwrap_or_default();
+                if let Some(process) = &process {
+                    unsafe {
+                        let mut path = vec![0u16; 32768];
+                        let mut size = path.len() as u32;
+                        entry.path = if QueryFullProcessImageNameW(
+                            process.0,
+                            0,
+                            path.as_mut_ptr(),
+                            &mut size,
+                        ) != 0
+                        {
+                            String::from_utf16_lossy(&path[..size as usize])
+                        } else {
+                            String::new()
+                        };
+                        let (description, company, version) =
+                            crate::windows::process::process_details::version_fields(&entry.path);
+                        entry.description = description;
+                        entry.company = company;
+                        entry.version = version;
+                        entry.command_line =
+                            crate::windows::process::process_details::command_line_for_handle(
+                                process.0,
+                            );
+                        let (user, integrity) =
+                            crate::windows::process::process_details::token_user_and_integrity(
+                                process.0,
+                            );
+                        entry.user = user;
+                        entry.integrity = integrity.unwrap_or_default().to_owned();
+                    }
+                }
+                entry.session = crate::windows::process::process_details::session_id_for_pid(pid);
+                entry.icon = if entry.path.is_empty() {
+                    None
+                } else if let Some(cached) = icon_cache.get(&entry.path) {
+                    cached.clone()
+                } else {
+                    let icon = crate::windows::process::process_icons::icon_for_path(&entry.path);
+                    icon_cache.insert(entry.path.clone(), icon.clone());
+                    icon
+                };
+                entry.driver_token_loaded = !entry.user.is_empty();
+                let needs_driver_summary = process.is_none()
+                    || entry.path.is_empty()
+                    || entry.session.is_empty()
+                    || entry.create_time.is_none();
+                entry.driver_summary_loaded = !needs_driver_summary;
+            }
+            if let Some(total) = cpu_total {
+                if existed && let Some(seconds) = elapsed.filter(|seconds| *seconds > 0.0) {
+                    node.cpu = format!(
+                        "{:.2}%",
+                        (total.saturating_sub(entry.cpu_total) as f64
+                            / 10_000_000.0
+                            / seconds
+                            / cpus
+                            * 100.0)
+                            .clamp(0.0, 100.0)
+                    );
+                }
+                entry.cpu_total = total;
+            }
+            if driver_connected && (!entry.driver_summary_loaded || !entry.driver_token_loaded) {
+                fill_entry_from_driver(pid, entry);
+            }
+            live.insert(key);
+            if !entry.path.is_empty() {
+                live_paths.insert(entry.path.clone());
+            }
+            if !entry.name.is_empty() && (node.name.is_empty() || node.name.starts_with("(PID ")) {
+                node.name = entry.name.clone();
+            }
+            if ppid == 0 && entry.ppid != 0 {
+                node.ppid = entry.ppid.to_string();
+            }
+            node.is_wow64 = entry.is_wow64;
+            node.create_time = entry.create_time;
+            node.icon = entry.icon.clone();
+            if !entry.start_time.is_empty() {
+                node.start_time = entry.start_time.clone();
+            }
+            node.path = entry.path.clone();
+            if !entry.description.is_empty() {
+                node.description = entry.description.clone();
+            }
+            if !entry.company.is_empty() {
+                node.company = entry.company.clone();
+            }
+            if !entry.version.is_empty() {
+                node.version = entry.version.clone();
+            }
+            if !entry.command_line.is_empty() {
+                node.command_line = entry.command_line.clone();
+            }
+            if !entry.user.is_empty() {
+                node.user = entry.user.clone();
+            }
+            if !entry.session.is_empty() {
+                node.session = entry.session.clone();
+            }
+            if !entry.integrity.is_empty() {
+                node.il = entry.integrity.clone();
+            }
             result.push(node);
         }
         self.process_cache.retain(|key, _| live.contains(key));
         // 进程全部退出后，对应 exe 路径的图标和版本信息缓存一并释放。
         self.icon_cache.retain(|path, _| live_paths.contains(path));
         Ok(result)
+    }
+}
+
+/// 用户态字段缺失时通过驱动摘要/令牌补齐；每个进程实例只在缓存未命中或驱动刚连接时调用一次。
+fn fill_entry_from_driver(pid: u32, entry: &mut CachedProcess) {
+    if !entry.driver_summary_loaded {
+        if let Ok(summary) = crate::windows::kernel::driver_control::with_driver(|driver| driver.query_process_summary(pid)) {
+            let name = process_codec::process_name(&summary);
+            if !name.is_empty() && (entry.name.is_empty() || entry.name.starts_with("(PID ")) {
+                entry.name = name;
+            }
+            if entry.ppid == 0 && summary.ppid != 0 {
+                entry.ppid = summary.ppid;
+            }
+            if entry.session.is_empty() {
+                entry.session = summary.session_id.to_string();
+            }
+            if summary.image_bits == 32 {
+                entry.is_wow64 = true;
+            }
+            let path = process_codec::process_path(&summary);
+            if entry.path.is_empty() && !path.is_empty() {
+                let (description, company, version) =
+                    crate::windows::process::process_details::version_fields(&path);
+                entry.path = path;
+                entry.description = description;
+                entry.company = company;
+                entry.version = version;
+                entry.icon = crate::windows::process::process_icons::icon_for_path(&entry.path);
+            }
+            if entry.create_time.is_none() && summary.create_time != 0 {
+                entry.create_time = Some(summary.create_time);
+                entry.start_time = format_start_time(summary.create_time);
+            }
+        }
+        entry.driver_summary_loaded = true;
+    }
+    if !entry.driver_token_loaded {
+        if let Some((user, integrity)) =
+            crate::windows::process::process_details::driver_token_user_integrity(pid)
+        {
+            if entry.user.is_empty() {
+                entry.user = user;
+            }
+            if entry.integrity.is_empty() {
+                entry.integrity = integrity;
+            }
+        }
+        entry.driver_token_loaded = true;
     }
 }
 
@@ -1190,6 +1290,62 @@ mod tests {
         assert!(!current.name.starts_with("(PID "));
         assert_ne!(current.mem, "-");
         assert!(current.create_time.is_some());
+    }
+
+    fn find_node<'a>(nodes: &'a [ProcessNode], pid: &str) -> Option<&'a ProcessNode> {
+        for node in nodes {
+            if node.pid == pid {
+                return Some(node);
+            }
+            if let Some(found) = find_node(&node.children, pid) {
+                return Some(found);
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn process_snapshot_create_times_match_current_process() {
+        let (_, create_times) = process_snapshot_metadata();
+        let mut collector = Collector::default();
+        let sample = collector.collect(false).unwrap();
+        let pid = process::id();
+        let node = find_node(&sample.processes, &pid.to_string()).expect("current process");
+        let expected = node.create_time.expect("current process create time");
+        assert_eq!(create_times.get(&pid).copied(), Some(expected));
+    }
+
+    #[test]
+    fn process_cache_uses_pid_and_create_time_and_reuses_entries() {
+        let mut collector = Collector::default();
+        let first = collector.collect(false).unwrap();
+        let pid = process::id();
+        let node = find_node(&first.processes, &pid.to_string()).expect("current process");
+        let create_time = node.create_time.expect("current process create time");
+        let key = (pid, create_time);
+        let entry = collector
+            .process_cache
+            .get(&key)
+            .expect("cache entry keyed by (pid, create_time)")
+            .clone();
+        assert!(entry.driver_summary_loaded);
+        assert!(entry.driver_token_loaded);
+        assert!(!entry.path.is_empty());
+        assert_eq!(entry.name, node.name);
+
+        let second = collector.collect(false).unwrap();
+        let node_second = find_node(&second.processes, &pid.to_string()).expect("current process");
+        assert_eq!(node_second.create_time, Some(create_time));
+        assert!(collector.process_cache.contains_key(&key));
+        // 当前进程在第二次刷新中不会生成第二份缓存条目。
+        assert_eq!(
+            collector
+                .process_cache
+                .keys()
+                .filter(|(cached_pid, _)| *cached_pid == pid)
+                .count(),
+            1
+        );
     }
 
     #[test]

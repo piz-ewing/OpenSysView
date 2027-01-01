@@ -1,10 +1,9 @@
-//! 单实例互斥量与已有主窗口激活。
+//! 单实例互斥量。
 
 use std::ptr;
 
 use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM,
-    LocalFree,
+    CloseHandle, ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, LocalFree,
 };
 use windows_sys::Win32::Security::Authorization::{
     ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
@@ -13,12 +12,8 @@ use windows_sys::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
 use windows_sys::Win32::System::Threading::{
     CreateMutexW, OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowTextW, IsWindowVisible, SW_RESTORE, SetForegroundWindow, ShowWindowAsync,
-};
 
 use super::super::wide;
-use super::app_window;
 
 pub struct InstanceGuard(HANDLE);
 
@@ -136,51 +131,4 @@ pub fn join_existing(name: &str) -> Option<InstanceGuard> {
     } else {
         Some(InstanceGuard(handle))
     }
-}
-
-unsafe extern "system" fn find_main_window(hwnd: HWND, lparam: LPARAM) -> i32 {
-    let state = unsafe { &mut *(lparam as *mut (HWND, bool)) };
-    let mut buffer = [0u16; 256];
-    let len = unsafe { GetWindowTextW(hwnd, buffer.as_mut_ptr(), buffer.len() as i32) };
-    if len <= 0 {
-        return 1;
-    }
-    let title = String::from_utf16_lossy(&buffer[..len as usize]);
-    if !title.starts_with("OpenSysView") {
-        return 1;
-    }
-    let visible = unsafe { IsWindowVisible(hwnd) } != 0;
-    if state.0.is_null() || (visible && !state.1) {
-        state.0 = hwnd;
-        state.1 = visible;
-    }
-    if visible { 0 } else { 1 }
-}
-
-fn existing_main_window() -> isize {
-    let mut state: (HWND, bool) = (ptr::null_mut(), false);
-    unsafe {
-        EnumWindows(Some(find_main_window), &mut state as *mut _ as LPARAM);
-    }
-    state.0 as isize
-}
-
-/// 激活已有实例，并在有命令行动作时通过 WM_COPYDATA 转发。
-pub fn notify_existing(args: &[String]) -> bool {
-    let hwnd = existing_main_window();
-    if hwnd == 0 {
-        return false;
-    }
-    let sent = if args.is_empty() {
-        app_window::post_show(hwnd)
-    } else {
-        app_window::send_command_line(hwnd, args)
-    };
-    if !sent {
-        unsafe {
-            ShowWindowAsync(hwnd as HWND, SW_RESTORE);
-            SetForegroundWindow(hwnd as HWND);
-        }
-    }
-    sent
 }

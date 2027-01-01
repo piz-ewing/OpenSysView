@@ -1416,20 +1416,10 @@ fn build_relocation_tables_manual(
 }
 
 pub(super) fn format_guid(raw: &[u8; 16]) -> String {
-    format!(
-        "{:08X}-{:04X}-{:04X}-{:02X}{:02X}-{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}",
-        u32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]),
-        u16::from_le_bytes([raw[4], raw[5]]),
-        u16::from_le_bytes([raw[6], raw[7]]),
-        raw[8],
-        raw[9],
-        raw[10],
-        raw[11],
-        raw[12],
-        raw[13],
-        raw[14],
-        raw[15]
-    )
+    uuid::Uuid::from_bytes_le(*raw)
+        .hyphenated()
+        .to_string()
+        .to_ascii_uppercase()
 }
 
 pub(super) fn build_debug_table(bytes: &[u8], pe: &goblin::pe::PE<'_>) -> ScanTable {
@@ -1497,21 +1487,7 @@ pub(super) fn build_debug_table(bytes: &[u8], pe: &goblin::pe::PE<'_>) -> ScanTa
         age = info.age;
         guid = format!("{{{}}}", format_guid(&info.signature));
         let raw_guid = info.signature;
-        symbol_id = format!(
-            "{:08X}{:04X}{:04X}{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}{:X}",
-            u32::from_le_bytes([raw_guid[0], raw_guid[1], raw_guid[2], raw_guid[3]]),
-            u16::from_le_bytes([raw_guid[4], raw_guid[5]]),
-            u16::from_le_bytes([raw_guid[6], raw_guid[7]]),
-            raw_guid[8],
-            raw_guid[9],
-            raw_guid[10],
-            raw_guid[11],
-            raw_guid[12],
-            raw_guid[13],
-            raw_guid[14],
-            raw_guid[15],
-            age
-        );
+        symbol_id = crate::domain::pdb::pdb_key(&raw_guid, age);
         pdb = String::from_utf8_lossy(info.filename)
             .trim_end_matches('\0')
             .to_owned();
@@ -1542,21 +1518,7 @@ pub(super) fn build_debug_table(bytes: &[u8], pe: &goblin::pe::PE<'_>) -> ScanTa
                 raw_guid.copy_from_slice(&raw[4..20]);
                 age = u32::from_le_bytes([raw[20], raw[21], raw[22], raw[23]]);
                 guid = format!("{{{}}}", format_guid(&raw_guid));
-                symbol_id = format!(
-                    "{:08X}{:04X}{:04X}{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}{:X}",
-                    u32::from_le_bytes([raw_guid[0], raw_guid[1], raw_guid[2], raw_guid[3]]),
-                    u16::from_le_bytes([raw_guid[4], raw_guid[5]]),
-                    u16::from_le_bytes([raw_guid[6], raw_guid[7]]),
-                    raw_guid[8],
-                    raw_guid[9],
-                    raw_guid[10],
-                    raw_guid[11],
-                    raw_guid[12],
-                    raw_guid[13],
-                    raw_guid[14],
-                    raw_guid[15],
-                    age
-                );
+                symbol_id = crate::domain::pdb::pdb_key(&raw_guid, age);
             }
             pdb = cstr_at(bytes, raw_offset.saturating_add(24));
         } else if signature == "NB10" {

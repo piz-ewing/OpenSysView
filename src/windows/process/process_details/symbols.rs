@@ -3,6 +3,69 @@
 use super::*;
 use crate::application::error::BackendError;
 
+const MAX_SYMBOL_DOWNLOAD_BYTES: u64 = 512 * 1024 * 1024;
+
+fn is_reserved_device_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or(name);
+    if stem.is_empty() {
+        return false;
+    }
+    let upper = stem.to_ascii_uppercase();
+    if matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL") {
+        return true;
+    }
+    let bytes = upper.as_bytes();
+    bytes.len() == 4
+        && (bytes.starts_with(b"COM") || bytes.starts_with(b"LPT"))
+        && (b'1'..=b'9').contains(&bytes[3])
+}
+
+pub(crate) fn valid_pdb_name(name: &str) -> bool {
+    if name.is_empty() || name.len() > 63 {
+        return false;
+    }
+    if name == "." || name.ends_with('.') || name.contains("..") {
+        return false;
+    }
+    if !name
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
+    {
+        return false;
+    }
+    !is_reserved_device_name(name)
+}
+
+pub(crate) fn valid_pdb_key(key: &str) -> bool {
+    !key.is_empty() && key.len() <= 64 && key.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn is_http_symbol_url(url: &str) -> bool {
+    crate::http_client::parse_http_url(url).is_some()
+}
+
+fn validate_symbol_url(url: &str) -> Result<(), BackendError> {
+    if is_http_symbol_url(url) {
+        Ok(())
+    } else {
+        Err(BackendError::Other(
+            "symbol download requires an HTTP or HTTPS URL".into(),
+        ))
+    }
+}
+
+fn checked_download_total(current: u64, incoming: usize) -> Result<u64, BackendError> {
+    let next = current
+        .checked_add(incoming as u64)
+        .ok_or_else(|| BackendError::Other("symbol download size overflow".into()))?;
+    if next > MAX_SYMBOL_DOWNLOAD_BYTES {
+        return Err(BackendError::Other(format!(
+            "symbol download exceeds maximum size of {MAX_SYMBOL_DOWNLOAD_BYTES} bytes"
+        )));
+    }
+    Ok(next)
+}
+
 fn symbol_cache_root(cache_dir: &str) -> std::path::PathBuf {
     let expanded = crate::windows::expand_windows_env(cache_dir.trim());
     if expanded.trim().is_empty() {
@@ -29,25 +92,14 @@ fn pdb70_record(module_path: &str) -> Result<(String, String), BackendError> {
     let raw = String::from_utf8_lossy(debug.filename);
     let raw = raw.trim_end_matches('\0').trim();
     let pdb_name = raw.rsplit(['\\', '/']).next().unwrap_or(raw).trim();
-    if pdb_name.is_empty() {
+    if !valid_pdb_name(pdb_name) {
         return Err(BackendError::invalid_request("pdb_name"));
     }
     let signature = &debug.signature;
-    let data1 = u32::from_le_bytes([signature[0], signature[1], signature[2], signature[3]]);
-    let data2 = u16::from_le_bytes([signature[4], signature[5]]);
-    let data3 = u16::from_le_bytes([signature[6], signature[7]]);
-    let key = format!(
-        "{data1:08X}{data2:04X}{data3:04X}{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}{:X}",
-        signature[8],
-        signature[9],
-        signature[10],
-        signature[11],
-        signature[12],
-        signature[13],
-        signature[14],
-        signature[15],
-        debug.age
-    );
+    let key = crate::domain::pdb::pdb_key(signature, debug.age);
+    if !valid_pdb_key(&key) {
+        return Err(BackendError::invalid_request("pdb_key"));
+    }
     Ok((pdb_name.to_owned(), key))
 }
 
@@ -61,11 +113,13 @@ fn url_encode_segment(input: &str) -> String {
     percent_encoding::utf8_percent_encode(input, URL_SEGMENT_SET).to_string()
 }
 
-fn download_file(
+fn download_file_with_progress(
     url: &str,
     destination: &std::path::Path,
+    on_progress: &mut dyn FnMut(u64, Option<u64>),
 ) -> Result<tempfile::NamedTempFile, BackendError> {
     use std::io::Write as _;
+    validate_symbol_url(url)?;
     let parent = destination
         .parent()
         .ok_or_else(|| BackendError::invalid_request("path"))?;
@@ -81,8 +135,19 @@ fn download_file(
         .map_err(|error| BackendError::other(format!("symbol download request: {error}")))?
         .error_for_status()
         .map_err(|error| BackendError::other(format!("symbol download status: {error}")))?;
+    if !is_http_symbol_url(response.url().as_str()) {
+        return Err(BackendError::Other(
+            "symbol download redirected to a non-HTTP(S) URL".into(),
+        ));
+    }
+    let total_bytes = response.content_length();
+    if total_bytes.is_some_and(|length| length > MAX_SYMBOL_DOWNLOAD_BYTES) {
+        return Err(BackendError::Other(format!(
+            "symbol download exceeds maximum size of {MAX_SYMBOL_DOWNLOAD_BYTES} bytes"
+        )));
+    }
     let mut first = Vec::new();
-    let mut total = 0usize;
+    let mut total = 0u64;
     {
         let mut writer = std::io::BufWriter::new(temp.as_file_mut());
         let mut buffer = [0u8; 64 * 1024];
@@ -97,10 +162,12 @@ fn download_file(
             if total == 0 {
                 first.extend_from_slice(chunk);
             }
+            let next_total = checked_download_total(total, read)?;
             writer
                 .write_all(chunk)
                 .map_err(|error| BackendError::io("write symbol temp file", error))?;
-            total += chunk.len();
+            total = next_total;
+            on_progress(total, total_bytes);
         }
         writer
             .flush()
@@ -120,7 +187,7 @@ fn download_file(
     Ok(temp)
 }
 
-fn valid_pdb_file(path: &std::path::Path) -> bool {
+pub(crate) fn valid_pdb_file(path: &std::path::Path) -> bool {
     let mut header = [0u8; 56];
     let Ok(mut file) = fs::File::open(path) else {
         return false;
@@ -172,6 +239,55 @@ fn file_sha256(path: &std::path::Path) -> Result<String, BackendError> {
     Ok(hex::encode(hasher.finalize()))
 }
 
+static PDB_HASH_CACHE: std::sync::LazyLock<Mutex<HashMap<std::path::PathBuf, CachedPdbHash>>> =
+    std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+#[derive(Clone)]
+struct CachedPdbHash {
+    file_len: u64,
+    modified: Option<std::time::SystemTime>,
+    sha256: String,
+}
+
+fn cached_file_sha256(path: &std::path::Path) -> Result<String, BackendError> {
+    let metadata =
+        fs::metadata(path).map_err(|error| BackendError::io("stat symbol file", error))?;
+    let modified = metadata.modified().ok();
+    if modified.is_some() {
+        let cache = PDB_HASH_CACHE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(entry) = cache.get(path)
+            && entry.file_len == metadata.len()
+            && entry.modified == modified
+        {
+            return Ok(entry.sha256.clone());
+        }
+    }
+    let sha256 = file_sha256(path)?;
+    if modified.is_some() {
+        PDB_HASH_CACHE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(
+                path.to_path_buf(),
+                CachedPdbHash {
+                    file_len: metadata.len(),
+                    modified,
+                    sha256: sha256.clone(),
+                },
+            );
+    }
+    Ok(sha256)
+}
+
+fn invalidate_cached_hash(path: &std::path::Path) {
+    PDB_HASH_CACHE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .remove(path);
+}
+
 fn valid_cached_pdb(path: &std::path::Path) -> bool {
     if !valid_pdb_file(path) {
         return false;
@@ -183,18 +299,40 @@ fn valid_cached_pdb(path: &std::path::Path) -> bool {
     if expected.len() != 64 || !expected.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return false;
     }
-    file_sha256(path).is_ok_and(|actual| actual.eq_ignore_ascii_case(expected))
+    cached_file_sha256(path).is_ok_and(|actual| actual.eq_ignore_ascii_case(expected))
+}
+
+fn pdb_cache_destination_in_root(
+    module_path: &str,
+    root: &std::path::Path,
+) -> Result<(String, String, std::path::PathBuf), BackendError> {
+    let (pdb_name, key) = pdb70_record(module_path)?;
+    if !valid_pdb_name(&pdb_name) {
+        return Err(BackendError::invalid_request("pdb_name"));
+    }
+    if !valid_pdb_key(&key) {
+        return Err(BackendError::invalid_request("pdb_key"));
+    }
+    let directory = root.join(&pdb_name).join(&key);
+    let destination = directory.join(&pdb_name);
+    Ok((pdb_name, key, destination))
 }
 
 fn pdb_cache_destination(
     module_path: &str,
     cache_dir: &str,
 ) -> Result<(String, String, std::path::PathBuf), BackendError> {
-    let (pdb_name, key) = pdb70_record(module_path)?;
     let root = symbol_cache_root(cache_dir);
-    let directory = root.join(&pdb_name).join(&key);
-    let destination = directory.join(&pdb_name);
-    Ok((pdb_name, key, destination))
+    pdb_cache_destination_in_root(module_path, &root)
+}
+
+fn cached_pdb_for_module(module_path: &str, cache_dir: &str) -> Option<std::path::PathBuf> {
+    let root = symbol_cache_root(cache_dir);
+    let Ok((_pdb_name, _key, destination)) = pdb_cache_destination_in_root(module_path, &root)
+    else {
+        return None;
+    };
+    valid_cached_pdb(&destination).then_some(destination)
 }
 
 fn symbol_servers_from_environment() -> Vec<String> {
@@ -221,6 +359,9 @@ fn symbol_servers_from_environment() -> Vec<String> {
         let Some(server) = crate::windows::support::url_util::http_base(server) else {
             continue;
         };
+        if !is_http_symbol_url(server) {
+            continue;
+        }
         if !servers
             .iter()
             .any(|existing: &String| existing.eq_ignore_ascii_case(server))
@@ -237,6 +378,22 @@ fn download_pdb(
     destination: &std::path::Path,
     symbol_repo: usize,
 ) -> Result<tempfile::NamedTempFile, BackendError> {
+    download_pdb_with_progress(pdb_name, key, destination, symbol_repo, &mut |_, _| {})
+}
+
+fn download_pdb_with_progress(
+    pdb_name: &str,
+    key: &str,
+    destination: &std::path::Path,
+    symbol_repo: usize,
+    on_progress: &mut dyn FnMut(u64, Option<u64>),
+) -> Result<tempfile::NamedTempFile, BackendError> {
+    if !valid_pdb_name(pdb_name) {
+        return Err(BackendError::invalid_request("pdb_name"));
+    }
+    if !valid_pdb_key(key) {
+        return Err(BackendError::invalid_request("pdb_key"));
+    }
     let mut servers = symbol_servers_from_environment();
     if servers.is_empty() {
         let symbols = &crate::services::defaults::load().symbols;
@@ -252,13 +409,21 @@ fn download_pdb(
             ]
         };
     }
+    servers.retain(|server| !server.trim().is_empty());
     let encoded_name = url_encode_segment(pdb_name);
     let encoded_key = url_encode_segment(key);
     let mut last_error = BackendError::other("no symbol server configured");
     for server in &servers {
+        if !is_http_symbol_url(server) {
+            last_error = BackendError::Other(
+                "symbol download requires an HTTP or HTTPS URL".into(),
+            );
+            log::warn!("跳过非 HTTP(S) 符号源");
+            continue;
+        }
         let url = format!("{server}/{encoded_name}/{encoded_key}/{encoded_name}");
         log::debug!("开始下载符号文件");
-        match download_file(&url, destination) {
+        match download_file_with_progress(&url, destination, on_progress) {
             Ok(temp) => return Ok(temp),
             Err(error) => {
                 log::warn!("符号文件下载失败：{error}");
@@ -324,6 +489,7 @@ fn commit_downloaded_pdb(
     let hash = file_sha256(temp.path())?;
     temp.persist(destination)
         .map_err(|error| BackendError::io("replace symbol cache", error.error))?;
+    invalidate_cached_hash(destination);
     let hash_path = pdb_hash_path(destination);
     crate::services::atomic_file::atomic_write(&hash_path, format!("{hash}\r\n").as_bytes())
         .map_err(|error| BackendError::io("write symbol hash", error))?;
@@ -466,8 +632,11 @@ fn resolve_symbols_with_handle(
                 return Err(BackendError::other(error.to_string()));
             }
         }
-        let mut storage = vec![0u8; size_of::<SYMBOL_INFOW>() + 1024 * 2];
-        let symbol = storage.as_mut_ptr().cast::<SYMBOL_INFOW>();
+        const SYMBOL_STORAGE_SIZE: usize = size_of::<SYMBOL_INFOW>() + 1024 * 2;
+        #[repr(C, align(16))]
+        struct SymbolStorage([std::mem::MaybeUninit<u8>; SYMBOL_STORAGE_SIZE]);
+        let mut storage = SymbolStorage([std::mem::MaybeUninit::uninit(); SYMBOL_STORAGE_SIZE]);
+        let symbol = storage.0.as_mut_ptr().cast::<SYMBOL_INFOW>();
         let mut results = Vec::with_capacity(addresses.len());
         for &address in addresses {
             (*symbol).SizeOfStruct = size_of::<SYMBOL_INFOW>() as u32;
@@ -514,7 +683,7 @@ fn resolve_kernel_symbols_with_path(
     )
 }
 
-/// 弱加载：只有缓存中已经存在对应 PDB 时才解析内核模块符号，绝不触发下载。
+/// 弱加载：只有缓存或离线包中已经存在对应 PDB 时才解析内核模块符号，绝不触发下载。
 pub fn resolve_kernel_symbols_from_cache(
     path: &str,
     module_base: u64,
@@ -522,12 +691,9 @@ pub fn resolve_kernel_symbols_from_cache(
     addresses: &[u64],
     cache_dir: &str,
 ) -> Result<Option<Vec<(u64, Option<String>)>>, BackendError> {
-    let Ok((_pdb_name, _key, destination)) = pdb_cache_destination(path, cache_dir) else {
+    let Some(destination) = cached_pdb_for_module(path, cache_dir) else {
         return Ok(None);
     };
-    if !valid_cached_pdb(&destination) {
-        return Ok(None);
-    }
     let search_dir = destination
         .parent()
         .map(|parent| parent.to_string_lossy().into_owned())
@@ -536,7 +702,7 @@ pub fn resolve_kernel_symbols_from_cache(
         .map(Some)
 }
 
-/// 优先使用缓存 PDB，缓存缺失时下载后解析内核模块符号。
+/// 优先使用缓存或离线包 PDB，缓存缺失时下载后解析内核模块符号。
 pub fn resolve_kernel_symbols_with_cache(
     path: &str,
     module_base: u64,
@@ -545,7 +711,10 @@ pub fn resolve_kernel_symbols_with_cache(
     cache_dir: &str,
     symbol_repo: usize,
 ) -> Result<Vec<(u64, Option<String>)>, BackendError> {
-    let pdb_path = ensure_pdb_cached(path, cache_dir, symbol_repo)?;
+    let pdb_path = match cached_pdb_for_module(path, cache_dir) {
+        Some(path) => path,
+        None => ensure_pdb_cached(path, cache_dir, symbol_repo)?,
+    };
     let search_dir = pdb_path
         .parent()
         .map(|parent| parent.to_string_lossy().into_owned())
@@ -555,7 +724,10 @@ pub fn resolve_kernel_symbols_with_cache(
 
 #[cfg(test)]
 mod tests {
-    use super::{commit_downloaded_pdb, pdb_hash_path, valid_cached_pdb};
+    use super::{
+        MAX_SYMBOL_DOWNLOAD_BYTES, checked_download_total, commit_downloaded_pdb, pdb_hash_path,
+        valid_cached_pdb, valid_pdb_key, valid_pdb_name, validate_symbol_url,
+    };
     use std::io::Write as _;
 
     fn valid_pdb_bytes() -> Vec<u8> {
@@ -579,6 +751,61 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires OSV_TEST_KERNEL_SYMBOL_MODULE, OSV_TEST_KERNEL_SYMBOL_CACHE and OSV_TEST_KERNEL_SYMBOL_PDB"]
+    fn resolve_kernel_symbol_from_cached_public_pdb() {
+        let Some(module) = std::env::var_os("OSV_TEST_KERNEL_SYMBOL_MODULE") else {
+            return;
+        };
+        let Some(cache) = std::env::var_os("OSV_TEST_KERNEL_SYMBOL_CACHE") else {
+            return;
+        };
+        let Some(pdb_path) = std::env::var_os("OSV_TEST_KERNEL_SYMBOL_PDB") else {
+            return;
+        };
+        use pdb::FallibleIterator;
+        let module = std::path::PathBuf::from(module);
+        let cache = cache.to_string_lossy().into_owned();
+        let mut pdb =
+            pdb::PDB::open(std::fs::File::open(pdb_path).expect("open pdb")).expect("pdb");
+        let address_map = pdb.address_map().expect("address map");
+        let symbols = pdb.global_symbols().expect("symbols");
+        let (name, rva) = symbols
+            .iter()
+            .filter_map(|symbol| {
+                let symbol = symbol.parse()?;
+                let pdb::SymbolData::Public(public) = symbol else {
+                    return Ok(None);
+                };
+                let name = public.name.to_string();
+                if name != "NtCreateFile" {
+                    return Ok(None);
+                }
+                Ok(public.offset.to_rva(&address_map).map(|rva| (name, rva.0)))
+            })
+            .next()
+            .expect("symbol iteration")
+            .expect("NtCreateFile public symbol");
+        let base = 0xFFFF_F800_0000_0000u64;
+        let module_size = std::fs::metadata(&module).expect("module metadata").len();
+        let results = super::resolve_kernel_symbols_from_cache(
+            &module.to_string_lossy(),
+            base,
+            module_size,
+            &[base + rva as u64],
+            &cache,
+        )
+        .expect("resolve")
+        .expect("cached pdb");
+        eprintln!("resolved {name} at rva {rva:#x}: {results:?}");
+        assert!(
+            results[0]
+                .1
+                .as_deref()
+                .is_some_and(|label| label.contains(name.as_ref()))
+        );
+    }
+
+    #[test]
     fn valid_download_replaces_cache_and_hash() {
         let dir = tempfile::tempdir().unwrap();
         let destination = dir.path().join("module.pdb");
@@ -589,5 +816,68 @@ mod tests {
         assert_eq!(std::fs::read(&destination).unwrap(), valid_pdb_bytes());
         assert!(pdb_hash_path(&destination).is_file());
         assert!(valid_cached_pdb(&destination));
+    }
+
+    #[test]
+    fn pdb_names_and_keys_reject_traversal_reserved_and_separators() {
+        assert!(valid_pdb_name("ntkrnlmp.pdb"));
+        assert!(valid_pdb_name("win32kfull.pdb"));
+        for name in [
+            "",
+            ".",
+            "..",
+            "../evil.pdb",
+            "a/b.pdb",
+            "a\\b.pdb",
+            "c:evil.pdb",
+            "ntkrnlmp.pdb.",
+            "CON.pdb",
+            "con",
+            "PRN.pdb",
+            "AUX.pdb",
+            "NUL.pdb",
+            "COM1.pdb",
+            "com9",
+            "LPT1.pdb",
+            "lpt9.pdb",
+        ] {
+            assert!(!valid_pdb_name(name), "expected invalid PDB name: {name:?}");
+        }
+        assert!(valid_pdb_key("72C69E726C648BC18257AF38FA78A2F21"));
+        assert!(!valid_pdb_key(""));
+        assert!(!valid_pdb_key("not-hex"));
+        assert!(!valid_pdb_key("A/B"));
+    }
+
+    #[test]
+    fn symbol_download_requires_http_or_https_and_enforces_size_limit() {
+        assert!(validate_symbol_url("https://msdl.microsoft.com/download/symbols/x.pdb").is_ok());
+        assert!(validate_symbol_url("https://example.test/pdb").is_ok());
+        assert!(validate_symbol_url("http://msdl.blackint3.com:88/download/symbols").is_ok());
+        assert!(validate_symbol_url("file:///C:/pdb").is_err());
+        assert!(validate_symbol_url("").is_err());
+        assert_eq!(
+            checked_download_total(MAX_SYMBOL_DOWNLOAD_BYTES - 1, 1).unwrap(),
+            MAX_SYMBOL_DOWNLOAD_BYTES
+        );
+        assert!(checked_download_total(MAX_SYMBOL_DOWNLOAD_BYTES, 1).is_err());
+        assert!(checked_download_total(u64::MAX, 1).is_err());
+    }
+
+    #[test]
+    fn cached_pdb_hash_is_invalidated_when_file_metadata_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let destination = dir.path().join("module.pdb");
+        let mut temp = tempfile::NamedTempFile::new_in(dir.path()).unwrap();
+        temp.write_all(&valid_pdb_bytes()).unwrap();
+        commit_downloaded_pdb(temp, &destination).unwrap();
+        assert!(valid_cached_pdb(&destination));
+        let first = super::cached_file_sha256(&destination).unwrap();
+        let mut changed = valid_pdb_bytes();
+        changed.push(0);
+        std::fs::write(&destination, &changed).unwrap();
+        let second = super::cached_file_sha256(&destination).unwrap();
+        assert_ne!(first, second);
+        assert!(!valid_cached_pdb(&destination));
     }
 }

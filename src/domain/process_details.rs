@@ -129,6 +129,9 @@ impl ThreadDetails {
 pub struct HandleInfo {
     pub kind: String,
     pub name: String,
+    /// False when the backend could not resolve object names at all (for example
+    /// kernel-mode handle enumeration), so an empty name does not mean "unnamed".
+    pub name_known: bool,
     pub handle: u64,
     pub access: u32,
     pub object: u64,
@@ -222,7 +225,7 @@ pub fn handle_row_visible(
     let Some(record) = record else {
         return true;
     };
-    if hide_unnamed && record.name.trim().is_empty() {
+    if hide_unnamed && record.name_known && record.name.trim().is_empty() {
         return false;
     }
     kind.is_none_or(|kind| record.kind == kind)
@@ -518,6 +521,9 @@ pub struct ProcessDetails {
     pub security_sid: String,
     pub security_session: String,
     pub security_integrity: String,
+    pub security_app_container: String,
+    pub security_elevation_type: String,
+    pub security_linked_token: String,
     pub basic: Arc<DetailTable>,
     pub threads: Arc<DetailTable>,
     pub modules: Arc<DetailTable>,
@@ -534,6 +540,7 @@ pub struct ProcessDetails {
     pub window_records: Vec<WindowInfo>,
     pub groups: Arc<DetailTable>,
     pub privileges: Arc<DetailTable>,
+    pub claims: Arc<DetailTable>,
     pub env: Arc<DetailTable>,
     pub kcb: Arc<DetailTable>,
     pub kcb_records: Vec<CallbackInfo>,
@@ -574,8 +581,12 @@ impl ProcessDetails {
             self.security_sid = incoming.security_sid;
             self.security_session = incoming.security_session;
             self.security_integrity = incoming.security_integrity;
+            self.security_app_container = incoming.security_app_container;
+            self.security_elevation_type = incoming.security_elevation_type;
+            self.security_linked_token = incoming.security_linked_token;
             self.groups = incoming.groups;
             self.privileges = incoming.privileges;
+            self.claims = incoming.claims;
         }
         if scope.contains(ProcessDetailsScope::MODULES) {
             self.modules = incoming.modules;
@@ -702,6 +713,9 @@ impl ProcessDetails {
             security_sid: String::new(),
             security_session: String::new(),
             security_integrity: String::new(),
+            security_app_container: String::new(),
+            security_elevation_type: String::new(),
+            security_linked_token: String::new(),
             basic: Arc::new(basic_table()),
             threads: Arc::new(threads_table()),
             modules: Arc::new(modules_table()),
@@ -718,6 +732,7 @@ impl ProcessDetails {
             window_records: Vec::new(),
             groups: Arc::new(groups_table()),
             privileges: Arc::new(privileges_table()),
+            claims: Arc::new(claims_table()),
             env: Arc::new(env_table()),
             kcb: Arc::new(kcb_table()),
             kcb_records: Vec::new(),
@@ -867,6 +882,19 @@ pub fn groups_table() -> DetailTable {
 
 pub fn privileges_table() -> DetailTable {
     DetailTable::new(&[("名称", 280.0), ("状态", 110.0), ("描述", 470.0)], &[])
+}
+
+pub fn claims_table() -> DetailTable {
+    DetailTable::new(
+        &[
+            ("范围", 60.0),
+            ("名称", 220.0),
+            ("类型", 90.0),
+            ("标志", 90.0),
+            ("值", 380.0),
+        ],
+        &[],
+    )
 }
 
 pub fn env_table() -> DetailTable {
@@ -1056,6 +1084,7 @@ mod tests {
         let handle = HandleInfo {
             kind: "File".into(),
             name: "x".into(),
+            name_known: true,
             handle: 4,
             access: 1,
             object: 2,
@@ -1067,5 +1096,10 @@ mod tests {
             ..handle.clone()
         };
         assert!(!handle_row_visible(Some(&unnamed), true, None));
+        let unknown_name = HandleInfo {
+            name_known: false,
+            ..unnamed
+        };
+        assert!(handle_row_visible(Some(&unknown_name), true, None));
     }
 }

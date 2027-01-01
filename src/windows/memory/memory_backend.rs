@@ -1,10 +1,10 @@
 //! 内存编辑器的目标适配层：系统虚拟内存（进程或内核地址空间）、物理内存、文件与 Section。
 //!
-//! 系统虚拟内存只保存 `pid`，实际读写交给全局 `sys_ops`；用户/内核模式的差异由
-//! `SysOps` 内部处理。物理内存、文件与 Section 保持独立实现，不走双模式抽象。
+//! 系统虚拟内存交给全局 `sys_ops`（应用/内核模式都有实现）；用户/内核模式的差异由
+//! `SysOps` 内部处理。物理内存是内核专属能力，走 `DriverControl`；文件与 Section 保持独立实现。
 
 use crate::application::error::{AppError, ValidationError};
-use crate::windows::kernel::driver_control::call_driver;
+use crate::windows::kernel::driver_control::with_driver;
 use crate::windows::kernel::sys_ops::{self, MemAccess};
 use cpui::t;
 use std::sync::Arc;
@@ -222,19 +222,29 @@ impl MemoryBackend for PhysicalMemoryBackend {
         MemoryMode::Physical
     }
 
+    fn validate(&self) -> Result<(), AppError> {
+        if !physical_memory_supported() {
+            return Err(crate::application::error::KernelError::Unsupported.into());
+        }
+        Ok(())
+    }
+
     fn read_bytes(&self, address: u64, size: usize) -> Result<Vec<u8>, AppError> {
-        call_driver(|driver| driver.read_physical_memory(address, size))
+        with_driver(|driver| driver.read_physical_memory(address, size))
             .map_err(AppError::from)
             .inspect_err(|error| {
-                log::error!("DriverControl::read_physical_memory 失败：{error}");
+                log::error!("DriverControl::read_physical_memory failed: {error}");
             })
     }
 
     fn write(&self, address: u64, data: &[u8]) -> Result<usize, AppError> {
-        call_driver(|driver| driver.write_physical_memory(address, data))
+        if !physical_memory_write_supported() {
+            return Err(crate::application::error::KernelError::Unsupported.into());
+        }
+        with_driver(|driver| driver.write_physical_memory(address, data))
             .map_err(AppError::from)
             .inspect_err(|error| {
-                log::error!("DriverControl::write_physical_memory 失败：{error}");
+                log::error!("DriverControl::write_physical_memory failed: {error}");
             })
             .map(|()| data.len())
     }
@@ -369,6 +379,14 @@ impl MemoryBackend for SectionMemoryBackend {
                 .map_err(AppError::from)
         })
     }
+}
+
+pub(crate) fn physical_memory_supported() -> bool {
+    crate::windows::kernel::driver_control::physical_memory_supported()
+}
+
+pub(crate) fn physical_memory_write_supported() -> bool {
+    crate::windows::kernel::driver_control::physical_memory_write_supported()
 }
 
 pub(crate) fn create_memory_backend(kind: MemoryBackendKind) -> Arc<dyn MemoryBackend> {

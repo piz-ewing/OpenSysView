@@ -9,7 +9,8 @@ use windows::Win32::Foundation::{
     FWP_E_ALREADY_EXISTS, FWP_E_FILTER_NOT_FOUND, FWP_E_SUBLAYER_NOT_FOUND, HANDLE,
 };
 use windows::Win32::NetworkManagement::WindowsFilteringPlatform::{
-    FWP_ACTION_BLOCK, FWP_ACTION_FLAG_CALLOUT, FWP_BYTE_BLOB, FWP_BYTE_BLOB_TYPE, FWP_MATCH_EQUAL,
+    FWP_ACTION_BLOCK, FWP_ACTION_FLAG_CALLOUT, FWP_ACTION_PERMIT, FWP_BYTE_BLOB,
+    FWP_BYTE_BLOB_TYPE, FWP_MATCH_EQUAL,
     FWP_UINT8, FWPM_ACTION0, FWPM_CALLOUT0, FWPM_CONDITION_ALE_APP_ID, FWPM_FILTER_CONDITION0,
     FWPM_FILTER_FLAG_NONE, FWPM_FILTER0, FWPM_LAYER_ALE_AUTH_CONNECT_V4,
     FWPM_LAYER_ALE_AUTH_CONNECT_V6, FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4,
@@ -67,11 +68,9 @@ impl Drop for WfpEngine {
 }
 
 fn guid_text(guid: &GUID) -> String {
-    let b = &guid.data4;
-    format!(
-        "{:08x}-{:04x}-{:04x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
-        guid.data1, guid.data2, guid.data3, b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]
-    )
+    uuid::Uuid::from_fields(guid.data1, guid.data2, guid.data3, &guid.data4)
+        .hyphenated()
+        .to_string()
 }
 
 unsafe fn wide_string(value: PWSTR) -> String {
@@ -111,8 +110,10 @@ fn callout_id_for(
     result
 }
 
-/// 枚举 WFP 过滤器（含启动时与已禁用项），输出列：
-/// FilterId、CalloutId、CalloutKey、名称、描述。
+/// Enumerate WFP filters (including boot-time and disabled entries). Columns:
+/// FilterId, CalloutId/Action, CalloutKey, Name, Description. Callout filters
+/// resolve their CalloutId; Permit/Block and other terminal actions keep the
+/// action in the second column and "-" as the key.
 pub fn filter_rows() -> Result<Vec<Vec<String>>, BackendError> {
     let engine = WfpEngine::open()?;
     let mut enum_handle = HANDLE::default();
@@ -144,17 +145,12 @@ pub fn filter_rows() -> Result<Vec<Vec<String>>, BackendError> {
                 }
                 let filter = unsafe { &*filter_ptr };
                 let action_kind = filter.action.r#type.0;
-                // 仅保留有效的 Callout 过滤器（参考 WFP Callout 过滤器视图）；
-                // Permit/Block 等无 Callout 的过滤器不在此表显示。
-                if action_kind & FWP_ACTION_FLAG_CALLOUT == 0 {
-                    continue;
-                }
-                let key = unsafe { filter.action.Anonymous.calloutKey };
-                let Some(callout_id) = callout_id_for(engine.0, &key, &mut callout_cache) else {
-                    continue;
+                let (callout_id, callout_key) = if action_kind & FWP_ACTION_FLAG_CALLOUT != 0 {
+                    let key = unsafe { filter.action.Anonymous.calloutKey };
+                    filter_action_columns(action_kind, callout_id_for(engine.0, &key, &mut callout_cache), key)
+                } else {
+                    filter_action_columns(action_kind, None, GUID::default())
                 };
-                let callout_id = format!("0x{callout_id:X}");
-                let callout_key = guid_text(&key);
                 let (name, description) = unsafe {
                     let display = &filter.displayData;
                     let name = wide_string(display.name);
@@ -191,6 +187,27 @@ pub fn filter_rows() -> Result<Vec<Vec<String>>, BackendError> {
             .then_with(|| left.get(3).cmp(&right.get(3)))
     });
     Ok(rows)
+}
+
+fn filter_action_columns(
+    action_kind: u32,
+    callout_id: Option<u32>,
+    callout_key: GUID,
+) -> (String, String) {
+    if action_kind & FWP_ACTION_FLAG_CALLOUT != 0 {
+        let id = callout_id
+            .map(|id| format!("0x{id:X}"))
+            .unwrap_or_else(|| "-".into());
+        return (id, guid_text(&callout_key));
+    }
+    let action = if action_kind == FWP_ACTION_BLOCK.0 {
+        "BLOCK".to_owned()
+    } else if action_kind == FWP_ACTION_PERMIT.0 {
+        "PERMIT".to_owned()
+    } else {
+        format!("ACTION_0x{action_kind:X}")
+    };
+    (action, "-".into())
 }
 
 const BLOCK_LAYERS: [GUID; 4] = [
@@ -501,6 +518,31 @@ mod tests {
             access,
             BackendError::Hresult { code, .. } if code == 0x8007_0005u32 as i32
         ));
+    }
+
+    #[test]
+    fn filter_action_columns_cover_callout_permit_block_and_other_actions() {
+        assert_eq!(
+            filter_action_columns(FWP_ACTION_BLOCK.0, None, GUID::default()),
+            ("BLOCK".to_owned(), "-".to_owned())
+        );
+        assert_eq!(
+            filter_action_columns(FWP_ACTION_PERMIT.0, None, GUID::default()),
+            ("PERMIT".to_owned(), "-".to_owned())
+        );
+        assert_eq!(
+            filter_action_columns(0x99, None, GUID::default()),
+            ("ACTION_0x99".to_owned(), "-".to_owned())
+        );
+        let key = GUID::from_u128(0x11223344_5566_7788_99AA_BBCCDDEEFF00);
+        let (id, key_text) =
+            filter_action_columns(FWP_ACTION_FLAG_CALLOUT | 0x2, Some(42), key);
+        assert_eq!(id, "0x2A");
+        assert_eq!(key_text, guid_text(&key));
+        assert_eq!(
+            filter_action_columns(FWP_ACTION_FLAG_CALLOUT | 0x2, None, key).0,
+            "-"
+        );
     }
 
     #[test]

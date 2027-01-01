@@ -184,25 +184,18 @@ fn push_hex_tokens(
         .strip_prefix("0x")
         .or_else(|| token.strip_prefix("0X"))
         .unwrap_or(token);
-    if hex.len() < 2 || hex.len() % 2 != 0 || !hex.chars().all(|ch| ch.is_ascii_hexdigit()) {
+    if hex.len() < 2 || hex.len() % 2 != 0 {
         return Err(ValidationError::InvalidField {
             field: "pattern",
             reason: t!("memory_search_invalid_pattern").to_string(),
         }
         .into());
     }
-    let bytes = hex.as_bytes();
-    for pair in bytes.chunks_exact(2) {
-        let text = std::str::from_utf8(pair).map_err(|_| ValidationError::InvalidField {
-            field: "pattern",
-            reason: t!("memory_search_invalid_pattern").to_string(),
-        })?;
-        let value = u8::from_str_radix(text, 16).map_err(|_| ValidationError::InvalidField {
-            field: "pattern",
-            reason: t!("memory_search_invalid_pattern").to_string(),
-        })?;
-        tokens.push(PatternToken::Byte(value));
-    }
+    let decoded = hex::decode(hex).map_err(|_| ValidationError::InvalidField {
+        field: "pattern",
+        reason: t!("memory_search_invalid_pattern").to_string(),
+    })?;
+    tokens.extend(decoded.into_iter().map(PatternToken::Byte));
     Ok(())
 }
 

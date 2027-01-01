@@ -6,8 +6,7 @@ use std::path::Path;
 pub enum DropField {
     DriverFile,
     Inf,
-    ExternalExe,
-    ExternalDriver,
+    StandardDriver,
     UnlockPath,
 }
 
@@ -16,7 +15,6 @@ pub enum DropReject {
     Missing,
     NotFile,
     NotFileOrFolder,
-    WrongExtension,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,7 +49,7 @@ pub fn check_drop_path(field: DropField, path: &Path) -> DropCheck {
                 .map(str::to_ascii_lowercase)
                 .unwrap_or_default();
             match field {
-                DropField::DriverFile => {
+                DropField::DriverFile | DropField::StandardDriver => {
                     if matches!(extension.as_str(), "sys" | "drv") {
                         DropCheck::Accept
                     } else {
@@ -63,20 +61,6 @@ pub fn check_drop_path(field: DropField, path: &Path) -> DropCheck {
                         DropCheck::Accept
                     } else {
                         DropCheck::AcceptWithWarning
-                    }
-                }
-                DropField::ExternalExe => {
-                    if extension == "exe" {
-                        DropCheck::Accept
-                    } else {
-                        DropCheck::Reject(DropReject::WrongExtension)
-                    }
-                }
-                DropField::ExternalDriver => {
-                    if extension == "sys" {
-                        DropCheck::Accept
-                    } else {
-                        DropCheck::Reject(DropReject::WrongExtension)
                     }
                 }
                 DropField::UnlockPath => unreachable!(),
@@ -120,20 +104,16 @@ mod tests {
             DropCheck::AcceptWithWarning
         );
         assert_eq!(
-            check_drop_path(DropField::ExternalExe, &exe),
+            check_drop_path(DropField::StandardDriver, &sys),
             DropCheck::Accept
         );
         assert_eq!(
-            check_drop_path(DropField::ExternalExe, &txt),
-            DropCheck::Reject(DropReject::WrongExtension)
+            check_drop_path(DropField::StandardDriver, &exe),
+            DropCheck::AcceptWithWarning
         );
         assert_eq!(
-            check_drop_path(DropField::ExternalDriver, &sys),
-            DropCheck::Accept
-        );
-        assert_eq!(
-            check_drop_path(DropField::ExternalDriver, &exe),
-            DropCheck::Reject(DropReject::WrongExtension)
+            check_drop_path(DropField::StandardDriver, &txt),
+            DropCheck::AcceptWithWarning
         );
         for path in [sys, inf, exe, txt] {
             let _ = fs::remove_file(path);

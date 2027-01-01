@@ -47,12 +47,13 @@ use super::super::{
 use crate::domain::common::encode_hex_upper;
 use crate::domain::process_details::*;
 use crate::messages::tr;
+use crate::windows::process::process_codec;
 use crate::windows::kernel::nt::{NtQueryInformationProcess, NtQueryInformationThread};
 use crate::windows::process::process::{
     EStatsRead, TcpConnectionKey, estats_delta, format_rate, format_total, tcp_table, tcp4_payload,
     tcp6_payload,
 };
-use crate::windows::process::process_handles::list_process_handles;
+use crate::windows::process::process_handles::HandleEntry;
 use crate::windows::process::process_ops::process_bitness;
 
 const PROCESS_PROTECTION_INFORMATION_CLASS: u32 = 61;
@@ -183,12 +184,170 @@ struct UnicodeString {
     buffer: usize,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct TokenClaim {
+    scope: u32,
+    name: String,
+    value_type: u16,
+    flags: u32,
+    values: Vec<String>,
+    truncated: bool,
+}
+
 struct TokenData {
     user: String,
     sid: String,
     integrity: String,
     groups: Vec<(String, u32)>,
+    capabilities: Vec<(String, u32)>,
     privileges: Vec<(String, String, String)>,
+    app_container: String,
+    elevation_type: u32,
+    elevated: bool,
+    linked_token_present: bool,
+    linked_token_user: String,
+    linked_token_sid: String,
+    linked_token_integrity: String,
+    linked_token_elevation_type: u32,
+    linked_token_elevated: bool,
+    claims: Vec<TokenClaim>,
+    claims_truncated: bool,
+}
+
+impl TokenData {
+    fn empty() -> Self {
+        Self {
+            user: String::new(),
+            sid: String::new(),
+            integrity: String::new(),
+            groups: Vec::new(),
+            capabilities: Vec::new(),
+            privileges: Vec::new(),
+            app_container: String::new(),
+            elevation_type: 0,
+            elevated: false,
+            linked_token_present: false,
+            linked_token_user: String::new(),
+            linked_token_sid: String::new(),
+            linked_token_integrity: String::new(),
+            linked_token_elevation_type: 0,
+            linked_token_elevated: false,
+            claims: Vec::new(),
+            claims_truncated: false,
+        }
+    }
+}
+
+fn elevation_type_name(value: u32) -> &'static str {
+    match value {
+        1 => "Default",
+        2 => "Full",
+        3 => "Limited",
+        _ => "Unknown",
+    }
+}
+
+fn elevation_summary(value: u32, elevated: bool) -> String {
+    if value == 0 {
+        return "-".into();
+    }
+    format!(
+        "{} ({})",
+        elevation_type_name(value),
+        if elevated {
+            "Elevated"
+        } else {
+            "Not elevated"
+        }
+    )
+}
+
+fn format_linked_token(token: &TokenData) -> String {
+    if !token.linked_token_present {
+        return "-".into();
+    }
+    let identity = match (
+        token.linked_token_user.as_str(),
+        token.linked_token_sid.as_str(),
+    ) {
+        ("", "") => "Present".to_owned(),
+        (user, "") => user.to_owned(),
+        ("", sid) => sid.to_owned(),
+        (user, sid) => format!("{user} ({sid})"),
+    };
+    let integrity = if token.linked_token_integrity.is_empty() {
+        "Unknown"
+    } else {
+        token.linked_token_integrity.as_str()
+    };
+    format!(
+        "{identity}; Integrity: {integrity}; Elevation: {}",
+        elevation_summary(
+            token.linked_token_elevation_type,
+            token.linked_token_elevated
+        )
+    )
+}
+
+fn claim_type_name(value_type: u16) -> &'static str {
+    match value_type as u32 {
+        opensysview_proto::token_claim_type::INT64 => "Int64",
+        opensysview_proto::token_claim_type::UINT64 => "UInt64",
+        opensysview_proto::token_claim_type::STRING => "String",
+        opensysview_proto::token_claim_type::FQBN => "FQBN",
+        opensysview_proto::token_claim_type::SID => "SID",
+        opensysview_proto::token_claim_type::BOOLEAN => "Boolean",
+        opensysview_proto::token_claim_type::OCTET_STRING => "OctetString",
+        _ => "Unknown",
+    }
+}
+
+const SID_REVISION: u8 = 1;
+const SID_MAX_SUB_AUTHORITIES: usize = 15;
+
+/// 校验原生 SID 内存布局；畸形数据绝不传给 Win32 SID API。
+fn valid_sid_slice(bytes: &[u8]) -> Option<&[u8]> {
+    if bytes.len() < 8 || bytes.len() > opensysview_proto::SID_MAX_SIZE {
+        return None;
+    }
+    if bytes[0] != SID_REVISION {
+        return None;
+    }
+    let count = bytes[1] as usize;
+    if count == 0 || count > SID_MAX_SUB_AUTHORITIES {
+        return None;
+    }
+    let required = 8 + count * 4;
+    if required > bytes.len() {
+        return None;
+    }
+    Some(&bytes[..required])
+}
+
+fn format_claim_sid_bytes(bytes: &[u8]) -> String {
+    let Some(valid) = valid_sid_slice(bytes) else {
+        return String::new();
+    };
+    let text = sid_to_sid_string(valid.as_ptr() as PSID);
+    if text.is_empty() {
+        format!("0x{}", encode_hex_upper(valid))
+    } else {
+        text
+    }
+}
+
+fn format_claim_octet_bytes(bytes: &[u8]) -> String {
+    format!("0x{}", encode_hex_upper(bytes))
+}
+
+fn format_claim_fqbn(version: u64, name: &str) -> String {
+    format!(
+        "Version {}.{}.{}.{}: {name}",
+        (version >> 48) & 0xFFFF,
+        (version >> 32) & 0xFFFF,
+        (version >> 16) & 0xFFFF,
+        version & 0xFFFF
+    )
 }
 
 #[derive(Default, Clone)]
@@ -457,71 +616,678 @@ unsafe fn privilege_display(name: &str) -> String {
     String::from_utf16_lossy(&buffer[..(len as usize).min(buffer.len())])
 }
 
-unsafe fn query_token(process: HANDLE) -> Option<TokenData> {
+
+fn kernel_sid_strings(bytes: &[u8]) -> (String, String) {
+    let Some(valid) = valid_sid_slice(bytes) else {
+        return (String::new(), String::new());
+    };
+    let sid = valid.as_ptr() as PSID;
+    let user = unsafe { sid_to_string(sid) };
+    let sid_text = sid_to_sid_string(sid);
+    (user, sid_text)
+}
+
+fn kernel_integrity(bytes: &[u8]) -> String {
+    let Some(valid) = valid_sid_slice(bytes) else {
+        return String::new();
+    };
+    let count = valid[1] as usize;
+    let offset = 8 + (count - 1) * 4;
+    let rid = u32::from_le_bytes([
+        valid[offset],
+        valid[offset + 1],
+        valid[offset + 2],
+        valid[offset + 3],
+    ]);
+    integrity_name(rid).to_owned()
+}
+
+fn take_token_bytes<'a>(
+    payload: &'a [u8],
+    offset: &mut usize,
+    len: usize,
+) -> Option<&'a [u8]> {
+    let end = offset.checked_add(len)?;
+    if end > payload.len() {
+        return None;
+    }
+    let bytes = &payload[*offset..end];
+    *offset = end;
+    Some(bytes)
+}
+
+fn decode_utf16_le(bytes: &[u8]) -> String {
+    if !bytes.len().is_multiple_of(2) {
+        return String::new();
+    }
+    let units: Vec<u16> = bytes
+        .chunks_exact(2)
+        .map(|chunk| u16::from_le_bytes([chunk[0], chunk[1]]))
+        .collect();
+    String::from_utf16_lossy(&units)
+}
+
+fn parse_payload_sid_entries(
+    payload: &[u8],
+    offset: &mut usize,
+    count: usize,
+    destination: &mut Vec<(String, u32)>,
+) -> Option<()> {
+    for _ in 0..count {
+        let bytes = take_token_bytes(payload, offset, opensysview_proto::ProcessSidEntry::SIZE)?;
+        let entry = opensysview_proto::ProcessSidEntry::decode(bytes)?;
+        let sid_len = (entry.sid_len as usize).min(entry.sid.len());
+        let (name, sid_text) = kernel_sid_strings(&entry.sid[..sid_len]);
+        let display = if name.is_empty() { sid_text } else { name };
+        if !display.is_empty() {
+            destination.push((display, entry.attributes));
+        }
+    }
+    Some(())
+}
+
+fn parse_claim_values(
+    value_type: u32,
+    value_count: u32,
+    bytes: &[u8],
+) -> Option<Vec<String>> {
+    let mut values = Vec::new();
+    let mut offset = 0usize;
+    let count = value_count.min(opensysview_proto::MAX_TOKEN_CLAIM_VALUES);
+    for _ in 0..count {
+        let value = match value_type {
+            opensysview_proto::token_claim_type::INT64 => {
+                let raw = take_token_bytes(bytes, &mut offset, 8)?;
+                let value = i64::from_le_bytes(raw.try_into().ok()?);
+                value.to_string()
+            }
+            opensysview_proto::token_claim_type::UINT64 => {
+                let raw = take_token_bytes(bytes, &mut offset, 8)?;
+                let value = u64::from_le_bytes(raw.try_into().ok()?);
+                value.to_string()
+            }
+            opensysview_proto::token_claim_type::BOOLEAN => {
+                let raw = take_token_bytes(bytes, &mut offset, 8)?;
+                let value = u64::from_le_bytes(raw.try_into().ok()?);
+                if value != 0 {
+                    "True".to_owned()
+                } else {
+                    "False".to_owned()
+                }
+            }
+            opensysview_proto::token_claim_type::STRING => {
+                let raw = take_token_bytes(bytes, &mut offset, 4)?;
+                let len = u32::from_le_bytes(raw.try_into().ok()?) as usize;
+                if !len.is_multiple_of(2)
+                    || len > opensysview_proto::MAX_TOKEN_CLAIM_STRING_UNITS * 2
+                {
+                    return None;
+                }
+                let text = take_token_bytes(bytes, &mut offset, len)?;
+                decode_utf16_le(text)
+            }
+            opensysview_proto::token_claim_type::FQBN => {
+                let version_raw = take_token_bytes(bytes, &mut offset, 8)?;
+                let version = u64::from_le_bytes(version_raw.try_into().ok()?);
+                let len_raw = take_token_bytes(bytes, &mut offset, 4)?;
+                let len = u32::from_le_bytes(len_raw.try_into().ok()?) as usize;
+                if !len.is_multiple_of(2)
+                    || len > opensysview_proto::MAX_TOKEN_CLAIM_STRING_UNITS * 2
+                {
+                    return None;
+                }
+                let name = take_token_bytes(bytes, &mut offset, len)?;
+                format_claim_fqbn(version, &decode_utf16_le(name))
+            }
+            opensysview_proto::token_claim_type::SID
+            | opensysview_proto::token_claim_type::OCTET_STRING => {
+                let raw = take_token_bytes(bytes, &mut offset, 4)?;
+                let len = u32::from_le_bytes(raw.try_into().ok()?) as usize;
+                if len > opensysview_proto::MAX_TOKEN_CLAIM_VALUE_BYTES {
+                    return None;
+                }
+                let value = take_token_bytes(bytes, &mut offset, len)?;
+                if value_type == opensysview_proto::token_claim_type::SID {
+                    format_claim_sid_bytes(value)
+                } else {
+                    format_claim_octet_bytes(value)
+                }
+            }
+            _ => break,
+        };
+        values.push(value);
+    }
+    Some(values)
+}
+
+#[cfg(test)]
+fn parse_kernel_token_payload(payload: &[u8]) -> Option<TokenData> {
+    parse_kernel_token_payload_with_details(payload, true)
+}
+
+fn parse_kernel_token_payload_with_details(
+    payload: &[u8],
+    include_security_tables: bool,
+) -> Option<TokenData> {
+    let header = process_codec::query_process_token_header(payload)?;
+    let mut offset = opensysview_proto::ProcessTokenHeader::SIZE;
+    let user_len = header.user_sid_len as usize;
+    if user_len > opensysview_proto::SID_MAX_SIZE {
+        return None;
+    }
+    let user_sid = take_token_bytes(payload, &mut offset, user_len)?;
+    let integrity_len = header.integrity_sid_len as usize;
+    if integrity_len > opensysview_proto::SID_MAX_SIZE {
+        return None;
+    }
+    let integrity_sid = take_token_bytes(payload, &mut offset, integrity_len)?;
+    let app_container_len = header.app_container_sid_len as usize;
+    if app_container_len > opensysview_proto::SID_MAX_SIZE {
+        return None;
+    }
+    let app_container_sid = take_token_bytes(payload, &mut offset, app_container_len)?;
+    let linked_user_len = header.linked_user_sid_len as usize;
+    if linked_user_len > opensysview_proto::SID_MAX_SIZE {
+        return None;
+    }
+    let linked_user_sid = take_token_bytes(payload, &mut offset, linked_user_len)?;
+    let linked_integrity_len = header.linked_integrity_sid_len as usize;
+    if linked_integrity_len > opensysview_proto::SID_MAX_SIZE {
+        return None;
+    }
+    let linked_integrity_sid =
+        take_token_bytes(payload, &mut offset, linked_integrity_len)?;
+
+    let (user, sid) = kernel_sid_strings(user_sid);
+    let mut data = TokenData::empty();
+    data.user = user;
+    data.sid = sid;
+    data.integrity = kernel_integrity(integrity_sid);
+    if app_container_len > 0 {
+        let (_, app_container_text) = kernel_sid_strings(app_container_sid);
+        data.app_container = app_container_text;
+    }
+    data.elevation_type = header.elevation_type;
+    data.elevated = header.flags & opensysview_proto::token_flags::ELEVATED != 0;
+    data.linked_token_present =
+        header.flags & opensysview_proto::token_flags::LINKED_TOKEN != 0;
+    data.linked_token_elevation_type = header.linked_elevation_type;
+    data.linked_token_elevated =
+        header.flags & opensysview_proto::token_flags::LINKED_TOKEN_ELEVATED != 0;
+    if data.linked_token_present {
+        let (linked_user, linked_sid) = kernel_sid_strings(linked_user_sid);
+        data.linked_token_user = linked_user;
+        data.linked_token_sid = linked_sid;
+        data.linked_token_integrity = kernel_integrity(linked_integrity_sid);
+    }
+    data.claims_truncated =
+        header.flags & opensysview_proto::token_flags::CLAIMS_TRUNCATED != 0;
+    if !include_security_tables {
+        return Some(data);
+    }
+
+    let group_count = header.group_count.min(opensysview_proto::MAX_TOKEN_GROUPS) as usize;
+    parse_payload_sid_entries(payload, &mut offset, group_count, &mut data.groups)?;
+    let privilege_count =
+        header.privilege_count.min(opensysview_proto::MAX_TOKEN_PRIVILEGES) as usize;
+    for _ in 0..privilege_count {
+        let bytes = take_token_bytes(
+            payload,
+            &mut offset,
+            opensysview_proto::ProcessPrivilegeEntry::SIZE,
+        )?;
+        let entry = opensysview_proto::ProcessPrivilegeEntry::decode(bytes)?;
+        let luid = LUID {
+            LowPart: entry.luid_low,
+            HighPart: entry.luid_high as i32,
+        };
+        let name = unsafe { privilege_name(&luid) }
+            .unwrap_or_else(|| format!("0x{:X}", entry.luid_low));
+        let state = if entry.attributes & SE_PRIVILEGE_ENABLED_BY_DEFAULT != 0 {
+            "默认启用"
+        } else if entry.attributes & SE_PRIVILEGE_ENABLED != 0 {
+            "已启用"
+        } else {
+            "已禁用"
+        };
+        let desc = unsafe { privilege_display(&name) };
+        data.privileges.push((name, state.to_owned(), desc));
+    }
+    let capability_count =
+        header.capability_count.min(opensysview_proto::MAX_TOKEN_CAPABILITIES) as usize;
+    parse_payload_sid_entries(
+        payload,
+        &mut offset,
+        capability_count,
+        &mut data.capabilities,
+    )?;
+
+    let claim_count = header.claim_count.min(opensysview_proto::MAX_TOKEN_CLAIMS) as usize;
+    for _ in 0..claim_count {
+        let entry_bytes = take_token_bytes(
+            payload,
+            &mut offset,
+            opensysview_proto::ProcessClaimEntry::SIZE,
+        )?;
+        let entry = opensysview_proto::ProcessClaimEntry::decode(entry_bytes)?;
+        if entry.value_type > u16::MAX as u32
+            || entry.scope > opensysview_proto::token_claim_scope::DEVICE
+        {
+            return None;
+        }
+        let name_len = (entry.name_len as usize).checked_mul(2)?;
+        if name_len > opensysview_proto::MAX_TOKEN_CLAIM_NAME_UNITS * 2 {
+            return None;
+        }
+        let name_bytes = take_token_bytes(payload, &mut offset, name_len)?;
+        let values_len = entry.values_bytes_len as usize;
+        if values_len > opensysview_proto::MAX_TOKEN_CLAIM_PAYLOAD_BYTES {
+            return None;
+        }
+        let values_bytes = take_token_bytes(payload, &mut offset, values_len)?;
+        let values = parse_claim_values(entry.value_type, entry.value_count, values_bytes)?;
+        data.claims.push(TokenClaim {
+            scope: entry.scope,
+            name: decode_utf16_le(name_bytes),
+            value_type: entry.value_type as u16,
+            flags: entry.flags,
+            values,
+            truncated: false,
+        });
+    }
+    Some(data)
+}
+
+fn parse_kernel_token_user_integrity(payload: &[u8]) -> Option<(String, String)> {
+    let header = process_codec::query_process_token_header(payload)?;
+    let mut offset = opensysview_proto::ProcessTokenHeader::SIZE;
+    let user_len = header.user_sid_len as usize;
+    if user_len > opensysview_proto::SID_MAX_SIZE {
+        return None;
+    }
+    let user_sid = take_token_bytes(payload, &mut offset, user_len)?;
+    let integrity_len = header.integrity_sid_len as usize;
+    if integrity_len > opensysview_proto::SID_MAX_SIZE {
+        return None;
+    }
+    let integrity_sid = take_token_bytes(payload, &mut offset, integrity_len)?;
+    let (user, _) = kernel_sid_strings(user_sid);
+    Some((user, kernel_integrity(integrity_sid)))
+}
+
+fn kernel_token_from_driver(pid: u32, include_security_tables: bool) -> Option<TokenData> {
+    let payload = crate::windows::kernel::driver_control::with_driver(|driver| driver.query_process_token(pid)).ok()?;
+    parse_kernel_token_payload_with_details(&payload, include_security_tables)
+}
+
+/// 进程列表在用户态令牌读取失败（PPL/权限不足）时，按进程仅查询一次驱动令牌摘要。
+/// 只解析用户名与完整性级别，不遍历特权/组/Claim 或执行 Win32 特权名称查询。
+pub(crate) fn driver_token_user_integrity(pid: u32) -> Option<(String, String)> {
+    let payload = crate::windows::kernel::driver_control::with_driver(|driver| driver.query_process_token_summary(pid)).ok()?;
+    parse_kernel_token_user_integrity(&payload)
+}
+
+unsafe fn read_utf16_pointer(
+    pointer: *const u16,
+    max_units: usize,
+    truncated: &mut bool,
+) -> Vec<u16> {
+    let mut units = Vec::new();
+    if pointer.is_null() {
+        return units;
+    }
+    if units.try_reserve_exact(max_units).is_err() {
+        *truncated = true;
+        return units;
+    }
+    for index in 0..max_units {
+        let unit = unsafe { *pointer.add(index) };
+        if unit == 0 {
+            return units;
+        }
+        units.push(unit);
+    }
+    *truncated = true;
+    units
+}
+
+unsafe fn format_user_claim_value(
+    value_type: u16,
+    values: &CLAIM_SECURITY_ATTRIBUTE_V1_0,
+    index: usize,
+    truncated: &mut bool,
+) -> Option<String> {
+    match value_type as u32 {
+        opensysview_proto::token_claim_type::INT64 => {
+            let pointer = unsafe { values.pInt64 };
+            if pointer.is_null() {
+                return None;
+            }
+            Some(unsafe { *pointer.add(index) }.to_string())
+        }
+        opensysview_proto::token_claim_type::UINT64 => {
+            let pointer = unsafe { values.pUint64 };
+            if pointer.is_null() {
+                return None;
+            }
+            Some(unsafe { *pointer.add(index) }.to_string())
+        }
+        opensysview_proto::token_claim_type::BOOLEAN => {
+            let pointer = unsafe { values.pUint64 };
+            if pointer.is_null() {
+                return None;
+            }
+            Some(if unsafe { *pointer.add(index) } != 0 {
+                "True".into()
+            } else {
+                "False".into()
+            })
+        }
+        opensysview_proto::token_claim_type::STRING => {
+            let pointer = unsafe { values.ppString };
+            if pointer.is_null() {
+                return None;
+            }
+            let text = unsafe { *pointer.add(index) };
+            let units = unsafe {
+                read_utf16_pointer(
+                    text,
+                    opensysview_proto::MAX_TOKEN_CLAIM_STRING_UNITS,
+                    truncated,
+                )
+            };
+            Some(String::from_utf16_lossy(&units))
+        }
+        opensysview_proto::token_claim_type::FQBN => {
+            let pointer = unsafe { values.pFqbn };
+            if pointer.is_null() {
+                return None;
+            }
+            let fqbn = unsafe { *pointer.add(index) };
+            let units = unsafe {
+                read_utf16_pointer(
+                    fqbn.Name,
+                    opensysview_proto::MAX_TOKEN_CLAIM_STRING_UNITS,
+                    truncated,
+                )
+            };
+            Some(format_claim_fqbn(fqbn.Version, &String::from_utf16_lossy(&units)))
+        }
+        opensysview_proto::token_claim_type::SID
+        | opensysview_proto::token_claim_type::OCTET_STRING => {
+            let pointer = unsafe { values.pOctetString };
+            if pointer.is_null() {
+                return None;
+            }
+            let octet = unsafe { *pointer.add(index) };
+            let declared = octet.ValueLength as usize;
+            let length = declared.min(opensysview_proto::MAX_TOKEN_CLAIM_VALUE_BYTES);
+            if declared > length {
+                *truncated = true;
+            }
+            if length == 0 {
+                return Some(if value_type as u32 == opensysview_proto::token_claim_type::SID {
+                    String::new()
+                } else {
+                    "0x".into()
+                });
+            }
+            if octet.pValue.is_null() {
+                return None;
+            }
+            let bytes = unsafe {
+                std::slice::from_raw_parts(octet.pValue.cast::<u8>(), length)
+            };
+            Some(if value_type as u32 == opensysview_proto::token_claim_type::SID {
+                format_claim_sid_bytes(bytes)
+            } else {
+                format_claim_octet_bytes(bytes)
+            })
+        }
+        _ => None,
+    }
+}
+
+unsafe fn parse_user_claims(
+    buffer: &[u64],
+    scope: u32,
+    out: &mut Vec<TokenClaim>,
+    truncated: &mut bool,
+) {
+    if buffer.len().saturating_mul(8) < size_of::<CLAIM_SECURITY_ATTRIBUTES_INFORMATION>() {
+        *truncated = true;
+        return;
+    }
+    let info = unsafe {
+        ptr::read_unaligned(buffer.as_ptr() as *const CLAIM_SECURITY_ATTRIBUTES_INFORMATION)
+    };
+    let attribute_pointer = unsafe { info.Attribute.pAttributeV1 };
+    let declared = info.AttributeCount as usize;
+    let remaining = (opensysview_proto::MAX_TOKEN_CLAIMS as usize).saturating_sub(out.len());
+    let limit = declared.min(remaining);
+    if declared > limit {
+        *truncated = true;
+    }
+    if limit == 0 {
+        return;
+    }
+    if attribute_pointer.is_null() {
+        *truncated = true;
+        return;
+    }
+    for index in 0..limit {
+        let attribute = unsafe { ptr::read_unaligned(attribute_pointer.add(index)) };
+        let mut claim = TokenClaim {
+            scope,
+            name: String::new(),
+            value_type: attribute.ValueType,
+            flags: attribute.Flags,
+            values: Vec::new(),
+            truncated: false,
+        };
+        let name_units = unsafe {
+            read_utf16_pointer(
+                attribute.Name,
+                opensysview_proto::MAX_TOKEN_CLAIM_NAME_UNITS,
+                &mut claim.truncated,
+            )
+        };
+        claim.name = String::from_utf16_lossy(&name_units);
+        let declared_values = attribute.ValueCount as usize;
+        let value_limit = declared_values.min(opensysview_proto::MAX_TOKEN_CLAIM_VALUES as usize);
+        if declared_values > value_limit {
+            claim.truncated = true;
+        }
+        for value_index in 0..value_limit {
+            match unsafe {
+                format_user_claim_value(
+                    attribute.ValueType,
+                    &attribute.Values,
+                    value_index,
+                    &mut claim.truncated,
+                )
+            } {
+                Some(value) => claim.values.push(value),
+                None => {
+                    claim.truncated = true;
+                    break;
+                }
+            }
+        }
+        out.push(claim);
+    }
+}
+
+unsafe fn token_handle_user(token: HANDLE) -> (String, String) {
+    let Some(buffer) = (unsafe { token_buffer(token, TokenUser) }) else {
+        return (String::new(), String::new());
+    };
+    let user = unsafe { ptr::read_unaligned(buffer.as_ptr() as *const TOKEN_USER) };
+    (unsafe { sid_to_string(user.User.Sid) }, sid_to_sid_string(user.User.Sid))
+}
+
+unsafe fn token_handle_integrity(token: HANDLE) -> String {
+    let Some(buffer) = (unsafe { token_buffer(token, TokenIntegrityLevel) }) else {
+        return String::new();
+    };
+    let label = unsafe { ptr::read_unaligned(buffer.as_ptr() as *const TOKEN_MANDATORY_LABEL) };
+    if label.Label.Sid.is_null() {
+        return String::new();
+    }
+    let count = unsafe { *GetSidSubAuthorityCount(label.Label.Sid) };
+    if count == 0 {
+        return String::new();
+    }
+    let rid = unsafe { *GetSidSubAuthority(label.Label.Sid, (count - 1) as u32) };
+    integrity_name(rid).to_owned()
+}
+
+unsafe fn token_handle_elevation(token: HANDLE) -> (u32, bool) {
+    let elevation_type = unsafe { token_buffer(token, TokenElevationType) }
+        .and_then(|buffer| {
+            (buffer.len().saturating_mul(8) >= 4)
+                .then(|| unsafe { *(buffer.as_ptr() as *const u32) })
+        })
+        .unwrap_or(0);
+    let elevated = unsafe { token_buffer(token, TokenElevation) }
+        .and_then(|buffer| {
+            (buffer.len().saturating_mul(8) >= size_of::<TOKEN_ELEVATION>()).then(|| {
+                unsafe { ptr::read_unaligned(buffer.as_ptr() as *const TOKEN_ELEVATION) }
+                    .TokenIsElevated
+                    != 0
+            })
+        })
+        .unwrap_or(false);
+    (elevation_type, elevated)
+}
+
+fn parse_user_sid_list(buffer: &[u64], destination: &mut Vec<(String, u32)>) {
+    if buffer.len().saturating_mul(8) < std::mem::offset_of!(TOKEN_GROUPS, Groups) {
+        return;
+    }
+    let base = buffer.as_ptr() as *const u8;
+    let count = unsafe { *(base as *const u32) } as usize;
+    let groups = unsafe {
+        base.add(std::mem::offset_of!(TOKEN_GROUPS, Groups)) as *const SID_AND_ATTRIBUTES
+    };
+    for index in 0..count.min(4096) {
+        let group = unsafe { *groups.add(index) };
+        let name = unsafe { sid_to_string(group.Sid) };
+        if !name.is_empty() {
+            destination.push((name, group.Attributes));
+        }
+    }
+}
+
+fn parse_user_privileges(buffer: &[u64], destination: &mut Vec<(String, String, String)>) {
+    if buffer.len().saturating_mul(8) < std::mem::offset_of!(TOKEN_PRIVILEGES, Privileges) {
+        return;
+    }
+    let base = buffer.as_ptr() as *const u8;
+    let count = unsafe { *(base as *const u32) } as usize;
+    let privileges = unsafe {
+        base.add(std::mem::offset_of!(TOKEN_PRIVILEGES, Privileges))
+            as *const LUID_AND_ATTRIBUTES
+    };
+    for index in 0..count.min(4096) {
+        let privilege = unsafe { *privileges.add(index) };
+        let name = unsafe { privilege_name(&privilege.Luid) }
+            .unwrap_or_else(|| format!("0x{:X}", privilege.Luid.LowPart));
+        let state = if privilege.Attributes & SE_PRIVILEGE_ENABLED_BY_DEFAULT != 0 {
+            "默认启用"
+        } else if privilege.Attributes & SE_PRIVILEGE_ENABLED != 0 {
+            "已启用"
+        } else {
+            "已禁用"
+        };
+        let desc = unsafe { privilege_display(&name) };
+        destination.push((name, state.to_owned(), desc));
+    }
+}
+
+unsafe fn query_token(process: HANDLE, include_security_tables: bool) -> Option<TokenData> {
     let mut raw = ptr::null_mut();
     if unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut raw) } == 0 {
         return None;
     }
     let token = Handle::new(raw).ok()?;
-    let mut data = TokenData {
-        user: String::new(),
-        sid: String::new(),
-        integrity: String::new(),
-        groups: Vec::new(),
-        privileges: Vec::new(),
-    };
-    if let Some(buffer) = unsafe { token_buffer(token.0, TokenUser) } {
-        let base = buffer.as_ptr() as *const u8;
-        let user = unsafe { ptr::read_unaligned(base as *const TOKEN_USER) };
-        data.user = unsafe { sid_to_string(user.User.Sid) };
-        data.sid = sid_to_sid_string(user.User.Sid);
-    }
-    if let Some(buffer) = unsafe { token_buffer(token.0, TokenIntegrityLevel) } {
-        let base = buffer.as_ptr() as *const u8;
-        let label = unsafe { ptr::read_unaligned(base as *const TOKEN_MANDATORY_LABEL) };
-        if !label.Label.Sid.is_null() {
-            let count = unsafe { *GetSidSubAuthorityCount(label.Label.Sid) };
-            if count > 0 {
-                let rid = unsafe { *GetSidSubAuthority(label.Label.Sid, (count - 1) as u32) };
-                data.integrity = integrity_name(rid).to_owned();
-            }
+    let mut data = TokenData::empty();
+    let (user, sid) = unsafe { token_handle_user(token.0) };
+    data.user = user;
+    data.sid = sid;
+    data.integrity = unsafe { token_handle_integrity(token.0) };
+    if include_security_tables {
+        if let Some(buffer) = unsafe { token_buffer(token.0, TokenGroups) } {
+            parse_user_sid_list(&buffer, &mut data.groups);
+        }
+        if let Some(buffer) = unsafe { token_buffer(token.0, TokenCapabilities) } {
+            parse_user_sid_list(&buffer, &mut data.capabilities);
+        }
+        if let Some(buffer) = unsafe { token_buffer(token.0, TokenPrivileges) } {
+            parse_user_privileges(&buffer, &mut data.privileges);
         }
     }
-    if let Some(buffer) = unsafe { token_buffer(token.0, TokenGroups) } {
-        let base = buffer.as_ptr() as *const u8;
-        let count = unsafe { *(base as *const u32) } as usize;
-        let groups = unsafe {
-            base.add(std::mem::offset_of!(TOKEN_GROUPS, Groups)) as *const SID_AND_ATTRIBUTES
-        };
-        for i in 0..count.min(4096) {
-            let group = unsafe { *groups.add(i) };
-            let name = unsafe { sid_to_string(group.Sid) };
-            if !name.is_empty() {
-                data.groups.push((name, group.Attributes));
-            }
-        }
-    }
-    if let Some(buffer) = unsafe { token_buffer(token.0, TokenPrivileges) } {
-        let base = buffer.as_ptr() as *const u8;
-        let count = unsafe { *(base as *const u32) } as usize;
-        let privileges = unsafe {
-            base.add(std::mem::offset_of!(TOKEN_PRIVILEGES, Privileges))
-                as *const LUID_AND_ATTRIBUTES
-        };
-        for i in 0..count.min(4096) {
-            let privilege = unsafe { *privileges.add(i) };
-            let name = unsafe { privilege_name(&privilege.Luid) }
-                .unwrap_or_else(|| format!("0x{:X}", privilege.Luid.LowPart));
-            let state = if privilege.Attributes & SE_PRIVILEGE_ENABLED_BY_DEFAULT != 0 {
-                "默认启用"
-            } else if privilege.Attributes & SE_PRIVILEGE_ENABLED != 0 {
-                "已启用"
-            } else {
-                "已禁用"
+    if let Some(buffer) = unsafe { token_buffer(token.0, TokenAppContainerSid) } {
+        if buffer.len().saturating_mul(8) >= size_of::<TOKEN_APPCONTAINER_INFORMATION>() {
+            let info = unsafe {
+                ptr::read_unaligned(buffer.as_ptr() as *const TOKEN_APPCONTAINER_INFORMATION)
             };
-            let desc = unsafe { privilege_display(&name) };
-            data.privileges.push((name, state.to_owned(), desc));
+            if !info.TokenAppContainer.is_null() {
+                data.app_container = sid_to_sid_string(info.TokenAppContainer);
+            }
         }
+    }
+    let (elevation_type, elevated) = unsafe { token_handle_elevation(token.0) };
+    data.elevation_type = elevation_type;
+    data.elevated = elevated;
+    if matches!(elevation_type, 2 | 3) {
+        if let Some(buffer) = unsafe { token_buffer(token.0, TokenLinkedToken) } {
+            if buffer.len().saturating_mul(8) >= size_of::<TOKEN_LINKED_TOKEN>() {
+                let linked = unsafe {
+                    ptr::read_unaligned(buffer.as_ptr() as *const TOKEN_LINKED_TOKEN)
+                }
+                .LinkedToken;
+                if !linked.is_null() {
+                    if let Ok(linked_handle) = Handle::new(linked) {
+                        data.linked_token_present = true;
+                        let (linked_user, linked_sid) =
+                            unsafe { token_handle_user(linked_handle.0) };
+                        data.linked_token_user = linked_user;
+                        data.linked_token_sid = linked_sid;
+                        data.linked_token_integrity =
+                            unsafe { token_handle_integrity(linked_handle.0) };
+                        let (linked_type, linked_elevated) =
+                            unsafe { token_handle_elevation(linked_handle.0) };
+                        data.linked_token_elevation_type = linked_type;
+                        data.linked_token_elevated = linked_elevated;
+                    }
+                }
+            }
+        }
+    }
+    if include_security_tables {
+        let mut claims_truncated = false;
+        if let Some(buffer) = unsafe { token_buffer(token.0, TokenUserClaimAttributes) } {
+            unsafe {
+                parse_user_claims(
+                    &buffer,
+                    opensysview_proto::token_claim_scope::USER,
+                    &mut data.claims,
+                    &mut claims_truncated,
+                );
+            }
+        }
+        if let Some(buffer) = unsafe { token_buffer(token.0, TokenDeviceClaimAttributes) } {
+            unsafe {
+                parse_user_claims(
+                    &buffer,
+                    opensysview_proto::token_claim_scope::DEVICE,
+                    &mut data.claims,
+                    &mut claims_truncated,
+                );
+            }
+        }
+        data.claims_truncated = claims_truncated;
     }
     Some(data)
 }
@@ -561,33 +1327,53 @@ fn stack_frame_is_system(path: &str, company: &str) -> bool {
 }
 
 pub fn query_handles(pid: u32) -> (DetailTable, Vec<HandleInfo>) {
-    let mut table = handles_table();
-    let mut records = Vec::new();
-    match list_process_handles(pid) {
-        Ok(entries) => {
-            for entry in entries {
-                table.row_keys.push(records.len().to_string());
-                table.push(vec![
-                    entry.kind.clone(),
-                    entry.name.clone(),
-                    format!("0x{:X}", entry.handle),
-                    format!("0x{:X}", entry.access),
-                    format!("0x{:X}", entry.object),
-                ]);
-                records.push(HandleInfo {
-                    kind: entry.kind,
-                    name: entry.name,
-                    handle: entry.handle,
-                    access: entry.access,
-                    object: entry.object,
-                });
-            }
+    match crate::windows::kernel::sys_ops::query_process_handles(pid) {
+        Ok(mut entries) => {
+            entries.sort_by_cached_key(|entry| {
+                (
+                    entry.kind.to_ascii_lowercase(),
+                    entry.name.to_ascii_lowercase(),
+                    entry.handle,
+                )
+            });
+            build_handle_table(&entries)
         }
         Err(error) => {
-            log::warn!("无法枚举进程句柄：{error}；句柄列表将显示为空");
+            log::warn!("failed to enumerate process handles for pid {pid}: {error}");
+            (handles_table(), Vec::new())
         }
     }
+}
+
+fn build_handle_table(entries: &[HandleEntry]) -> (DetailTable, Vec<HandleInfo>) {
+    let mut table = handles_table();
+    let mut records = Vec::with_capacity(entries.len());
+    for entry in entries {
+        table.row_keys.push(records.len().to_string());
+        table.push(vec![
+            entry.kind.clone(),
+            entry.name.clone(),
+            format!("0x{:X}", entry.handle),
+            format!("0x{:X}", entry.access),
+            format!("0x{:X}", entry.object),
+        ]);
+        records.push(HandleInfo {
+            kind: entry.kind.clone(),
+            name: entry.name.clone(),
+            name_known: entry.name_known,
+            handle: entry.handle,
+            access: entry.access,
+            object: entry.object,
+        });
+    }
     (table, records)
+}
+
+fn system_root() -> &'static str {
+    static SYSTEM_ROOT: OnceLock<String> = OnceLock::new();
+    SYSTEM_ROOT
+        .get_or_init(|| std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()))
+        .trim_end_matches(['\\', '/'])
 }
 
 pub(crate) fn module_dos_path(path: &str) -> String {
@@ -595,18 +1381,14 @@ pub(crate) fn module_dos_path(path: &str) -> String {
     if let Some(rest) = path.strip_prefix(r"\??\") {
         path = rest.to_owned();
     }
-    let system_root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+    let system_root = system_root();
     if let Some(rest) = path.strip_prefix(r"\SystemRoot\") {
-        path = format!("{}\\{}", system_root.trim_end_matches(['\\', '/']), rest);
+        path = format!("{system_root}\\{rest}");
     } else if let Some(rest) = path
         .strip_prefix("System32\\")
         .or_else(|| path.strip_prefix("system32\\"))
     {
-        path = format!(
-            "{}\\System32\\{}",
-            system_root.trim_end_matches(['\\', '/']),
-            rest
-        );
+        path = format!("{system_root}\\System32\\{rest}");
     }
     path
 }
@@ -699,17 +1481,60 @@ fn collect_kcb(
     (table, records)
 }
 
+fn modules_from_driver(pid: u32) -> Vec<ModuleInfo> {
+    let Ok(entries) =
+        crate::windows::kernel::driver_control::with_driver(|driver| driver.query_process_modules(pid))
+    else {
+        return Vec::new();
+    };
+    entries
+        .into_iter()
+        .filter_map(|entry| {
+            let name = process_codec::decode_utf16_field(&entry.name);
+            let path = process_codec::decode_utf16_field(&entry.path);
+            if name.is_empty() && path.is_empty() && entry.base == 0 {
+                return None;
+            }
+            let load_time = if entry.load_time == 0 {
+                String::new()
+            } else {
+                format_local_filetime_dash(entry.load_time)
+            };
+            Some(ModuleInfo {
+                name,
+                base: entry.base,
+                size: entry.size,
+                path,
+                load_time,
+            })
+        })
+        .collect()
+}
+
 /// 按“最小刷新原则”只采集 `scope` 指定的数据组；首次进入传 `ALL`。
 /// 仅采集指定线程的详细信息并返回其调用栈表，避免为取单个 tid 采集进程全部线程。
 pub fn query_thread_stack(pid: u32, tid: u32) -> Result<DetailTable, BackendError> {
+    let driver_connected = crate::windows::kernel::driver_control::is_connected();
     let vm_process = match open_process_result(pid, true) {
         Ok(handle) => Some(handle),
         Err(error) => {
-            log::warn!("无法读取进程内存：{error}；线程栈将显示为空");
+            if driver_connected {
+                log::debug!("线程栈改用驱动读取：{error}");
+            } else {
+                log::warn!("无法读取进程内存：{error}；线程栈将显示为空");
+            }
             None
         }
     };
-    let modules = collect_modules(pid);
+    let modules = if vm_process.is_none() && driver_connected {
+        modules_from_driver(pid)
+    } else {
+        let mut modules = collect_modules(pid);
+        if modules.is_empty() && driver_connected {
+            modules = modules_from_driver(pid);
+        }
+        modules
+    };
     let mut version_cache: HashMap<String, VersionInfo> = HashMap::new();
     let (_table, details) = threads::collect_threads_filtered(
         pid,
@@ -759,12 +1584,16 @@ fn query_scoped_inner(
     let need_protection = scope.contains(ProcessDetailsScope::PROTECTION);
     let need_network = scope.contains(ProcessDetailsScope::NETWORK);
     let need_token = need_basic || need_security;
+    // 一次采集内只读一次连接状态，避免逐字段反复加锁；驱动未连接时不发起任何回退查询。
+    let driver_connected = crate::windows::kernel::driver_control::is_connected();
 
-    let (ppid, parent_name, proc_name) = if need_basic {
-        process_relations(pid).unwrap_or((0, String::new(), String::new()))
+    let relations = if need_basic {
+        process_relations(pid)
     } else {
-        (0, String::new(), String::new())
+        None
     };
+    let relations_known = relations.is_some();
+    let (mut ppid, parent_name, mut proc_name) = relations.unwrap_or_default();
     let need_process_handle = need_basic
         || need_security
         || need_env
@@ -792,7 +1621,11 @@ fn query_scoped_inner(
         match open_process_result(pid, true) {
             Ok(handle) => Some(handle),
             Err(error) => {
-                log::warn!("无法读取进程内存：{error}；内存、PEB、环境变量等列表将显示为空");
+                if driver_connected {
+                    log::debug!("进程属性改用驱动读取：{error}");
+                } else {
+                    log::warn!("无法读取进程内存：{error}；内存、PEB、环境变量等列表将显示为空");
+                }
                 None
             }
         }
@@ -812,7 +1645,7 @@ fn query_scoped_inner(
     } else {
         0
     };
-    let path = if need_basic || need_windows || need_network {
+    let mut path = if need_basic || need_windows || need_network {
         process
             .as_ref()
             .and_then(|handle| query_image_path(handle.0))
@@ -821,7 +1654,15 @@ fn query_scoped_inner(
         String::new()
     };
     let mut modules = if (need_modules || need_threads || need_kcb) && !cancelled() {
-        collect_modules(pid)
+        if vm_process.is_none() && driver_connected {
+            modules_from_driver(pid)
+        } else {
+            let mut modules = collect_modules(pid);
+            if modules.is_empty() && driver_connected {
+                modules = modules_from_driver(pid);
+            }
+            modules
+        }
     } else {
         Vec::new()
     };
@@ -834,13 +1675,20 @@ fn query_scoped_inner(
     }
     let mut version_cache: HashMap<String, VersionInfo> = HashMap::new();
     let token = if need_token {
-        let token = process
+        let mut token = process
             .as_ref()
-            .and_then(|handle| unsafe { query_token(handle.0) });
+            .and_then(|handle| unsafe { query_token(handle.0, need_security) });
+        let missing = token
+            .as_ref()
+            .is_none_or(|token| token.user.is_empty() || token.sid.is_empty());
+        if missing
+            && driver_connected
+            && let Some(kernel_token) = kernel_token_from_driver(pid, need_security)
+        {
+            token = Some(kernel_token);
+        }
         if token.is_none() {
-            log::warn!(
-                "无法读取进程的令牌：权限不足；用户、完整性级别、用户组与特权列表将显示为空"
-            );
+            log::warn!("cannot read process token: access denied or driver disconnected");
         }
         token
     } else {
@@ -857,17 +1705,16 @@ fn query_scoped_inner(
             integrity = token.integrity.clone();
         }
     }
-    let session = if need_token {
+    let mut session = "-".to_owned();
+    let mut session_known = false;
+    if need_token {
         let mut id = 0u32;
         if unsafe { ProcessIdToSessionId(pid, &mut id) } != 0 {
-            id.to_string()
-        } else {
-            "-".into()
+            session = id.to_string();
+            session_known = true;
         }
-    } else {
-        "-".into()
-    };
-    let created = if need_basic {
+    }
+    let mut created = if need_basic {
         process
             .as_ref()
             .map(|handle| process_times(handle.0).0)
@@ -907,6 +1754,51 @@ fn query_scoped_inner(
             image_base = collect_modules(pid).first().map(|m| m.base).unwrap_or(0);
         }
     }
+    let pe_metadata_before_summary = if need_basic && !path.is_empty() {
+        Some(pe_metadata(&path))
+    } else {
+        None
+    };
+    // 仅当用户态采集确实缺少 summary 能补齐的字段时才调用驱动摘要；
+    // 正常可打开的进程 Basic/Security 查询不再无条件触发驱动 IOCTL。
+    let need_driver_summary = driver_connected
+        && ((need_basic
+            && (process.is_none()
+                || path.is_empty()
+                || !relations_known
+                || proc_name.is_empty()
+                || created.is_none()
+                || image_base == 0
+                || pe_metadata_before_summary
+                    .as_ref()
+                    .is_some_and(|(bits, _)| bits.is_empty())))
+            || (need_token && !session_known)
+            || ((need_windows || need_network) && path.is_empty()));
+    let kernel_summary = if need_driver_summary {
+        crate::windows::kernel::driver_control::with_driver(|driver| driver.query_process_summary(pid)).ok()
+    } else {
+        None
+    };
+    if let Some(summary) = &kernel_summary {
+        if ppid == 0 {
+            ppid = summary.ppid;
+        }
+        if proc_name.is_empty() {
+            proc_name = process_codec::process_name(summary);
+        }
+        if path.is_empty() {
+            path = process_codec::process_path(summary);
+        }
+        if need_token && !session_known {
+            session = summary.session_id.to_string();
+        }
+        if created.is_none() && summary.create_time != 0 {
+            created = Some(summary.create_time);
+        }
+        if image_base == 0 {
+            image_base = summary.image_base;
+        }
+    }
     let push = |table: &mut DetailTable, key: &str, value: String| {
         table.push(vec![
             key.to_owned(),
@@ -934,7 +1826,13 @@ fn query_scoped_inner(
         } else {
             proc_name
         };
-        let (image_bits, compile_time) = pe_metadata(&path);
+        let (mut image_bits, compile_time) =
+            pe_metadata_before_summary.unwrap_or_else(|| pe_metadata(&path));
+        if image_bits.is_empty()
+            && let Some(summary) = &kernel_summary
+        {
+            image_bits = format!("{}-bits", summary.image_bits);
+        }
         details.name = name.clone();
         details.path = path.clone();
         details.command_line = command_line.clone();
@@ -1018,14 +1916,27 @@ fn query_scoped_inner(
     }
 
     if need_token {
-        details.security_user = user;
+        details.security_user = if user.is_empty() { "-".into() } else { user };
         details.security_sid = token
             .as_ref()
             .map(|token| token.sid.clone())
             .filter(|sid| !sid.is_empty())
             .unwrap_or_else(|| "-".into());
         details.security_session = session;
-        details.security_integrity = integrity;
+        details.security_integrity = if integrity.is_empty() { "-".into() } else { integrity };
+        details.security_app_container = token
+            .as_ref()
+            .map(|token| token.app_container.clone())
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| "-".into());
+        details.security_elevation_type = token
+            .as_ref()
+            .map(|token| elevation_summary(token.elevation_type, token.elevated))
+            .unwrap_or_else(|| "-".into());
+        details.security_linked_token = token
+            .as_ref()
+            .map(format_linked_token)
+            .unwrap_or_else(|| "-".into());
     }
 
     if cancelled() {
@@ -1134,6 +2045,12 @@ fn query_scoped_inner(
             for (name, attributes) in &token.groups {
                 groups.push(vec![name.clone(), group_flags(*attributes)]);
             }
+            for (name, attributes) in &token.capabilities {
+                groups.push(vec![
+                    format!("Capability: {name}"),
+                    group_flags(*attributes),
+                ]);
+            }
             let privileges = Arc::make_mut(&mut details.privileges);
             for (name, state, desc) in &token.privileges {
                 let row_class = (state == "已禁用").then_some("row-gray");
@@ -1141,6 +2058,43 @@ fn query_scoped_inner(
                     0,
                     vec![name.clone(), state.clone(), desc.clone()],
                     row_class,
+                );
+            }
+            let claims = Arc::make_mut(&mut details.claims);
+            for claim in &token.claims {
+                let scope = if claim.scope == opensysview_proto::token_claim_scope::DEVICE {
+                    "Device"
+                } else {
+                    "User"
+                };
+                let values = if claim.values.is_empty() {
+                    "-".to_owned()
+                } else {
+                    claim.values.join("; ")
+                };
+                claims.push_row(
+                    0,
+                    vec![
+                        scope.to_owned(),
+                        claim.name.clone(),
+                        claim_type_name(claim.value_type).to_owned(),
+                        format!("0x{:X}", claim.flags),
+                        values,
+                    ],
+                    claim.truncated.then_some("row-yellow"),
+                );
+            }
+            if token.claims_truncated {
+                claims.push_row(
+                    0,
+                    vec![
+                        "-".into(),
+                        "(truncated)".into(),
+                        "-".into(),
+                        "-".into(),
+                        "Additional claims omitted".into(),
+                    ],
+                    Some("row-yellow"),
                 );
             }
         }
@@ -1175,13 +2129,28 @@ fn query_scoped_inner(
         return Ok(details);
     }
     if need_protection {
-        details.process_protection = match query_process_protection(pid) {
+        let protection = match query_process_protection(pid) {
             Ok(protection) => Some(protection),
             Err(error) => {
-                log::warn!("无法获取进程的保护级别：{error}；进程保护列表将显示为空");
-                None
+                if let Some(summary) = &kernel_summary {
+                    Some(summary.protection_raw as u8)
+                } else if driver_connected {
+                    match crate::windows::kernel::driver_control::with_driver(|driver| driver.query_process_protection(pid)) {
+                        Ok(response) => Some(response.raw as u8),
+                        Err(driver_error) => {
+                            log::warn!(
+                                "failed to read process protection: {error}; driver query failed: {driver_error}"
+                            );
+                            None
+                        }
+                    }
+                } else {
+                    log::warn!("failed to read process protection: {error}");
+                    None
+                }
             }
         };
+        details.process_protection = protection;
         details.eprocess = Arc::new(collect_eprocess(details.process_protection));
     }
     details.base_loaded = true;
@@ -1205,6 +2174,335 @@ mod tests {
             "C:\\Tools\\OpenSysView64.exe",
             "OpenSysView"
         ));
+    }
+
+    #[test]
+    fn kernel_integrity_parses_sid_subauthority() {
+        let sid = [1u8, 1, 0, 0, 0, 0, 0, 0, 0x00, 0x20, 0, 0];
+        assert_eq!(kernel_integrity(&sid), "Medium");
+        assert_eq!(kernel_integrity(&[]), "");
+    }
+
+    fn test_sid(authority: [u8; 6], sub_authorities: &[u32]) -> Vec<u8> {
+        let mut sid = vec![1, sub_authorities.len() as u8];
+        sid.extend_from_slice(&authority);
+        for sub_authority in sub_authorities {
+            sid.extend_from_slice(&sub_authority.to_le_bytes());
+        }
+        sid
+    }
+
+    #[test]
+    fn sid_helpers_reject_malformed_layouts_before_win32() {
+        let valid = test_sid([0, 0, 0, 0, 0, 5], &[32, 544]);
+        let (_, sid_text) = kernel_sid_strings(&valid);
+        assert_eq!(sid_text, "S-1-5-32-544");
+        assert_eq!(format_claim_sid_bytes(&valid), "S-1-5-32-544");
+
+        let mut too_many = vec![1u8, 16];
+        too_many.extend_from_slice(&[0, 0, 0, 0, 0, 5]);
+        too_many.extend_from_slice(&[0u8; 16 * 4]);
+
+        let mut truncated = vec![1u8, 2];
+        truncated.extend_from_slice(&[0, 0, 0, 0, 0, 5]);
+        truncated.extend_from_slice(&[0u8; 4]);
+
+        let malformed: Vec<Vec<u8>> = vec![
+            Vec::new(),
+            vec![1, 0, 0, 0, 0, 0, 0, 0],
+            vec![2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            vec![1, 1, 0, 0, 0, 0, 0, 0, 0],
+            truncated,
+            too_many,
+        ];
+        for bytes in malformed {
+            assert_eq!(
+                kernel_sid_strings(&bytes),
+                (String::new(), String::new()),
+                "malformed SID must not reach Win32"
+            );
+            assert!(
+                format_claim_sid_bytes(&bytes).is_empty(),
+                "malformed claim SID must format as empty"
+            );
+            assert_eq!(kernel_integrity(&bytes), "");
+        }
+    }
+
+    #[test]
+    fn lightweight_driver_token_summary_only_reads_user_and_integrity() {
+        let payload = sample_token_payload();
+        let (user, integrity) =
+            parse_kernel_token_user_integrity(&payload).expect("valid token payload");
+        assert!(!user.is_empty());
+        assert_eq!(integrity, "Medium");
+        assert!(parse_kernel_token_user_integrity(&[]).is_none());
+        assert!(
+            parse_kernel_token_user_integrity(
+                &payload[..opensysview_proto::ProcessTokenHeader::SIZE]
+            )
+            .is_none()
+        );
+
+        let lightweight = parse_kernel_token_payload_with_details(&payload, false)
+            .expect("lightweight payload");
+        assert_eq!(lightweight.sid, "S-1-5-32-544");
+        assert_eq!(lightweight.integrity, "Medium");
+        assert!(lightweight.groups.is_empty());
+        assert!(lightweight.capabilities.is_empty());
+        assert!(lightweight.privileges.is_empty());
+        assert!(lightweight.claims.is_empty());
+
+        let full = parse_kernel_token_payload(&payload).expect("full payload");
+        assert_eq!(full.sid, lightweight.sid);
+        assert!(!full.groups.is_empty());
+        assert!(!full.privileges.is_empty());
+        assert!(!full.claims.is_empty());
+    }
+
+    fn append_claim(
+        payload: &mut Vec<u8>,
+        name: &str,
+        scope: u32,
+        value_type: u32,
+        flags: u32,
+        values: &[u8],
+        value_count: u32,
+    ) {
+        let units: Vec<u16> = name.encode_utf16().collect();
+        let entry = opensysview_proto::ProcessClaimEntry {
+            scope,
+            value_type,
+            flags,
+            value_count,
+            name_len: units.len() as u32,
+            values_bytes_len: values.len() as u32,
+        };
+        let mut bytes = [0u8; opensysview_proto::ProcessClaimEntry::SIZE];
+        assert!(entry.encode(&mut bytes));
+        payload.extend_from_slice(&bytes);
+        for unit in units {
+            payload.extend_from_slice(&unit.to_le_bytes());
+        }
+        payload.extend_from_slice(values);
+    }
+
+    fn claim_string_value(value: &str) -> Vec<u8> {
+        let units: Vec<u16> = value.encode_utf16().collect();
+        let mut bytes = ((units.len() * 2) as u32).to_le_bytes().to_vec();
+        for unit in units {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        bytes
+    }
+
+    fn sample_token_payload() -> Vec<u8> {
+        let user_sid = test_sid([0, 0, 0, 0, 0, 5], &[32, 544]);
+        let integrity_sid = test_sid([0, 0, 0, 0, 0, 16], &[0x2000]);
+        let app_sid = test_sid([0, 0, 0, 0, 0, 15], &[2, 1234]);
+        let linked_integrity_sid = test_sid([0, 0, 0, 0, 0, 16], &[0x3000]);
+        let group_sid = test_sid([0, 0, 0, 0, 0, 5], &[18]);
+        let capability_sid = test_sid([0, 0, 0, 0, 0, 15], &[3, 5678]);
+        let header = opensysview_proto::ProcessTokenHeader {
+            session_id: 3,
+            user_sid_len: user_sid.len() as u32,
+            integrity_sid_len: integrity_sid.len() as u32,
+            group_count: 1,
+            privilege_count: 1,
+            app_container_sid_len: app_sid.len() as u32,
+            capability_count: 1,
+            claim_count: 2,
+            linked_user_sid_len: user_sid.len() as u32,
+            linked_integrity_sid_len: linked_integrity_sid.len() as u32,
+            elevation_type: 3,
+            linked_elevation_type: 2,
+            flags: opensysview_proto::token_flags::ELEVATED
+                | opensysview_proto::token_flags::APP_CONTAINER
+                | opensysview_proto::token_flags::LINKED_TOKEN
+                | opensysview_proto::token_flags::LINKED_TOKEN_ELEVATED,
+            reserved: 0,
+        };
+        let mut payload = vec![0u8; opensysview_proto::ProcessTokenHeader::SIZE];
+        assert!(header.encode(&mut payload));
+        payload.extend_from_slice(&user_sid);
+        payload.extend_from_slice(&integrity_sid);
+        payload.extend_from_slice(&app_sid);
+        payload.extend_from_slice(&user_sid);
+        payload.extend_from_slice(&linked_integrity_sid);
+
+        let group = opensysview_proto::ProcessSidEntry {
+            attributes: 0x7,
+            sid_len: group_sid.len() as u32,
+            sid: {
+                let mut sid = [0u8; opensysview_proto::SID_MAX_SIZE];
+                sid[..group_sid.len()].copy_from_slice(&group_sid);
+                sid
+            },
+        };
+        let mut group_bytes = [0u8; opensysview_proto::ProcessSidEntry::SIZE];
+        assert!(group.encode(&mut group_bytes));
+        payload.extend_from_slice(&group_bytes);
+        let privilege = opensysview_proto::ProcessPrivilegeEntry {
+            luid_low: 19,
+            luid_high: 0,
+            attributes: SE_PRIVILEGE_ENABLED,
+            reserved: 0,
+        };
+        let mut privilege_bytes = [0u8; opensysview_proto::ProcessPrivilegeEntry::SIZE];
+        assert!(privilege.encode(&mut privilege_bytes));
+        payload.extend_from_slice(&privilege_bytes);
+        let capability = opensysview_proto::ProcessSidEntry {
+            attributes: 0x1,
+            sid_len: capability_sid.len() as u32,
+            sid: {
+                let mut sid = [0u8; opensysview_proto::SID_MAX_SIZE];
+                sid[..capability_sid.len()].copy_from_slice(&capability_sid);
+                sid
+            },
+        };
+        let mut capability_bytes = [0u8; opensysview_proto::ProcessSidEntry::SIZE];
+        assert!(capability.encode(&mut capability_bytes));
+        payload.extend_from_slice(&capability_bytes);
+
+        let mut string_values = claim_string_value("alpha");
+        string_values.extend_from_slice(&claim_string_value("beta"));
+        append_claim(
+            &mut payload,
+            "user_claim",
+            opensysview_proto::token_claim_scope::USER,
+            opensysview_proto::token_claim_type::STRING,
+            0,
+            &string_values,
+            2,
+        );
+        let mut uint_values = 42u64.to_le_bytes().to_vec();
+        uint_values.extend_from_slice(&u64::MAX.to_le_bytes());
+        append_claim(
+            &mut payload,
+            "device_claim",
+            opensysview_proto::token_claim_scope::DEVICE,
+            opensysview_proto::token_claim_type::UINT64,
+            0x2,
+            &uint_values,
+            2,
+        );
+        payload
+    }
+
+    #[test]
+    fn kernel_token_payload_parses_appcontainer_claims_and_linked_token() {
+        let payload = sample_token_payload();
+        let data = parse_kernel_token_payload(&payload).expect("valid token payload");
+        assert_eq!(data.sid, "S-1-5-32-544");
+        assert_eq!(data.integrity, "Medium");
+        assert_eq!(data.app_container, "S-1-15-2-1234");
+        assert_eq!(data.groups.len(), 1);
+        assert_eq!(data.groups[0].1, 0x7);
+        assert_eq!(data.capabilities.len(), 1);
+        assert_eq!(data.capabilities[0].1, 0x1);
+        assert_eq!(data.privileges.len(), 1);
+        assert!(data.claims.len() == 2);
+        assert_eq!(data.claims[0].scope, opensysview_proto::token_claim_scope::USER);
+        assert_eq!(data.claims[0].name, "user_claim");
+        assert_eq!(data.claims[0].value_type, opensysview_proto::token_claim_type::STRING as u16);
+        assert_eq!(data.claims[0].values, vec!["alpha", "beta"]);
+        assert_eq!(data.claims[1].scope, opensysview_proto::token_claim_scope::DEVICE);
+        assert_eq!(data.claims[1].flags, 0x2);
+        assert_eq!(
+            data.claims[1].values,
+            vec!["42".to_owned(), u64::MAX.to_string()]
+        );
+        assert_eq!(data.elevation_type, 3);
+        assert!(data.elevated);
+        assert!(data.linked_token_present);
+        assert_eq!(data.linked_token_sid, "S-1-5-32-544");
+        assert_eq!(data.linked_token_integrity, "High");
+        assert_eq!(data.linked_token_elevation_type, 2);
+        assert!(data.linked_token_elevated);
+        assert!(!data.claims_truncated);
+        let linked = format_linked_token(&data);
+        assert!(linked.contains("S-1-5-32-544"));
+        assert!(linked.contains("Integrity: High"));
+        assert!(linked.contains("Full (Elevated)"));
+    }
+
+    #[test]
+    fn claim_value_parser_handles_numeric_boolean_sid_fqbn_and_octet() {
+        let int_values = (-5i64).to_le_bytes().to_vec();
+        assert_eq!(
+            parse_claim_values(
+                opensysview_proto::token_claim_type::INT64,
+                1,
+                &int_values
+            )
+            .unwrap(),
+            vec!["-5"]
+        );
+        let bool_values = 1u64.to_le_bytes().to_vec();
+        assert_eq!(
+            parse_claim_values(
+                opensysview_proto::token_claim_type::BOOLEAN,
+                1,
+                &bool_values
+            )
+            .unwrap(),
+            vec!["True"]
+        );
+        let sid = test_sid([0, 0, 0, 0, 0, 5], &[32, 544]);
+        let mut sid_value = (sid.len() as u32).to_le_bytes().to_vec();
+        sid_value.extend_from_slice(&sid);
+        assert_eq!(
+            parse_claim_values(
+                opensysview_proto::token_claim_type::SID,
+                1,
+                &sid_value
+            )
+            .unwrap(),
+            vec!["S-1-5-32-544"]
+        );
+        let mut octet_value = 3u32.to_le_bytes().to_vec();
+        octet_value.extend_from_slice(&[0xDE, 0xAD, 0xBE]);
+        assert_eq!(
+            parse_claim_values(
+                opensysview_proto::token_claim_type::OCTET_STRING,
+                1,
+                &octet_value
+            )
+            .unwrap(),
+            vec!["0xDEADBE"]
+        );
+        let mut fqbn_value = 0x0001_0002_0003_0004u64.to_le_bytes().to_vec();
+        let fqbn_name = "contoso.example";
+        fqbn_value.extend_from_slice(&claim_string_value(fqbn_name));
+        assert_eq!(
+            parse_claim_values(
+                opensysview_proto::token_claim_type::FQBN,
+                1,
+                &fqbn_value
+            )
+            .unwrap(),
+            vec![format!("Version 1.2.3.4: {fqbn_name}")]
+        );
+    }
+
+    #[test]
+    fn malformed_claim_payload_is_rejected() {
+        let mut payload = sample_token_payload();
+        let truncated = payload.len() - 1;
+        payload.truncate(truncated);
+        assert!(parse_kernel_token_payload(&payload).is_none());
+    }
+
+    #[test]
+    fn current_process_token_extensions_are_populated() {
+        let details =
+            query_scoped(process::id(), ProcessDetailsScope::SECURITY).expect("security details");
+        assert!(!details.security_app_container.is_empty());
+        assert!(!details.security_elevation_type.is_empty());
+        assert!(!details.security_linked_token.is_empty());
+        assert_eq!(details.claims.columns.len(), 5);
+        assert!(!details.groups.rows.is_empty());
+        assert!(!details.privileges.rows.is_empty());
     }
 
     #[test]
@@ -1263,6 +2561,42 @@ mod tests {
         assert_eq!(thread_state_text(5, 15), "Wait (WrQueue)");
         assert_eq!(thread_state_text(2, 0), "Running");
         assert_eq!(thread_state_text(1, 0), "Ready");
+    }
+
+    #[test]
+    fn handle_table_formats_type_name_handle_and_access() {
+        let entries = vec![
+            HandleEntry {
+                kind: "File".into(),
+                name: r"\Device\HarddiskVolume3\Windows\test.txt".into(),
+                name_known: true,
+                handle: 0x4C,
+                access: 0x001F_0003,
+                attributes: 0,
+                object: 0xFFFF_8000_1234_5678,
+            },
+            HandleEntry {
+                kind: "Event".into(),
+                name: String::new(),
+                name_known: false,
+                handle: 0x80,
+                access: 0x001F_0003,
+                attributes: 0x40,
+                object: 0xFFFF_8000_8765_4321,
+            },
+        ];
+        let (table, records) = build_handle_table(&entries);
+        assert_eq!(table.columns.len(), 5);
+        assert_eq!(table.row_keys, vec!["0".to_owned(), "1".to_owned()]);
+        assert_eq!(table.rows.len(), records.len());
+        assert_eq!(table.rows[0][0], "File");
+        assert_eq!(table.rows[0][1], entries[0].name);
+        assert_eq!(table.rows[0][2], "0x4C");
+        assert_eq!(table.rows[0][3], "0x1F0003");
+        assert_eq!(table.rows[0][4], "0xFFFF800012345678");
+        assert_eq!(table.rows[1][1], "");
+        assert!(!records[1].name_known);
+        assert_eq!(records[1].handle, 0x80);
     }
 
     #[test]

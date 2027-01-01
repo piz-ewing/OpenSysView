@@ -68,6 +68,24 @@ pub fn run_dialog() -> io::Result<()> {
     crate::windows::support::compat::undocumented_shell::run_dialog()
 }
 
+/// 显示原生提示框（用于没有主窗口的命令行动作）。
+pub fn show_message_box(title: &str, text: &str) {
+    show_message_box_with_icon(title, text, MB_ICONINFORMATION);
+}
+
+/// 显示原生错误提示框（用于没有主窗口的命令行动作）。
+pub fn show_error_message_box(title: &str, text: &str) {
+    show_message_box_with_icon(title, text, MB_ICONERROR);
+}
+
+fn show_message_box_with_icon(title: &str, text: &str, icon: u32) {
+    let title = wide(title);
+    let text = wide(text);
+    unsafe {
+        MessageBoxW(ptr::null_mut(), text.as_ptr(), title.as_ptr(), MB_OK | icon);
+    }
+}
+
 pub struct Restart {
     process: Handle,
     started: Instant,
@@ -320,6 +338,49 @@ fn interactive_shell_token() -> io::Result<Handle> {
 pub const RESTART_MARKER: &str = "--replace";
 /// 管理员/普通模式切换重启时携带上次所在功能页面的参数前缀。
 pub const NAV_ARG_PREFIX: &str = "--nav=";
+/// 提权重启后自动进入内核模式的参数前缀；值为 `defaults` 或 `configured`。
+pub const KERNEL_MODE_ARG_PREFIX: &str = "--kernel-mode=";
+
+/// 从启动参数恢复“提权重启后自动进入内核模式”的意图，返回是否使用默认驱动配置。
+pub fn parse_kernel_mode_restart_arg(args: &[String]) -> Option<bool> {
+    args.iter().find_map(|arg| {
+        let value = arg.strip_prefix(KERNEL_MODE_ARG_PREFIX)?;
+        match value {
+            "defaults" => Some(true),
+            "configured" => Some(false),
+            _ => None,
+        }
+    })
+}
+
+fn restart_args(
+    raw_args: impl IntoIterator<Item = std::ffi::OsString>,
+    navigation: Option<&str>,
+    enter_kernel_mode: Option<bool>,
+) -> Vec<String> {
+    let mut raw_args: Vec<std::ffi::OsString> = raw_args.into_iter().collect();
+    raw_args.retain(|arg| {
+        let text = arg.to_string_lossy();
+        text != RESTART_MARKER
+            && !text.starts_with(NAV_ARG_PREFIX)
+            && !text.starts_with(KERNEL_MODE_ARG_PREFIX)
+    });
+    let mut args: Vec<String> = raw_args.iter().map(|arg| quote(arg)).collect();
+    if let Some(navigation) = navigation {
+        let nav_arg = format!("{NAV_ARG_PREFIX}{navigation}");
+        args.push(quote(std::ffi::OsStr::new(&nav_arg)));
+    }
+    if let Some(use_defaults) = enter_kernel_mode {
+        let value = if use_defaults {
+            "defaults"
+        } else {
+            "configured"
+        };
+        args.push(format!("{KERNEL_MODE_ARG_PREFIX}{value}"));
+    }
+    args.push(RESTART_MARKER.to_owned());
+    args
+}
 
 impl Restart {
     pub fn start(as_admin: bool) -> io::Result<Self> {
@@ -327,19 +388,16 @@ impl Restart {
     }
 
     pub fn start_with_args(as_admin: bool, navigation: Option<&str>) -> io::Result<Self> {
+        Self::start_with_options(as_admin, navigation, None)
+    }
+
+    pub fn start_with_options(
+        as_admin: bool,
+        navigation: Option<&str>,
+        enter_kernel_mode: Option<bool>,
+    ) -> io::Result<Self> {
         let exe = env::current_exe()?;
-        let mut raw_args: Vec<std::ffi::OsString> = env::args_os().skip(1).collect();
-        raw_args.retain(|arg| {
-            let text = arg.to_string_lossy();
-            text != RESTART_MARKER && !text.starts_with(NAV_ARG_PREFIX)
-        });
-        let mut args: Vec<String> = raw_args.iter().map(|arg| quote(arg)).collect();
-        if let Some(navigation) = navigation {
-            let nav_arg = format!("{NAV_ARG_PREFIX}{navigation}");
-            args.push(quote(std::ffi::OsStr::new(&nav_arg)));
-        }
-        args.push(RESTART_MARKER.to_owned());
-        let params = args.join(" ");
+        let params = restart_args(env::args_os().skip(1), navigation, enter_kernel_mode).join(" ");
         let process = unsafe {
             if as_admin {
                 let exe_wide = wide(&exe);
@@ -1389,6 +1447,48 @@ mod tests {
         assert_eq!(program, r"C:\Program Files\Tool\app.exe");
         assert_eq!(args, r#"--flag "a b""#);
         assert!(split_command_line("   ").is_none());
+    }
+
+    #[test]
+    fn restart_args_replace_stale_markers_and_keep_kernel_mode_intent() {
+        let args = restart_args(
+            [
+                std::ffi::OsString::from("scan.exe"),
+                std::ffi::OsString::from(RESTART_MARKER),
+                std::ffi::OsString::from("--nav=old"),
+                std::ffi::OsString::from("--kernel-mode=configured"),
+            ],
+            Some("{\"page\":1}"),
+            Some(true),
+        );
+        assert_eq!(args[0], r#""scan.exe""#);
+        assert!(args.contains(&"--kernel-mode=defaults".to_owned()));
+        assert!(!args.contains(&"--kernel-mode=configured".to_owned()));
+        assert!(args.contains(&"--replace".to_owned()));
+        assert_eq!(args.iter().filter(|arg| *arg == "--replace").count(), 1);
+        assert!(
+            args.iter()
+                .any(|arg| arg.trim_matches('"').starts_with("--nav="))
+        );
+        let parsed = parse_kernel_mode_restart_arg(&args);
+        assert_eq!(parsed, Some(true));
+    }
+
+    #[test]
+    fn kernel_mode_restart_arg_parses_only_known_values() {
+        assert_eq!(
+            parse_kernel_mode_restart_arg(&["--kernel-mode=defaults".to_owned()]),
+            Some(true)
+        );
+        assert_eq!(
+            parse_kernel_mode_restart_arg(&["--kernel-mode=configured".to_owned()]),
+            Some(false)
+        );
+        assert_eq!(
+            parse_kernel_mode_restart_arg(&["--kernel-mode=unknown".to_owned()]),
+            None
+        );
+        assert_eq!(parse_kernel_mode_restart_arg(&[]), None);
     }
 
     #[test]

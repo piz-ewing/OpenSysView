@@ -30,8 +30,10 @@ use crate::windows::kernel::nt::NtDuplicateObject;
 pub struct HandleEntry {
     pub kind: String,
     pub name: String,
+    pub name_known: bool,
     pub handle: u64,
     pub access: u32,
+    pub attributes: u32,
     pub object: u64,
 }
 
@@ -159,7 +161,7 @@ pub(crate) fn query_object_type_entries() -> Result<Vec<ObjectTypeEntry>, Backen
     Ok(types)
 }
 
-fn query_object_types() -> HashMap<u16, String> {
+pub(crate) fn query_object_types() -> HashMap<u16, String> {
     match query_object_type_entries() {
         Ok(entries) => entries
             .into_iter()
@@ -435,6 +437,7 @@ pub fn list_process_handles(pid: u32) -> io::Result<Vec<HandleEntry>> {
             .cloned()
             .unwrap_or_default();
         let mut name = String::new();
+        let mut name_known = process.is_some();
         if let Some(process) = process.as_ref() {
             let mut duplicated: HANDLE = ptr::null_mut();
             let ok = unsafe {
@@ -450,6 +453,7 @@ pub fn list_process_handles(pid: u32) -> io::Result<Vec<HandleEntry>> {
             };
             if ok == 0 {
                 duplicate_failures += 1;
+                name_known = false;
             } else if let Ok(duplicate) = Handle::new(duplicated) {
                 if kind.is_empty() {
                     if let Some(found) = worker.query(duplicate, NameOp::TypeName, deadline) {
@@ -467,6 +471,7 @@ pub fn list_process_handles(pid: u32) -> io::Result<Vec<HandleEntry>> {
                 // If we did not hand the handle to the worker it was dropped here.
             } else {
                 duplicate_failures += 1;
+                name_known = false;
             }
         }
         if kind.is_empty() {
@@ -475,8 +480,10 @@ pub fn list_process_handles(pid: u32) -> io::Result<Vec<HandleEntry>> {
         result.push(HandleEntry {
             kind,
             name,
+            name_known,
             handle: handle_value,
             access: entry.granted_access,
+            attributes: entry.handle_attributes,
             object: entry.object as u64,
         });
     }
@@ -862,6 +869,180 @@ pub fn duplicate_handle(pid: u32, handle: u64) -> Result<Handle, BackendError> {
     }
 }
 
+fn duplicate_handle_with_access(
+    pid: u32,
+    handle: u64,
+    access: u32,
+) -> Result<Handle, BackendError> {
+    let process = open_dup_process(pid)?;
+    let mut duplicated: HANDLE = ptr::null_mut();
+    let ok = unsafe {
+        DuplicateHandle(
+            process.0,
+            handle as usize as HANDLE,
+            GetCurrentProcess(),
+            &mut duplicated,
+            access,
+            0,
+            0,
+        )
+    };
+    if ok == 0 {
+        Err(last_error())
+    } else {
+        Handle::new(duplicated).map_err(|error| BackendError::other(error.to_string()))
+    }
+}
+
+fn security_object_type(kind: &str) -> i32 {
+    use windows_sys::Win32::Security::Authorization::{
+        SE_FILE_OBJECT, SE_KERNEL_OBJECT, SE_REGISTRY_KEY,
+    };
+    let normalized = kind.trim().to_ascii_lowercase();
+    match normalized.as_str() {
+        "file" | "directory" => SE_FILE_OBJECT,
+        "key" | "registry" | "registrykey" => SE_REGISTRY_KEY,
+        _ => SE_KERNEL_OBJECT,
+    }
+}
+
+pub fn get_handle_security_sddl(
+    pid: u32,
+    handle: u64,
+    kind: &str,
+) -> Result<String, BackendError> {
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::Security::Authorization::{
+        ConvertSecurityDescriptorToStringSecurityDescriptorW, GetSecurityInfo, SDDL_REVISION_1,
+    };
+    use windows_sys::Win32::Security::{DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR};
+    const READ_CONTROL: u32 = 0x0002_0000;
+    const WRITE_DAC: u32 = 0x0004_0000;
+    let duplicate = duplicate_handle_with_access(pid, handle, READ_CONTROL | WRITE_DAC)?;
+    let object_type = security_object_type(kind);
+    let mut descriptor: PSECURITY_DESCRIPTOR = ptr::null_mut();
+    let status = unsafe {
+        GetSecurityInfo(
+            duplicate.0,
+            object_type,
+            DACL_SECURITY_INFORMATION,
+            ptr::null_mut(),
+            ptr::null_mut(),
+            ptr::null_mut(),
+            ptr::null_mut(),
+            &mut descriptor,
+        )
+    };
+    if status != 0 {
+        return Err(BackendError::from_raw_os_error(status as i32));
+    }
+    let _free_descriptor = std::mem::DropGuard::new(descriptor, |descriptor| {
+        if !descriptor.is_null() {
+            unsafe { LocalFree(descriptor as _) };
+        }
+    });
+    let mut text: windows_sys::core::PWSTR = ptr::null_mut();
+    let ok = unsafe {
+        ConvertSecurityDescriptorToStringSecurityDescriptorW(
+            descriptor,
+            SDDL_REVISION_1,
+            DACL_SECURITY_INFORMATION,
+            &mut text,
+            ptr::null_mut(),
+        )
+    };
+    if ok == 0 {
+        return Err(last_error());
+    }
+    let _free_text = std::mem::DropGuard::new(text, |text| {
+        if !text.is_null() {
+            unsafe { LocalFree(text as _) };
+        }
+    });
+    if text.is_null() {
+        return Err(BackendError::other("security descriptor has no SDDL"));
+    }
+    let mut len = 0usize;
+    while unsafe { *text.add(len) } != 0 {
+        len += 1;
+    }
+    Ok(String::from_utf16_lossy(unsafe {
+        std::slice::from_raw_parts(text, len)
+    }))
+}
+
+pub fn set_handle_security_sddl(
+    pid: u32,
+    handle: u64,
+    kind: &str,
+    sddl: &str,
+) -> Result<String, BackendError> {
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::Security::Authorization::{
+        ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1, SetSecurityInfo,
+    };
+    use windows_sys::Win32::Security::{
+        ACL, DACL_SECURITY_INFORMATION, GetSecurityDescriptorDacl, PSECURITY_DESCRIPTOR,
+    };
+    const READ_CONTROL: u32 = 0x0002_0000;
+    const WRITE_DAC: u32 = 0x0004_0000;
+    let sddl = sddl.trim();
+    if sddl.is_empty() {
+        return Err(BackendError::invalid_request("sddl"));
+    }
+    let wide_sddl = crate::windows::wide(sddl);
+    let mut descriptor: PSECURITY_DESCRIPTOR = ptr::null_mut();
+    let ok = unsafe {
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            wide_sddl.as_ptr(),
+            SDDL_REVISION_1,
+            &mut descriptor,
+            ptr::null_mut(),
+        )
+    };
+    if ok == 0 {
+        return Err(last_error());
+    }
+    let _free_descriptor = std::mem::DropGuard::new(descriptor, |descriptor| {
+        if !descriptor.is_null() {
+            unsafe { LocalFree(descriptor as _) };
+        }
+    });
+    let mut dacl_present = 0;
+    let mut dacl_defaulted = 0;
+    let mut dacl: *mut ACL = ptr::null_mut();
+    let ok = unsafe {
+        GetSecurityDescriptorDacl(
+            descriptor,
+            &mut dacl_present,
+            &mut dacl,
+            &mut dacl_defaulted,
+        )
+    };
+    if ok == 0 {
+        return Err(last_error());
+    }
+    if dacl_present == 0 {
+        return Err(BackendError::invalid_request("sddl_dacl"));
+    }
+    let duplicate = duplicate_handle_with_access(pid, handle, READ_CONTROL | WRITE_DAC)?;
+    let status = unsafe {
+        SetSecurityInfo(
+            duplicate.0,
+            security_object_type(kind),
+            DACL_SECURITY_INFORMATION,
+            ptr::null_mut(),
+            ptr::null_mut(),
+            dacl,
+            ptr::null_mut(),
+        )
+    };
+    if status != 0 {
+        return Err(BackendError::from_raw_os_error(status as i32));
+    }
+    get_handle_security_sddl(pid, handle, kind)
+}
+
 pub fn set_handle_access(pid: u32, handle: u64, access: u32) -> Result<u64, BackendError> {
     let process = open_dup_process(pid)?;
     let mut new_handle: HANDLE = ptr::null_mut();
@@ -1024,6 +1205,21 @@ mod tests {
         assert!(!other.is_null());
         close_handle(pid, other as usize as u64).expect("close handle");
         drop(current);
+    }
+
+    #[test]
+    fn reads_and_updates_object_security_sddl() {
+        use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_ALL_ACCESS};
+        let pid = std::process::id();
+        let raw = unsafe { OpenProcess(PROCESS_ALL_ACCESS, 0, pid) };
+        assert!(!raw.is_null());
+        let value = raw as usize as u64;
+        let sddl = get_handle_security_sddl(pid, value, "Process").expect("read security");
+        assert!(sddl.contains("D:"), "unexpected SDDL: {sddl}");
+        let updated = set_handle_security_sddl(pid, value, "Process", &sddl)
+            .expect("write security");
+        assert_eq!(updated, sddl);
+        close_handle(pid, value).expect("close process handle");
     }
 
     #[test]

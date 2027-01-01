@@ -34,6 +34,32 @@ pub fn window_process_id(hwnd: u64) -> Option<u32> {
     }
 }
 
+pub(crate) fn window_title_and_class(hwnd: u64) -> (String, String) {
+    if hwnd == 0 || unsafe { IsWindow(hwnd as HWND) } == 0 {
+        return (String::new(), String::new());
+    }
+    let target = hwnd as HWND;
+    let mut title_buf = [0u16; 512];
+    let title_len =
+        unsafe { GetWindowTextW(target, title_buf.as_mut_ptr(), title_buf.len() as i32) };
+    let title_len = (title_len.max(0) as usize).min(title_buf.len());
+    let title = if title_len > 0 {
+        String::from_utf16_lossy(&title_buf[..title_len])
+    } else {
+        String::new()
+    };
+    let mut class_buf = [0u16; 256];
+    let class_len =
+        unsafe { GetClassNameW(target, class_buf.as_mut_ptr(), class_buf.len() as i32) };
+    let class_len = (class_len.max(0) as usize).min(class_buf.len());
+    let class = if class_len > 0 {
+        String::from_utf16_lossy(&class_buf[..class_len])
+    } else {
+        String::new()
+    };
+    (title, class)
+}
+
 pub(crate) fn window_proc(hwnd: HWND) -> u64 {
     let proc = unsafe { GetWindowLongPtrW(hwnd, GWLP_WNDPROC) } as usize as u64;
     if proc != 0 {

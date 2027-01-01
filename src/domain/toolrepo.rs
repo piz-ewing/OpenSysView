@@ -69,7 +69,24 @@ impl ToolRepo {
 
     pub fn load(manifest: &std::path::Path) -> Option<Self> {
         let text = std::fs::read_to_string(manifest).ok()?;
-        serde_json::from_str(&text).ok()
+        let mut repo: Self = serde_json::from_str(&text).ok()?;
+        repo.reconcile();
+        Some(repo)
+    }
+
+    /// Normalizes a loaded repository and restores embedded aliases missing from older manifests.
+    pub(crate) fn reconcile(&mut self) {
+        self.fix_shared_icons();
+        let embedded = Self::embedded();
+        for entry in &embedded.tools {
+            if !self
+                .tools
+                .iter()
+                .any(|existing| existing.name.eq_ignore_ascii_case(&entry.name))
+            {
+                self.tools.push(entry.clone());
+            }
+        }
     }
 
     fn fix_shared_icons(&mut self) {
@@ -86,5 +103,43 @@ impl ToolRepo {
                 entry.icon = shared_processhacker_icon.clone();
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn embedded_repo_contains_x64dbg_and_ida_64bit_entries() {
+        let repo = ToolRepo::embedded();
+        let x64dbg = repo
+            .tools
+            .iter()
+            .find(|entry| entry.name == "x64dbg64")
+            .expect("x64dbg64 entry");
+        assert_eq!(x64dbg.exec, "x64dbg/x64/x64dbg.exe");
+        assert_eq!(x64dbg.uri, "x64dbg.zip");
+        let ida = repo
+            .tools
+            .iter()
+            .find(|entry| entry.name == "ida64")
+            .expect("ida64 entry");
+        assert_eq!(ida.exec, "IDA/ida64.exe");
+        assert_eq!(ida.uri, "IDA.zip");
+    }
+
+    #[test]
+    fn load_restores_missing_embedded_entries_from_older_manifests() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let manifest = dir.path().join("toolrepo.json");
+        std::fs::write(
+            &manifest,
+            r#"{"release":"old","tools":[{"type":0,"name":"x64dbg32","exec":"x64dbg/x32/x32dbg.exe","uri":"x64dbg.zip"}]}"#,
+        )
+        .expect("write manifest");
+        let repo = ToolRepo::load(&manifest).expect("load manifest");
+        assert!(repo.tools.iter().any(|entry| entry.name == "x64dbg64"));
+        assert!(repo.tools.iter().any(|entry| entry.name == "ida64"));
     }
 }

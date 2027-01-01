@@ -753,7 +753,7 @@ fn restore_defender_policy_values() -> Result<(), BackendError> {
 }
 
 fn set_defender_block_rules(enabled: bool) -> Result<(), BackendError> {
-    crate::windows::kernel::driver_control::call_driver(|driver| {
+    crate::windows::kernel::driver_control::with_driver(|driver| {
         driver.set_defender_block_rules(enabled)
     })
     .map_err(|error| BackendError::other(error.to_string()))

@@ -1,4 +1,4 @@
-//! 主窗口消息子类化：托盘图标、右键托盘菜单，以及单实例/右键菜单转发。
+//! 主窗口消息子类化：托盘图标与右键托盘菜单。
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -9,28 +9,24 @@ use std::sync::atomic::{AtomicIsize, Ordering};
 use crate::services::background::Wake;
 
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
-use windows_sys::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Shell::{
     NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CallWindowProcW, ChangeWindowMessageFilterEx, CreatePopupMenu, DefWindowProcW,
-    DestroyMenu, GWLP_WNDPROC, GetCursorPos, LoadIconW, MF_SEPARATOR, MF_STRING, MSGFLT_ALLOW,
-    PostMessageW, RegisterWindowMessageW, SMTO_ABORTIFHUNG, SendMessageTimeoutW,
+    AppendMenuW, CallWindowProcW, CreatePopupMenu, DefWindowProcW, DestroyMenu, GWLP_WNDPROC,
+    GetCursorPos, LoadIconW, MF_SEPARATOR, MF_STRING, PostMessageW, RegisterWindowMessageW,
     SetForegroundWindow, SetWindowLongPtrW, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu,
-    WM_CONTEXTMENU, WM_COPYDATA, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WNDPROC,
+    WM_CONTEXTMENU, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WNDPROC,
 };
 
 const TRAY_ID: u32 = 1;
 const TRAY_CALLBACK: u32 = 0x8000 + 0x23;
-const COPYDATA_MAGIC: usize = 0x434c_4f53;
 
 #[derive(Clone, Debug)]
 pub enum AppMessage {
     ShowMain,
     Exit,
-    CommandLine(Vec<String>),
 }
 
 thread_local! {
@@ -44,14 +40,6 @@ thread_local! {
 }
 
 static PREVIOUS_WNDPROC: AtomicIsize = AtomicIsize::new(0);
-
-fn activation_message() -> u32 {
-    static MESSAGE: OnceLock<u32> = OnceLock::new();
-    *MESSAGE.get_or_init(|| {
-        let name = super::super::wide("OpenSysView.ShowMainWindow");
-        unsafe { RegisterWindowMessageW(name.as_ptr()) }
-    })
-}
 
 fn taskbar_created_message() -> u32 {
     static MESSAGE: OnceLock<u32> = OnceLock::new();
@@ -168,9 +156,6 @@ pub fn install(hwnd: isize, wake: Option<Wake>) {
     }
     let handle = hwnd as HWND;
     unsafe {
-        for message in [activation_message(), taskbar_created_message(), WM_COPYDATA] {
-            let _ = ChangeWindowMessageFilterEx(handle, message, MSGFLT_ALLOW, ptr::null_mut());
-        }
         let previous = SetWindowLongPtrW(
             handle,
             GWLP_WNDPROC,
@@ -199,69 +184,6 @@ pub fn set_tray_visible(visible: bool) {
 
 pub fn take_messages() -> Vec<AppMessage> {
     PENDING.with(|queue| queue.borrow_mut().drain(..).collect())
-}
-
-/// 通知已有实例显示主窗口。
-pub fn post_show(hwnd: isize) -> bool {
-    if hwnd == 0 {
-        return false;
-    }
-    unsafe { PostMessageW(hwnd as HWND, activation_message(), 0, 0) != 0 }
-}
-
-/// 通过 WM_COPYDATA 把命令行参数发送给已有实例。
-pub fn send_command_line(hwnd: isize, args: &[String]) -> bool {
-    if hwnd == 0 {
-        return false;
-    }
-    let mut data: Vec<u16> = Vec::new();
-    for (index, arg) in args.iter().enumerate() {
-        if index > 0 {
-            data.push(0);
-        }
-        data.extend(arg.encode_utf16());
-    }
-    let mut payload = COPYDATASTRUCT {
-        dwData: COPYDATA_MAGIC,
-        cbData: (data.len() * std::mem::size_of::<u16>()) as u32,
-        lpData: if data.is_empty() {
-            ptr::null_mut()
-        } else {
-            data.as_mut_ptr().cast()
-        },
-    };
-    let mut result = 0usize;
-    let ok = unsafe {
-        SendMessageTimeoutW(
-            hwnd as HWND,
-            WM_COPYDATA,
-            0,
-            &mut payload as *mut _ as LPARAM,
-            SMTO_ABORTIFHUNG,
-            2000,
-            &mut result,
-        )
-    };
-    ok != 0
-}
-
-fn decode_command_line(lparam: LPARAM) -> Option<Vec<String>> {
-    if lparam == 0 {
-        return None;
-    }
-    let payload = unsafe { &*(lparam as *const COPYDATASTRUCT) };
-    if payload.dwData != COPYDATA_MAGIC || payload.lpData.is_null() || payload.cbData == 0 {
-        return None;
-    }
-    let units = payload.cbData as usize / std::mem::size_of::<u16>();
-    let slice = unsafe { std::slice::from_raw_parts(payload.lpData as *const u16, units) };
-    let text = String::from_utf16_lossy(slice);
-    Some(
-        text.split('\0')
-            .filter(|part| !part.is_empty())
-            .map(str::to_owned)
-            .collect(),
-    )
 }
 
 fn show_tray_menu(hwnd: HWND) {
@@ -303,10 +225,6 @@ unsafe extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    if message == activation_message() {
-        push_message(AppMessage::ShowMain);
-        return 0;
-    }
     if message == taskbar_created_message() {
         TRAY_ADDED.with(|slot| slot.set(false));
         if TRAY_WANTED.with(Cell::get) {
@@ -324,12 +242,6 @@ unsafe extern "system" fn window_proc(
             _ => {}
         }
         return 0;
-    }
-    if message == WM_COPYDATA
-        && let Some(args) = decode_command_line(lparam)
-    {
-        push_message(AppMessage::CommandLine(args));
-        return 1;
     }
     let previous = PREVIOUS_WNDPROC.load(Ordering::Acquire);
     if previous != 0 {

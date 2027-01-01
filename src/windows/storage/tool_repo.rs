@@ -327,11 +327,12 @@ pub fn sync_tool_repo(repo_dir: &str, progress: &Arc<ToolProgress>) -> Result<To
     let temp = download_to_temp(TOOLREPO_MANIFEST_URL, progress)?;
     let text = std::fs::read_to_string(temp.path())
         .map_err(|error| AppError::io("read toolrepo.json", error))?;
-    let repo: ToolRepo = serde_json::from_str(&text).map_err(|error| {
+    let mut repo: ToolRepo = serde_json::from_str(&text).map_err(|error| {
         AppError::Backend(BackendError::Parse(format!(
             "parse toolrepo.json failed: {error}"
         )))
     })?;
+    repo.reconcile();
     let root = repo_root(repo_dir);
     std::fs::create_dir_all(&root).map_err(|error| AppError::io("tool repository", error))?;
     let mut manifest_temp = tempfile::NamedTempFile::new_in(&root)

@@ -240,7 +240,7 @@ pub(crate) fn parse_mem_target(target: &str) -> Option<(u32, u64, usize)> {
     };
     let base = parse_hex(parts.next()?)?;
     let size = parse_hex(parts.next()?)? as usize;
-    if pid == 0 || base == 0 || size == 0 {
+    if base == 0 || size == 0 || (pid == 0 && base < 0xFFFF_8000_0000_0000) {
         return None;
     }
     Some((pid, base, size))
@@ -1850,6 +1850,10 @@ mod tests {
             Some((1234, 0x140000000, 0x1000))
         );
         assert_eq!(parse_mem_target("mem://0:0x140000000:0x1000"), None);
+        assert_eq!(
+            parse_mem_target("mem://0:0xFFFFF80000000000:0x1000"),
+            Some((0, 0xFFFF_F800_0000_0000, 0x1000))
+        );
         assert_eq!(parse_mem_target("C:\\Windows\\notepad.exe"), None);
         let base = unsafe {
             windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null())
