@@ -1,3 +1,10 @@
 /target
+/crates/proto/target
+/crates/proto/Cargo.lock
+/driver/target
+/tools/kernel-offsets/target
+/dist
 /__pycache__/
+/scripts/regression/__pycache__/
+/scripts/regression/config.local.json
 dev

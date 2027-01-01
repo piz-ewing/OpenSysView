@@ -2,7 +2,7 @@ param(
     [ValidateSet('debug', 'release')]
     [string]$Profile = 'release',
 
-    [ValidateRange(0, 5)]
+    [ValidateRange(0, 6)]
     [int]$ThemeStyle = 5,
 
     [ValidateRange(0,3)]

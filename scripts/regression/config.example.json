@@ -1,0 +1,15 @@
+{
+  "mcp_url": "http://<vm-address>:15334/mcp",
+  "mcp_token": "<bearer-token>",
+  "vmx": "C:\\VMs\\TestVM\\TestVM.vmx",
+  "vmrun": "",
+  "vm_encryption_password": "",
+  "guest_user": "Administrator",
+  "guest_password": "<guest-password>",
+  "install_dir": "C:\\path\\to\\driver-tools",
+  "driver_install_command": "",
+  "driver_restore_command": "",
+  "wdk_root": "C:\\path\\to\\wdk-content\\c",
+  "snapshot": "",
+  "timeout": 180
+}
