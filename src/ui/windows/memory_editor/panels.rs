@@ -560,6 +560,26 @@ mod tests {
     }
 
     #[test]
+    fn memory_backend_follows_shared_view_physical_toggle() {
+        let mut state = MemRwState::default();
+        assert_eq!(
+            super::memory_backend(&state, 4).mode(),
+            crate::windows::memory::memory_backend::MemoryMode::System
+        );
+        state.physical_mode = true;
+        assert_eq!(
+            super::memory_backend(&state, 4).mode(),
+            crate::windows::memory::memory_backend::MemoryMode::Physical
+        );
+        state.physical_mode = false;
+        state.kernel_address = true;
+        assert_eq!(
+            super::memory_backend(&state, 0).mode(),
+            crate::windows::memory::memory_backend::MemoryMode::System
+        );
+    }
+
+    #[test]
     fn checked_items_render_as_native_toggle_state() {
         let mut state = MemRwState::default();
         state.view = 0;

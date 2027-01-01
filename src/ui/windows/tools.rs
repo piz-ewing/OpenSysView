@@ -47,7 +47,7 @@ pub struct FilterRulesState {
     pub value: String,
     pub selected: Option<usize>,
     pub rules: Vec<crate::app::MonitorRule>,
-    pub dirty: bool,
+    applied_rules: Vec<crate::app::MonitorRule>,
     pub focus_requested: bool,
 }
 
@@ -60,10 +60,18 @@ impl FilterRulesState {
             action: 0,
             value: String::new(),
             selected: None,
+            applied_rules: rules.clone(),
             rules,
-            dirty: false,
             focus_requested: false,
         }
+    }
+
+    pub fn is_dirty(&self) -> bool {
+        self.rules != self.applied_rules
+    }
+
+    pub fn mark_applied(&mut self) {
+        self.applied_rules.clone_from(&self.rules);
     }
 }
 

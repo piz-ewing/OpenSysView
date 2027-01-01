@@ -111,7 +111,7 @@ impl App {
             OneShotPoll::Ready(outcome) => self.finish_collect_outcome(outcome),
             OneShotPoll::Failed => {
                 log::warn!("系统检测数据收集失败");
-                self.toast = Some(ToastMessage::error(t!("collection_failed").to_string()));
+                self.notify_toast(Some(ToastMessage::error(t!("collection_failed").to_string())));
             }
             OneShotPoll::Pending => {}
         }
@@ -122,9 +122,9 @@ impl App {
         self.collect_total = self.collect_results.len();
         self.collect_done = self.collect_results.len();
         self.collect_outcome = Some(outcome);
-        self.toast = Some(ToastMessage::info(
+        self.notify_toast(Some(ToastMessage::info(
             t!("data_collection_finished").to_string(),
-        ));
+        )));
     }
 
     fn collect_pane(&mut self, ui: &mut Ui<'_>) {
@@ -272,8 +272,7 @@ impl App {
                 if let Some(kind) = export_request {
                     if self.collect_outcome.is_none() {
                         log::warn!("请先开始收集");
-                        self.toast =
-                            Some(ToastMessage::warn(t!("start_collection_first").to_string()));
+                        self.notify_toast(Some(ToastMessage::warn(t!("start_collection_first").to_string())));
                     } else {
                         self.collect_export_kind = Some(kind.to_owned());
                         let stamp = system::timestamp();
@@ -347,7 +346,7 @@ impl App {
                     self.collect_results = Arc::new(rows);
                 }
                 log::info!("已停止系统检测数据收集");
-                self.toast = Some(ToastMessage::info(t!("collection_stopped").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("collection_stopped").to_string())));
             }
         }
         if start {
@@ -373,9 +372,9 @@ impl App {
                 .collect();
             if selected.is_empty() {
                 log::warn!("请先勾选要收集的数据类别");
-                self.toast = Some(ToastMessage::warn(
+                self.notify_toast(Some(ToastMessage::warn(
                     t!("select_data_categories_first").to_string(),
-                ));
+                )));
             } else if self.collect_job.is_some() {
                 log::info!("系统检测数据收集已在进行中");
             } else {
@@ -405,7 +404,7 @@ impl App {
                     }),
                 };
                 let _ = self.execute_user(Ok(request));
-                self.toast = Some(ToastMessage::info(t!("collecting_data").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("collecting_data").to_string())));
             }
         }
     }
@@ -419,7 +418,7 @@ impl App {
             },
             None => {
                 log::warn!("请先开始收集");
-                self.toast = Some(ToastMessage::warn(t!("start_collection_first").to_string()));
+                self.notify_toast(Some(ToastMessage::warn(t!("start_collection_first").to_string())));
                 return;
             }
         };

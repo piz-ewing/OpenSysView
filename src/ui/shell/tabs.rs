@@ -292,8 +292,16 @@ fn classic_tabs_inner(
                     .items_center()
                     .rounded_tl(spec.radius)
                     .rounded_tr(spec.radius)
-                    .border(1.0, border)
-                    .bg(bg);
+                    .border(1.0, border);
+                if selected {
+                    if let Some(gradient) = theme::tabs_active_gradient() {
+                        style = style.bg_gradient(gradient);
+                    } else {
+                        style = style.bg(bg);
+                    }
+                } else {
+                    style = style.bg(bg);
+                }
                 if selected && spec.shadow_alpha > 0.0 {
                     style = style.shadow(6.0, 1.0, spec.active_text.alpha(spec.shadow_alpha));
                 }

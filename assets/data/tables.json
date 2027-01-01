@@ -211,30 +211,18 @@
   "hotkeys": {
     "menu": "k_hotkey",
     "iconCol": 0,
-    "rowIcons": {
-      "0": "../assets/icons/procs/csrss.png",
-      "1": "../assets/icons/procs/explorer.png",
-      "2": "../assets/icons/procs/csrss.png",
-      "3": "../assets/icons/procs/searchhost.png",
-      "4": "../assets/icons/procs/svchost.png",
-      "5": "../assets/icons/procs/msedge.png",
-      "6": "../assets/icon.ico",
-      "7": "../assets/icon.ico",
-      "8": "../assets/icons/procs/runtimebroker.png",
-      "9": "../assets/icons/procs/app.png",
-      "10": "../assets/icons/procs/app.png",
-      "11": "../assets/icons/procs/app.png",
-      "12": "../assets/icons/procs/svchost.png",
-      "13": "../assets/icons/procs/chsime.png"
-    },
     "cols": [
       {
         "t": "名称",
         "w": 130
       },
       {
-        "t": "进程ID,线程ID",
-        "w": 100
+        "t": "进程ID",
+        "w": 80
+      },
+      {
+        "t": "线程ID",
+        "w": 80
       },
       {
         "t": "热键",
@@ -270,9 +258,11 @@
       }
     ],
     "monoCols": [
-      5,
+      1,
+      2,
       6,
-      7
+      7,
+      8
     ],
     "rows": []
   },
@@ -331,6 +321,46 @@
     ],
     "monoCols": [
       2
+    ],
+    "rows": []
+  },
+  "kernelHandles": {
+    "menu": "",
+    "cols": [
+      {
+        "t": "PID",
+        "w": 60
+      },
+      {
+        "t": "进程",
+        "w": 160
+      },
+      {
+        "t": "句柄",
+        "w": 100
+      },
+      {
+        "t": "类型",
+        "w": 140
+      },
+      {
+        "t": "访问权",
+        "w": 110
+      },
+      {
+        "t": "属性",
+        "w": 80
+      },
+      {
+        "t": "对象地址",
+        "w": 150
+      }
+    ],
+    "monoCols": [
+      2,
+      4,
+      5,
+      6
     ],
     "rows": []
   },
@@ -3671,6 +3701,49 @@
     ],
     "rows": []
   },
+  "minifilterOps": {
+    "menu": "k_minifilterOps",
+    "cols": [
+      {
+        "t": "名称",
+        "w": 190
+      },
+      {
+        "t": "操作",
+        "w": 170
+      },
+      {
+        "t": "PreOperation",
+        "w": 150
+      },
+      {
+        "t": "PostOperation",
+        "w": 150
+      },
+      {
+        "t": "驱动路径",
+        "w": 300
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 230
+      },
+      {
+        "t": "FLT_FILTER",
+        "w": 150
+      }
+    ],
+    "monoCols": [
+      2,
+      3,
+      7
+    ],
+    "rows": []
+  },
   "notifyTimers": {
     "menu": "k_timer",
     "cols": [
@@ -4560,6 +4633,10 @@
       {
         "t": "符号",
         "w": 230
+      },
+      {
+        "t": "状态",
+        "w": 80
       }
     ],
     "monoCols": [
@@ -4792,7 +4869,11 @@
         "t": "符号",
         "w": 230
       }
-    ],
+    ,
+      {
+        "t": "绕过",
+        "w": 90
+      }],
     "monoCols": [
       1,
       2,
@@ -5775,6 +5856,68 @@
         "t": "插件路径",
         "w": 420
       }
+    ],
+    "rows": []
+  },
+  "objectCallbacks": {
+    "menu": "k_objcallback",
+    "cols": [
+      {
+        "t": "对象类型",
+        "w": 100
+      },
+      {
+        "t": "操作",
+        "w": 130
+      },
+      {
+        "t": "状态",
+        "w": 80
+      },
+      {
+        "t": "PreOperation",
+        "w": 150
+      },
+      {
+        "t": "PostOperation",
+        "w": 150
+      },
+      {
+        "t": "Registration",
+        "w": 150
+      },
+      {
+        "t": "Entry",
+        "w": 150
+      },
+      {
+        "t": "Altitude",
+        "w": 90
+      },
+      {
+        "t": "Context",
+        "w": 150
+      },
+      {
+        "t": "路径",
+        "w": 300
+      },
+      {
+        "t": "公司",
+        "w": 140
+      },
+      {
+        "t": "描述",
+        "w": 230
+      }
+    ],
+    "monoCols": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
     ],
     "rows": []
   }

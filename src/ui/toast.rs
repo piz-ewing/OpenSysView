@@ -35,4 +35,18 @@ impl ToastMessage {
             level: ToastLevel::Error,
         }
     }
+
+    pub fn from_error(error: &crate::application::error::AppError) -> Self {
+        use crate::application::presenter::ToastLevel as PresentedLevel;
+        let presented = crate::application::presenter::toast(error);
+        let level = match presented.level {
+            PresentedLevel::Info => ToastLevel::Info,
+            PresentedLevel::Warn => ToastLevel::Warn,
+            PresentedLevel::Error => ToastLevel::Error,
+        };
+        Self {
+            text: presented.text,
+            level,
+        }
+    }
 }

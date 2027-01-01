@@ -103,9 +103,9 @@ impl App {
                 .ghost()
                 .clicked()
             {
-                self.toast = Some(ToastMessage::info(
+                self.notify_toast(Some(ToastMessage::info(
                     t!("code_page_identifiers_hint").to_string(),
-                ));
+                )));
             }
         });
         ui.row().w_fill().gap(8).items_start().children(|ui| {
@@ -237,9 +237,9 @@ impl App {
                 };
                 let v = self.cp_codepage.trim().to_owned();
                 if let Some(name) = map(&v) {
-                    self.toast = Some(ToastMessage::info(
+                    self.notify_toast(Some(ToastMessage::info(
                         t!("code_page_result", value = v, name = name).to_string(),
-                    ));
+                    )));
                 }
             }
         });

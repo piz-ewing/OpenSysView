@@ -4,11 +4,11 @@
 # 修改默认值方案时递增 version，便于追踪默认值方案版本。
 
 # 集中默认值版本。
-version = 2
+version = 8
 
 # 外观默认值：配色、字体与窗口透明度。
 [appearance]
-# 0 = 冷月, 1 = 工装, 2 = 经典, 3 = 极客, 4 = 圣诞, 5 = 中国红
+# 0 = 冷月, 1 = 工装, 2 = 经典, 3 = 极客, 4 = 圣诞, 5 = 中国红, 6 = 元旦
 theme_style = 0
 # 界面缩放档位。
 appearance_scale = 0
@@ -102,6 +102,59 @@ run_admin = false
 single_instance = false
 # 默认进入内核模式（当前预留）。
 default_kernel_mode = false
+# 驱动加载方式：0=标准加载，1=命令行加载。两种方式共用驱动路径和服务名。
+driver_load_mode = 0
+# 是否使用自定义驱动文件路径；关闭时使用程序目录下的 OpenSysView.sys。
+standard_driver_use_custom_path = false
+# 驱动文件路径。
+standard_driver_file = ""
+# 驱动服务名；为空时使用驱动文件名。
+standard_driver_service = "OpenSysView"
+# 命令行加载脚本，可用 {name} 代表服务名，{sys} 代表驱动路径。
+command_load_script = '''
+@echo off
+kdu.exe -dse 0
+if not "%errorlevel%"=="1" exit /b 1
+sc create {name} type= kernel binPath= "{sys}" >nul 2>&1
+sc config {name} binPath= "{sys}" >nul 2>&1
+sc start {name}
+set "RET=%errorlevel%"
+kdu.exe -dse 6
+exit /b %RET%
+'''
+# 命令行卸载脚本，可用 {name} 代表服务名；所有变量均加引号，仅供显式启用命令行加载时配套使用。
+command_unload_script = '''
+@echo off
+sc query "{name}" >nul 2>&1
+if "%errorlevel%"=="1060" exit /b 0
+sc stop "{name}" >nul 2>&1
+set "STOP_RC=%errorlevel%"
+if "%STOP_RC%"=="1060" exit /b 0
+if not "%STOP_RC%"=="0" if not "%STOP_RC%"=="1062" exit /b %STOP_RC%
+set /a TRIES=0
+:wait_stop
+sc query "{name}" 2>nul | findstr /i "STOPPED" >nul
+if not errorlevel 1 goto do_delete
+sc query "{name}" >nul 2>&1
+if "%errorlevel%"=="1060" exit /b 0
+set /a TRIES+=1
+if %TRIES% GEQ 20 exit /b 1
+ping -n 2 127.0.0.1 >nul
+goto wait_stop
+:do_delete
+set /a DEL_TRIES=0
+:delete_service
+sc delete "{name}" >nul 2>&1
+set "DEL_RC=%errorlevel%"
+if "%DEL_RC%"=="0" exit /b 0
+if "%DEL_RC%"=="1060" exit /b 0
+set /a DEL_TRIES+=1
+if %DEL_TRIES% GEQ 5 exit /b %DEL_RC%
+ping -n 2 127.0.0.1 >nul
+goto delete_service
+'''
+# 命令行加载安全须知；默认不勾选，未确认前不允许执行命令行加载脚本。
+command_load_safety_acknowledged = false
 # 控制台窗口浮动显示。
 console_float = true
 # 调试模式：空白处右键继续向下传递，并绕过动作参数预检查。
@@ -136,6 +189,8 @@ mcp_addr = "127.0.0.1"
 mcp_port = "15334"
 # 是否允许 MCP 监听非回环地址。
 mcp_allow_remote = false
+# 是否允许危险的写入类操作（内核内存写/强制删除/缓存清理等；仅建议隔离虚拟机开启）。
+mcp_allow_dangerous_writes = false
 # 可选：禁用个别 MCP 工具名。
 mcp_disabled_tools = []
 # MCP 认证 token（首次使用时生成，明文保存）。

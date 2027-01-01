@@ -7,7 +7,7 @@ use crate::messages::tr;
 use crate::ui::controls::menu;
 use crate::ui::toast::ToastMessage;
 use crate::ui::windows::{EtwEventDetailState, FilterRulesKind, FilterRulesState, WindowKind};
-use crate::windows::kernel::driver_control::{KernelTable, call_driver};
+use crate::windows::kernel::driver_control::KernelTable;
 use crate::windows::kernel::etw_monitor::{EtwCategory, EtwFilterRule, EtwMonitorStatus};
 use cpui::t;
 use cpui::{Style, Ui};
@@ -452,7 +452,184 @@ impl App {
             self.start_etw_monitor();
             return;
         }
-        self.load_monitor(index, true);
+        self.start_kernel_event_session(index);
+    }
+
+    pub(crate) fn stop_kernel_event_session(&mut self, index: usize) {
+        if self
+            .k_event_session
+            .as_ref()
+            .is_some_and(|session| session.kind == index)
+        {
+            self.k_event_session = None;
+        }
+        self.k_mon_running[index] = false;
+    }
+
+    pub(crate) fn start_kernel_event_session(&mut self, index: usize) {
+        if index != 1 && index != 2 {
+            return;
+        }
+        self.stop_kernel_event_session(index);
+        let rules = if index == 2 {
+            match crate::windows::kernel::kernel_monitor::compile_intercept_rules(
+                &self.k_int_rules,
+            ) {
+                Ok(rules) => Some(rules),
+                Err(error) => {
+                    log::warn!("intercept rules compile failed: {error}");
+                    self.notify_toast(Some(ToastMessage::error(format!(
+                        "{}: {error}",
+                        t!("system_intercept")
+                    ))));
+                    return;
+                }
+            }
+        } else {
+            None
+        };
+        let flags = crate::windows::kernel::kernel_monitor::monitor_all_flags();
+        match crate::windows::kernel::kernel_monitor::start(index, rules, flags) {
+            Ok(session) => {
+                self.k_event_session = Some(session);
+                self.k_event_dropped = 0;
+                self.k_event_coalesced = 0;
+                self.k_mon_running[index] = true;
+                self.clear_monitor_table(index);
+            }
+            Err(error) => {
+                log::warn!("start kernel event monitor failed: {error}");
+                let prefix = if index == 1 {
+                    t!("callback_monitor")
+                } else {
+                    t!("system_intercept")
+                };
+                self.notify_toast(Some(ToastMessage::error(format!("{prefix}: {error}"))));
+            }
+        }
+    }
+
+    pub(crate) fn poll_kernel_event_session(&mut self) {
+        let Some(session) = self.k_event_session.as_ref() else {
+            return;
+        };
+        let kind = session.kind;
+        let mut batches = Vec::new();
+        let mut error = None;
+        let mut disconnected = false;
+        loop {
+            match session.try_recv() {
+                Ok(Ok(batch)) => batches.push(batch),
+                Ok(Err(err)) => {
+                    error = Some(err);
+                    break;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    disconnected = true;
+                    break;
+                }
+            }
+        }
+        if let Some(err) = error {
+            log::warn!("kernel event monitor stopped: {err}");
+            let prefix = if kind == 1 {
+                t!("callback_monitor")
+            } else {
+                t!("system_intercept")
+            };
+            self.notify_toast(Some(ToastMessage::error(format!("{prefix}: {err}"))));
+            self.k_event_session = None;
+            self.k_mon_running[kind] = false;
+        } else if disconnected {
+            self.k_event_session = None;
+            self.k_mon_running[kind] = false;
+        }
+        if batches.is_empty() {
+            return;
+        }
+        let table_key = if kind == 1 {
+            "monCallback"
+        } else {
+            "monIntercept"
+        };
+        let timestamp = crate::windows::kernel::etw_monitor::current_time_text();
+        let mut new_rows = Vec::new();
+        for batch in batches {
+            if batch.dropped_count > self.k_event_dropped {
+                self.k_event_dropped = batch.dropped_count;
+                log::warn!(
+                    "kernel event monitor dropped events total={}",
+                    batch.dropped_count
+                );
+            }
+            if batch.coalesced_count > self.k_event_coalesced {
+                self.k_event_coalesced = batch.coalesced_count;
+            }
+            for event in batch.events {
+                let domain = match event.domain {
+                    opensysview_proto::rule_domain::FILE_CREATE
+                    | opensysview_proto::rule_domain::FILE_SET_INFO
+                    | opensysview_proto::rule_domain::FILE_READ => t!("file").to_string(),
+                    opensysview_proto::rule_domain::PROCESS_CREATE
+                    | opensysview_proto::rule_domain::IMAGE_LOAD => t!("process").to_string(),
+                    opensysview_proto::rule_domain::REGISTRY => t!("registry").to_string(),
+                    opensysview_proto::rule_domain::HANDLE => t!("object").to_string(),
+                    opensysview_proto::rule_domain::NETWORK => t!("network").to_string(),
+                    _ => "?".to_string(),
+                };
+                let detail = if event.detail.is_empty() {
+                    format!(
+                        "tid={} rule={} access=0x{:X} dropped={} coalesced={}",
+                        event.tid,
+                        event.rule_id,
+                        event.access,
+                        self.k_event_dropped,
+                        self.k_event_coalesced
+                    )
+                } else {
+                    format!(
+                        "{} tid={} rule={} access=0x{:X} dropped={} coalesced={}",
+                        event.detail,
+                        event.tid,
+                        event.rule_id,
+                        event.access,
+                        self.k_event_dropped,
+                        self.k_event_coalesced
+                    )
+                };
+                new_rows.push(vec![
+                    timestamp.clone(),
+                    domain,
+                    event.pid.to_string(),
+                    format!(
+                        "{} / {}",
+                        crate::windows::kernel::kernel_monitor::event_domain_label(event.domain),
+                        crate::windows::kernel::kernel_monitor::event_decision_label(
+                            event.decision
+                        )
+                    ),
+                    event.path,
+                    crate::windows::kernel::kernel_monitor::event_decision_label(event.decision)
+                        .to_string(),
+                    detail,
+                ]);
+            }
+        }
+        if new_rows.is_empty() {
+            return;
+        }
+        if let Some(def) = self.data.table_mut(table_key) {
+            def.rows.extend(new_rows);
+            const MAX_MONITOR_ROWS: usize = 4096;
+            if def.rows.len() > MAX_MONITOR_ROWS {
+                let excess = def.rows.len() - MAX_MONITOR_ROWS;
+                def.rows.drain(..excess);
+            }
+            def.row_keys.clear();
+            def.row_class = None;
+            def.row_icons = serde_json::Value::Null;
+        }
     }
 
     pub(crate) fn refresh_monitor(&mut self, index: usize) {
@@ -554,10 +731,10 @@ impl App {
                     if !warnings.is_empty() {
                         let message = warnings.join("; ");
                         log::warn!("ETW monitor partially started: {message}");
-                        self.toast = Some(ToastMessage::warn(format!(
+                        self.notify_toast(Some(ToastMessage::warn(format!(
                             "{}: {message}",
                             t!("etw_monitor")
-                        )));
+                        ))));
                     }
                 }
                 EtwMonitorStatus::Error(error) => {
@@ -566,10 +743,10 @@ impl App {
                     if let Some(session) = self.etw_monitor.take() {
                         session.stop();
                     }
-                    self.toast = Some(ToastMessage::error(format!(
+                    self.notify_toast(Some(ToastMessage::error(format!(
                         "{}: {error}",
                         t!("etw_monitor")
-                    )));
+                    ))));
                 }
                 EtwMonitorStatus::Stopped => {
                     if let Some(session) = self.etw_monitor.take() {
@@ -688,6 +865,12 @@ impl App {
 
     pub(crate) fn load_monitor_job(&mut self, index: usize, start: bool) {
         use crate::services::background::{DataJobKey, DataJobValue};
+        if index > 0 {
+            if start {
+                self.start_kernel_event_session(index);
+            }
+            return;
+        }
         let table = monitor_table_for_index(index);
         if index == 0 {
             self.etw_event_details.clear();
@@ -703,7 +886,7 @@ impl App {
         self.submit_data_job(
             DataJobKey::MonitorTable(table, start),
             move || {
-                call_driver(|driver| driver.get_kernel_table(table))
+                crate::application::kernel::actions::kernel_table_rows(table)
                     .map(DataJobValue::KernelTableRows)
             },
             true,
@@ -756,9 +939,9 @@ impl App {
                     def.row_icons = serde_json::Value::Null;
                 }
                 log::info!("Imported {count} monitor log rows");
-                self.toast = Some(ToastMessage::info(
+                self.notify_toast(Some(ToastMessage::info(
                     t!("monitor_log_imported", count = count).to_string(),
-                ));
+                )));
             }
             OneShotPoll::Ready(Err(error)) => {
                 if matches!(error, AppError::Background(BackgroundError::Cancelled)) {
@@ -768,15 +951,15 @@ impl App {
                     let detail = crate::application::presenter::format_message(
                         &crate::application::presenter::present_error(&error),
                     );
-                    self.toast = Some(ToastMessage::error(format!(
+                    self.notify_toast(Some(ToastMessage::error(format!(
                         "{}: {detail}",
                         t!("import_log_failed")
-                    )));
+                    ))));
                 }
             }
             OneShotPoll::Failed => {
                 log::warn!("Import monitor log background task failed");
-                self.toast = Some(ToastMessage::error(t!("import_log_failed").to_string()));
+                self.notify_toast(Some(ToastMessage::error(t!("import_log_failed").to_string())));
             }
         }
     }
@@ -796,11 +979,11 @@ impl App {
     pub(crate) fn import_monitor_log_job(&mut self, table_key: &str, path: &std::path::Path) {
         use crate::services::background::OneShot;
         let Some(def) = self.data.tables.get(table_key) else {
-            self.toast = Some(ToastMessage::error(format!(
+            self.notify_toast(Some(ToastMessage::error(format!(
                 "{}: {}",
                 t!("import_log_failed"),
                 format!("missing table {table_key}")
-            )));
+            ))));
             return;
         };
         let headers: Vec<String> = def
@@ -817,7 +1000,7 @@ impl App {
             wake,
         );
         self.monitor_import_job = Some((table_key, job));
-        self.toast = Some(ToastMessage::info(t!("loading").to_string()));
+        self.notify_toast(Some(ToastMessage::info(t!("loading").to_string())));
     }
 
     pub(crate) fn etw_monitor_pane(&mut self, ui: &mut Ui<'_>) {
@@ -1019,7 +1202,7 @@ impl App {
             ui.request_repaint();
         }
         if stop {
-            self.k_mon_running[1] = false;
+            self.stop_kernel_event_session(1);
         }
         if clear {
             self.clear_monitor_table(1);
@@ -1070,7 +1253,7 @@ impl App {
             ui.request_repaint();
         }
         if stop {
-            self.k_mon_running[2] = false;
+            self.stop_kernel_event_session(2);
         }
         if clear {
             self.clear_monitor_table(2);
@@ -1214,12 +1397,12 @@ impl App {
             return;
         };
         if event.pid == 0 || event.stack.is_empty() {
-            self.toast = Some(ToastMessage::warn(t!("memrw_no_symbols").to_string()));
+            self.notify_toast(Some(ToastMessage::warn(t!("memrw_no_symbols").to_string())));
             return;
         }
         let key = DataJobKey::EtwStackSymbols(window_id, event.pid);
         if self.data_jobs.is_pending(&key) {
-            self.toast = Some(ToastMessage::info(t!("memrw_symbols_loading").to_string()));
+            self.notify_toast(Some(ToastMessage::info(t!("memrw_symbols_loading").to_string())));
             return;
         }
         let pid = event.pid;
@@ -1244,7 +1427,7 @@ impl App {
             },
             false,
         );
-        self.toast = Some(ToastMessage::info(t!("memrw_symbols_loading").to_string()));
+        self.notify_toast(Some(ToastMessage::info(t!("memrw_symbols_loading").to_string())));
     }
 
     pub(crate) fn finish_etw_stack_symbols(
@@ -1260,9 +1443,9 @@ impl App {
         }
         if resolved > 0 {
             log::info!("符号加载完成");
-            self.toast = Some(ToastMessage::info(
+            self.notify_toast(Some(ToastMessage::info(
                 t!("memrw_symbols_loaded", count = resolved).to_string(),
-            ));
+            )));
         } else {
             let error = result
                 .errors
@@ -1270,21 +1453,34 @@ impl App {
                 .cloned()
                 .unwrap_or_else(|| "未找到符号".to_owned());
             log::error!("加载符号失败：{error}");
-            self.toast = Some(ToastMessage::error(
+            self.notify_toast(Some(ToastMessage::error(
                 t!("memrw_symbols_failed", error = error.as_str()).to_string(),
-            ));
+            )));
         }
     }
 
-    fn apply_filter_rules(&mut self, s: &FilterRulesState) {
+    fn apply_filter_rules(&mut self, s: &mut FilterRulesState) {
         match s.kind {
             FilterRulesKind::Etw => {
                 self.k_etw_rules = s.rules.clone();
                 self.sync_etw_monitor_rules();
             }
             FilterRulesKind::Callback => self.k_cb_rules = s.rules.clone(),
-            FilterRulesKind::Intercept => self.k_int_rules = s.rules.clone(),
+            FilterRulesKind::Intercept => {
+                self.k_int_rules = s.rules.clone();
+                if self
+                    .k_event_session
+                    .as_ref()
+                    .is_some_and(|session| session.kind == 2)
+                    && let Ok(specs) = crate::windows::kernel::kernel_monitor::compile_intercept_rules(
+                        &self.k_int_rules,
+                    )
+                {
+                    crate::windows::kernel::kernel_monitor::apply_rules_async(specs);
+                }
+            }
         }
+        s.mark_applied();
     }
 
     pub(crate) fn filter_rules_window(&mut self, ui: &mut Ui<'_>, s: &mut FilterRulesState) {
@@ -1314,6 +1510,9 @@ impl App {
         let mut reset = false;
         let mut add = false;
         let mut delete = false;
+        let mut apply_clicked = false;
+        let mut ok_clicked = false;
+        let mut cancel_clicked = false;
         let category_field = t!("rule_field_category").to_string();
         let event_field = t!("rule_field_event").to_string();
         let selected_field = field_labels.get(s.field).cloned().unwrap_or_default();
@@ -1505,15 +1704,28 @@ impl App {
             if s.kind == FilterRulesKind::Intercept {
                 ui.text(t!("intercept_rules_note")).text_sm().muted();
             }
+            ui.row().w_fill().gap(8.0).items_center().children(|ui| {
+                ui.spacer();
+                if ui.button(t!("ok")).primary().clicked() {
+                    ok_clicked = true;
+                }
+                if ui.button(t!("cancel")).outline().clicked() {
+                    cancel_clicked = true;
+                }
+                if ui
+                    .button(t!("rule_apply"))
+                    .disabled(!s.is_dirty())
+                    .clicked()
+                {
+                    apply_clicked = true;
+                }
+            });
         });
         s.selected = selected;
-        let mut changed = false;
-        if let Some((index, logic)) = logic_action {
-            if let Some(rule) = s.rules.get_mut(index) {
-                rule.logic = logic;
-                s.dirty = true;
-                changed = true;
-            }
+        if let Some((index, logic)) = logic_action
+            && let Some(rule) = s.rules.get_mut(index)
+        {
+            rule.logic = logic;
         }
         if reset {
             s.field = 0;
@@ -1524,7 +1736,7 @@ impl App {
         if add {
             let value = s.value.trim().to_owned();
             if value.is_empty() {
-                self.toast = Some(ToastMessage::warn(t!("enter_filter_value").to_string()));
+                self.notify_toast(Some(ToastMessage::warn(t!("enter_filter_value").to_string())));
             } else {
                 let rule = MonitorRule {
                     field: field_labels.get(s.field).cloned().unwrap_or_default(),
@@ -1538,8 +1750,6 @@ impl App {
                 };
                 s.rules.push(rule);
                 s.selected = Some(s.rules.len() - 1);
-                s.dirty = true;
-                changed = true;
                 s.value.clear();
             }
         }
@@ -1552,15 +1762,15 @@ impl App {
                     } else {
                         Some(index.min(s.rules.len() - 1))
                     };
-                    s.dirty = true;
-                    changed = true;
                 }
             }
         }
-        if changed {
+        if (apply_clicked || ok_clicked) && s.is_dirty() {
             self.apply_filter_rules(s);
-            s.dirty = false;
             self.save_config();
+        }
+        if ok_clicked || cancel_clicked {
+            ui.close_window();
         }
     }
 }
@@ -1568,6 +1778,66 @@ impl App {
 #[cfg(test)]
 mod monitor_import_tests {
     use super::*;
+
+    #[test]
+    fn filter_rule_edits_are_draft_until_apply() {
+        let initial = vec![MonitorRule {
+            field: "进程名".to_owned(),
+            condition: "包含".to_owned(),
+            value: "alpha.exe".to_owned(),
+            action: "阻止创建进程".to_owned(),
+            logic: "逻辑与".to_owned(),
+        }];
+        let added = MonitorRule {
+            field: "进程名".to_owned(),
+            condition: "包含".to_owned(),
+            value: "beta.exe".to_owned(),
+            action: "阻止创建进程".to_owned(),
+            logic: "逻辑与".to_owned(),
+        };
+        let mut app = App::default();
+        app.k_etw_rules = initial.clone();
+        app.k_cb_rules = initial.clone();
+        app.k_int_rules = initial.clone();
+        for kind in [
+            FilterRulesKind::Etw,
+            FilterRulesKind::Callback,
+            FilterRulesKind::Intercept,
+        ] {
+            let rules = match kind {
+                FilterRulesKind::Etw => app.k_etw_rules.clone(),
+                FilterRulesKind::Callback => app.k_cb_rules.clone(),
+                FilterRulesKind::Intercept => app.k_int_rules.clone(),
+            };
+            let mut state = FilterRulesState::new(kind, rules);
+            assert!(!state.is_dirty());
+            state.rules.push(added.clone());
+            assert!(state.is_dirty());
+            let stored_len = match kind {
+                FilterRulesKind::Etw => app.k_etw_rules.len(),
+                FilterRulesKind::Callback => app.k_cb_rules.len(),
+                FilterRulesKind::Intercept => app.k_int_rules.len(),
+            };
+            assert_eq!(stored_len, 1, "draft edit must not apply immediately");
+            app.apply_filter_rules(&mut state);
+            assert!(!state.is_dirty());
+            let applied = match kind {
+                FilterRulesKind::Etw => &app.k_etw_rules,
+                FilterRulesKind::Callback => &app.k_cb_rules,
+                FilterRulesKind::Intercept => &app.k_int_rules,
+            };
+            assert_eq!(applied.len(), 2);
+            assert_eq!(applied[1], added);
+        }
+
+        let mut state = FilterRulesState::new(FilterRulesKind::Intercept, app.k_int_rules.clone());
+        state.rules.pop();
+        assert!(state.is_dirty());
+        assert_eq!(app.k_int_rules.len(), 2, "delete must stay draft until apply");
+        app.apply_filter_rules(&mut state);
+        assert_eq!(app.k_int_rules.len(), 1);
+        assert!(!state.is_dirty());
+    }
 
     #[test]
     fn tsv_import_supports_quoted_tabs_and_header() {

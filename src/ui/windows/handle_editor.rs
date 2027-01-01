@@ -2,6 +2,17 @@
 
 use super::*;
 
+pub struct HandlePermissionsState {
+    pub pid: u32,
+    pub handle: u64,
+    pub kind: String,
+    pub name: String,
+    pub object: u64,
+    pub sddl: String,
+    pub status: String,
+    pub status_ok: bool,
+}
+
 pub struct HandleAccessState {
     pub pid: u32,
     pub handle: u64,
@@ -201,5 +212,92 @@ impl App {
             }
         }
         lines.join("\n")
+    }
+}
+
+impl App {
+    pub(super) fn handle_permissions_window(
+        &mut self,
+        ui: &mut Ui<'_>,
+        s: &mut HandlePermissionsState,
+    ) -> bool {
+        let mut apply = false;
+        let mut close = false;
+        ui.column().w_fill().gap(8).children(|ui| {
+            ui.text(format!("{} {}", t!("pid_2"), s.pid))
+                .text_sm()
+                .muted();
+            ui.row().w_fill().gap(8).items_center().children(|ui| {
+                ui.text(format!("{}:", t!("handle"))).w(76);
+                ui.text(format!("0x{:X}", s.handle)).mono().selectable();
+            });
+            ui.row().w_fill().gap(8).items_center().children(|ui| {
+                ui.text(t!("type_2")).w(76);
+                ui.text(s.kind.clone()).selectable();
+                if !s.name.is_empty() {
+                    ui.text(s.name.clone()).mono().text_sm().truncate();
+                }
+            });
+            ui.row().w_fill().gap(8).items_center().children(|ui| {
+                ui.text("Object:").w(76);
+                ui.text(format!("0x{:X}", s.object)).mono().selectable();
+            });
+            ui.row().w_fill().gap(8).items_start().children(|ui| {
+                ui.text("SDDL:").w(76);
+                ui.text_input(&mut s.sddl)
+                    .mono()
+                    .multiline(4)
+                    .w_fill()
+                    .autofocus();
+            });
+            ui.text(t!("handle_security_hint"))
+                .text_sm()
+                .muted();
+            ui.row().w_fill().justify_end().gap(8).children(|ui| {
+                if ui
+                    .button(t!("handle_security_apply"))
+                    .small()
+                    .clicked()
+                {
+                    apply = true;
+                }
+                if ui.button(t!("cancel")).small().clicked() {
+                    close = true;
+                }
+            });
+            if !s.status.is_empty() {
+                let danger = ui.theme().danger;
+                let status_color = if s.status_ok {
+                    ui.theme().foreground
+                } else {
+                    danger
+                };
+                ui.text(s.status.as_str())
+                    .text_sm()
+                    .text_color(status_color);
+            }
+        });
+        if apply {
+            let request = crate::application::handle::SetHandleSecurityRequest::new(
+                s.pid,
+                s.handle,
+                s.kind.clone(),
+                s.sddl.trim().to_owned(),
+            )
+            .with_origin(crate::application::operation::UiOrigin {
+                page: "handle_security",
+                entry: "dialog_confirm",
+            });
+            if let Some(normalized) = self.execute_user(Ok(request)).completed() {
+                log::debug!("Changed object security descriptor");
+                s.sddl = normalized;
+                s.status = t!("handle_security_modified").to_string();
+                s.status_ok = true;
+            } else {
+                s.status = t!("error_operation_failed").to_string();
+                s.status_ok = false;
+            }
+        }
+        close
     }
 }

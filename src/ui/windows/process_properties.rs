@@ -590,9 +590,10 @@ impl App {
             DataJobKey::ProcessMemory(pid),
             move |cancel| -> Result<DataJobValue, crate::application::error::AppError> {
                 let (table, records) =
-                    crate::windows::process::process_details::query_memory_cancellable(
-                        pid, &cancel,
-                    );
+                    crate::windows::process::process_details::query_memory_cancellable_result(
+                        pid,
+                        Some(&cancel),
+                    )?;
                 Ok(DataJobValue::ProcessMemory(table, records))
             },
             true,
@@ -680,21 +681,21 @@ impl App {
     pub(crate) fn load_process_kcb_symbols_async_job(&mut self, pid: u32) {
         let key = DataJobKey::ProcessKcbSymbols(pid);
         if self.data_jobs.is_pending(&key) {
-            self.toast = Some(ToastMessage::info(t!("memrw_symbols_loading").to_string()));
+            self.notify_toast(Some(ToastMessage::info(t!("memrw_symbols_loading").to_string())));
             return;
         }
         let records = match self.proc_details.get(&pid) {
             Some(details) if !details.kcb_records.is_empty() => details.kcb_records.clone(),
             _ => {
                 log::warn!("No data available");
-                self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+                self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));
                 return;
             }
         };
         let groups = kcb_symbol_groups(&records);
         if groups.is_empty() {
             log::warn!("No symbols found");
-            self.toast = Some(ToastMessage::warn(t!("memrw_no_symbols").to_string()));
+            self.notify_toast(Some(ToastMessage::warn(t!("memrw_no_symbols").to_string())));
             return;
         }
         let cache_dir = self.settings.symbol_cache_dir.clone();
@@ -712,7 +713,7 @@ impl App {
             },
             false,
         );
-        self.toast = Some(ToastMessage::info(t!("memrw_symbols_loading").to_string()));
+        self.notify_toast(Some(ToastMessage::info(t!("memrw_symbols_loading").to_string())));
     }
 
     /// 合入后台返回的内核回调表符号；窗口已关闭时结果仍保留在进程详情缓存中。
@@ -736,7 +737,7 @@ impl App {
             && self.inspector_details_pid == Some(pid)
             && self.inspector_details_tab == Some(9));
         if visible {
-            self.toast = symbol_result_toast(resolved, &result.errors);
+            self.notify_toast(symbol_result_toast(resolved, &result.errors));
         }
     }
 
@@ -769,19 +770,19 @@ impl App {
     pub(crate) fn load_thread_stack_symbols_async_job(&mut self, pid: u32, tid: u32) {
         let key = DataJobKey::ThreadStackSymbols(pid, tid);
         if self.data_jobs.is_pending(&key) {
-            self.toast = Some(ToastMessage::info(t!("memrw_symbols_loading").to_string()));
+            self.notify_toast(Some(ToastMessage::info(t!("memrw_symbols_loading").to_string())));
             return;
         }
         let frames = match thread_stack_addresses(&self.proc_details, pid, tid) {
             Some(frames) if !frames.is_empty() => frames,
             Some(_) => {
                 log::warn!("No symbols found");
-                self.toast = Some(ToastMessage::warn(t!("memrw_no_symbols").to_string()));
+                self.notify_toast(Some(ToastMessage::warn(t!("memrw_no_symbols").to_string())));
                 return;
             }
             None => {
                 log::warn!("No data available");
-                self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+                self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));
                 return;
             }
         };
@@ -802,7 +803,7 @@ impl App {
             },
             false,
         );
-        self.toast = Some(ToastMessage::info(t!("memrw_symbols_loading").to_string()));
+        self.notify_toast(Some(ToastMessage::info(t!("memrw_symbols_loading").to_string())));
     }
 
     /// 合入后台返回的线程栈符号；线程窗口已关闭时结果仍保留在进程详情缓存中。
@@ -834,7 +835,7 @@ impl App {
             _ => false,
         });
         if visible {
-            self.toast = symbol_result_toast(resolved, &result.errors);
+            self.notify_toast(symbol_result_toast(resolved, &result.errors));
         }
     }
 
@@ -1414,10 +1415,10 @@ impl App {
                 entry: "locate",
             });
             if self.execute_user(Ok(request)).completed().is_some() {
-                self.toast = Some(ToastMessage::info(format!(
+                self.notify_toast(Some(ToastMessage::info(format!(
                     "{}: {name}",
                     t!("located_in_explorer")
-                )));
+                ))));
             }
         }
         if open_dir && !current_dir.trim().is_empty() {
@@ -1429,7 +1430,7 @@ impl App {
                 entry: "open_folder",
             });
             if self.execute_user(Ok(request)).completed().is_some() {
-                self.toast = Some(ToastMessage::info(t!("open_folder_2").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("open_folder_2").to_string())));
             }
         }
         let host = format!("scroll:prop{pid}-0");
@@ -1513,10 +1514,12 @@ impl App {
         }
         if modify {
             log::debug!("Process protection modification requested");
-            let target = format!("PID {pid} protection=0x{selected:02X}");
             self.kernel_mode_action(
                 crate::windows::kernel::driver_control::KernelAction::SetProcessProtection,
-                &target,
+                crate::windows::kernel::driver_control::KernelActionTarget::ProcessProtection {
+                    pid,
+                    raw: selected as u8,
+                },
             );
         }
     }
@@ -1562,8 +1565,12 @@ impl App {
         let sid = details.security_sid.clone();
         let session = details.security_session.clone();
         let integrity = details.security_integrity.clone();
+        let app_container = details.security_app_container.clone();
+        let elevation_type = details.security_elevation_type.clone();
+        let linked_token = details.security_linked_token.clone();
         let groups = localized_groups(&details.groups);
         let privileges = details.privileges.clone();
+        let claims = details.claims.clone();
         if *level_idx >= INTEGRITY_LEVELS.len() {
             *level_idx = integrity_index(&integrity);
         }
@@ -1602,6 +1609,21 @@ impl App {
                     modify_integrity = true;
                 }
             });
+            ui.row().w_fill().items_center().gap(6).children(|ui| {
+                ui.text(format!("{}:", t!("app_container")));
+                ui.text(if app_container.is_empty() { "-" } else { &app_container })
+                    .mono()
+                    .selectable();
+                ui.spacer();
+                ui.text(format!("{}:", t!("elevation_type")));
+                ui.text(if elevation_type.is_empty() { "-" } else { &elevation_type })
+                    .selectable();
+            });
+            ui.row().w_fill().items_center().gap(6).children(|ui| {
+                ui.text(format!("{}:", t!("linked_token")));
+                ui.text(if linked_token.is_empty() { "-" } else { &linked_token })
+                    .selectable();
+            });
         });
         if run_as {
             let request = crate::application::shell::RunAsUserRequest::new(pid).with_origin(
@@ -1611,7 +1633,7 @@ impl App {
                 },
             );
             if self.execute_user(Ok(request)).completed().is_some() {
-                self.toast = Some(ToastMessage::info(t!("run_as_user").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("run_as_user").to_string())));
             }
         }
         if modify_integrity {
@@ -1626,30 +1648,38 @@ impl App {
                 });
             if self.execute_user(Ok(request)).completed().is_some() {
                 self.refresh_process_scope(pid, ProcessDetailsScope::SECURITY);
-                self.toast = Some(ToastMessage::info(t!("integrity_changed").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("integrity_changed").to_string())));
             }
         }
-        let mut split = ui.local(("security_split", pid), || 180.0_f32);
-        ui.resizable(&mut split)
-            .vertical()
-            .size_second()
-            .min(90.0)
-            .min_rest(80.0)
-            .first(|ui| {
-                ui.column().w_fill().h_fill().gap(0).children(|ui| {
-                    let host = format!("prop{pid}-secgroups");
-                    self.detail_table(ui, &host, &groups, Some("p_securityGroups".into()), false);
-                });
-            })
-            .second(|ui| {
+        let mut security_view = ui.local(("security_view", pid), || 0usize);
+        if security_view > 2 {
+            security_view = 0;
+        }
+        let views = vec![
+            (0, t!("security_groups").to_string()),
+            (1, t!("privileges").to_string()),
+            (2, t!("token_claims").to_string()),
+        ];
+        crate::ui::classic_tabs(ui, &mut security_view, &views);
+        match security_view {
+            0 => {
+                let host = format!("prop{pid}-secgroups");
+                self.detail_table(ui, &host, &groups, Some("p_securityGroups".into()), false);
+            }
+            1 => {
                 let host = format!("prop{pid}-secprivs");
                 self.detail_table(ui, &host, &privileges, Some("p_security".into()), true);
-            });
+            }
+            _ => {
+                let host = format!("prop{pid}-secclaims");
+                self.detail_table(ui, &host, &claims, Some("p_securityGroups".into()), true);
+            }
+        }
         ui.local_mut(
-            ("security_split", pid),
-            || 180.0_f32,
+            ("security_view", pid),
+            || 0usize,
             |value| {
-                *value = split;
+                *value = security_view;
             },
         );
     }

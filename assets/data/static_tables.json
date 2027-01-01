@@ -6,6 +6,7 @@
   "table-notifyCallbacks": "notifyCallbacks",
   "table-notifyFilters": "notifyFilters",
   "table-notifyMinifilters": "notifyMinifilters",
+  "table-minifilterOps": "minifilterOps",
   "table-notifyTimers": "notifyTimers",
   "table-notifyWorkers": "notifyWorkers",
   "table-notifySysThreads": "notifySysThreads",
@@ -16,6 +17,7 @@
   "table-gdt": "gdt",
   "table-objTypes": "objTypes",
   "table-objSections": "objSections",
+  "table-kernelHandles": "kernelHandles",
   "table-guiMsgHook": "guiMsgHook",
   "table-guiEvtHook": "guiEvtHook",
   "table-guiWndTimer": "guiWndTimer",
@@ -132,5 +134,6 @@
   "table-threadEthread": "threadEthread",
   "table-threadStack": "threadStack",
   "table-modSearch": "modSearch",
-  "win-modsearch": "modSearch"
+  "win-modsearch": "modSearch",
+  "table-objectCallbacks": "objectCallbacks"
 }

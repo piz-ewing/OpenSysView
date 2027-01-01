@@ -117,7 +117,7 @@ impl App {
                 .unwrap_or(0);
             if pid == 0 {
                 log::warn!("Service has no running process");
-                self.toast = Some(ToastMessage::warn(t!("service_not_running").to_string()));
+                self.notify_toast(Some(ToastMessage::warn(t!("service_not_running").to_string())));
                 return;
             }
             let name = crate::ui::windows::find_process_info(&self.processes, pid)
@@ -180,10 +180,13 @@ impl App {
             self.open_collect_result_detail(ui, cells);
             return;
         }
+        if menu_key == "k_minifilter" {
+            self.open_minifilter_ops(ui, cells);
+            return;
+        }
         if matches!(
             menu_key,
             "k_callback"
-                | "k_minifilter"
                 | "k_timer"
                 | "k_thread"
                 | "k_guihook"
@@ -196,6 +199,7 @@ impl App {
                 | "k_ndis"
                 | "k_kdebugcb"
                 | "k_wfpCallouts"
+                | "k_minifilterOps"
         ) {
             self.handle_table_ctx(ui, host, menu_key, "反汇编地址", row_key, Some(cells), 0);
             return;
@@ -267,7 +271,7 @@ impl App {
                     entry: "file_menu",
                 });
                 if self.execute_user(Ok(request)).completed().is_some() {
-                    self.toast = Some(ToastMessage::info(format!("{}: {path}", t!("open"))));
+                    self.notify_toast(Some(ToastMessage::info(format!("{}: {path}", t!("open")))));
                 }
             }
             return;
@@ -481,7 +485,7 @@ impl App {
                 .find(|value| !value.is_empty() && *value != "-")
                 .unwrap_or_default();
             if !target.is_empty() && self.ui_guard("查看类型方法", Ok(())) {
-                self.kernel_mode_action(KernelAction::ViewTypeMethods, target);
+                self.open_object_type_methods(ui, target);
             }
         } else if menu_key == "k_route" {
             let mut state = EditRouteState::from_cells(cells);

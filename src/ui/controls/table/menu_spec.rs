@@ -113,8 +113,9 @@ impl App {
                     "查看内存" | "Dump内存" | "扫描模块内存" | "修改内存属性" => {
                         !has_row
                     }
+                    "查看VAD" => !has_row,
                     "查看进程页表" => {
-                        !crate::windows::kernel::driver_control::driver_available()
+                        !has_row || !crate::windows::kernel::driver_control::driver_available()
                     }
                     "OEP 对比" => !module_path,
                     "转储为 PE..." => !has_row || !executable,
@@ -169,6 +170,18 @@ impl App {
                     _ => false,
                 }
             }
+            "k_objcallback" => {
+                let has_row = cells.is_some();
+                let enabled = cells
+                    .and_then(|cells| cells.get(2))
+                    .is_some_and(|value| value.trim() == "Enabled");
+                match label {
+                    "移除回调" => !has_row,
+                    "禁用回调" => !has_row || !enabled,
+                    "启用回调" => !has_row || enabled,
+                    _ => false,
+                }
+            }
             "p_network" => ctx.rows_empty && label == "导出数据",
             "k_av" => {
                 let status = cells
@@ -215,6 +228,7 @@ impl App {
                 label,
                 "扫描文件" | "定位到文件管理" | "定位到资源管理器" | "属性"
             ),
+            "k_minifilterOps" => label == "反汇编地址",
             _ => false,
         }
     }
@@ -520,6 +534,7 @@ mod tests {
             }
         }
         assert!(!item_enabled(&spec, "查看进程页表"));
+        assert!(!item_enabled(&spec, "查看VAD"));
         assert!(!item_enabled(&spec, "Dump内存"));
         assert!(!item_enabled(&spec, "转储为 PE..."));
         assert!(!item_enabled(&spec, "OEP 对比"));

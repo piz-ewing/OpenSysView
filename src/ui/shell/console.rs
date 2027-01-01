@@ -145,8 +145,7 @@ impl App {
                     match action.as_deref() {
                         Some("copy") => {
                             ui.copy_text(full_text.clone());
-                            self.toast =
-                                Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
+                            self.notify_toast(Some(ToastMessage::info(t!("copied_to_clipboard").to_string())));
                         }
                         Some("export") => {
                             self.pending_console_export = Some(full_text.clone());

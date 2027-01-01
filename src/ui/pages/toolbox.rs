@@ -208,11 +208,11 @@ impl App {
                 },
             );
             if self.execute_user(Ok(request)).completed().is_some() {
-                self.toast = Some(ToastMessage::info(t!("dns_cache_flushed").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("dns_cache_flushed").to_string())));
             }
         }
         if settings_clicked {
-            self.settings.tab = 1;
+            self.settings.tab = 2;
             self.open_settings(ui);
         }
     }
@@ -406,7 +406,7 @@ impl App {
         self.data.tool_repo = repo;
         self.rebuild_tool_rows();
         log::info!("Refreshed tool list");
-        self.toast = Some(ToastMessage::info(t!("refreshed").to_string()));
+        self.notify_toast(Some(ToastMessage::info(t!("refreshed").to_string())));
     }
 
     fn tool_entry_for_cells(&self, cells: &[String]) -> Option<(usize, ToolEntry)> {
@@ -418,7 +418,7 @@ impl App {
     fn start_repo_update(&mut self) {
         if self.tool_task.is_some() {
             log::warn!("Tool download already pending");
-            self.toast = Some(ToastMessage::warn(t!("tool_download_pending").to_string()));
+            self.notify_toast(Some(ToastMessage::warn(t!("tool_download_pending").to_string())));
             return;
         }
         log::info!("Tool repository update started");
@@ -434,9 +434,9 @@ impl App {
     fn start_tool_download(&mut self, index: usize, entry: ToolEntry) {
         let display_name = entry.display_name().to_owned();
         log::info!("Downloading tool package");
-        self.toast = Some(ToastMessage::info(
+        self.notify_toast(Some(ToastMessage::info(
             t!("tool_downloading_named", name = display_name).to_string(),
-        ));
+        )));
         let request = crate::application::storage::ToolDownloadRequest::new(
             index,
             entry,
@@ -484,9 +484,9 @@ impl App {
                 self.data.tool_repo = repo;
                 self.rebuild_tool_rows();
                 log::info!("Tool repository updated");
-                self.toast = Some(ToastMessage::info(
+                self.notify_toast(Some(ToastMessage::info(
                     t!("repo_update_loaded", release = release, tools = count).to_string(),
-                ));
+                )));
             }
             (ToolTaskKind::Repo, Ok(_)) => {}
             (ToolTaskKind::Repo, Err(error)) => {
@@ -497,14 +497,14 @@ impl App {
                     )
                 ) {
                     log::warn!("Tool repository update cancelled");
-                    self.toast = Some(ToastMessage::warn(
+                    self.notify_toast(Some(ToastMessage::warn(
                         t!("tool_download_cancelled").to_string(),
-                    ));
+                    )));
                 } else {
                     log::error!("Tool repository update failed: {error}");
-                    self.toast = Some(ToastMessage::error(
+                    self.notify_toast(Some(ToastMessage::error(
                         t!("repo_update_failed", error = error.to_string()).to_string(),
-                    ));
+                    )));
                 }
             }
             (ToolTaskKind::Tool(index), Ok(ToolTaskResult::ToolDownloaded)) => {
@@ -515,13 +515,13 @@ impl App {
                     if !path.exists() {
                         log::error!("Tool file missing after download");
                         let path_text = path.to_string_lossy();
-                        self.toast = Some(ToastMessage::error(
+                        self.notify_toast(Some(ToastMessage::error(
                             t!(
                                 "tool_file_missing_after_download",
                                 path = path_text.as_ref()
                             )
                             .to_string(),
-                        ));
+                        )));
                         return;
                     }
                 }
@@ -536,14 +536,14 @@ impl App {
                     )
                 ) {
                     log::warn!("Tool download cancelled");
-                    self.toast = Some(ToastMessage::warn(
+                    self.notify_toast(Some(ToastMessage::warn(
                         t!("tool_download_cancelled").to_string(),
-                    ));
+                    )));
                 } else {
                     log::error!("Tool download failed: {error}");
-                    self.toast = Some(ToastMessage::error(
+                    self.notify_toast(Some(ToastMessage::error(
                         t!("tool_download_failed", error = error.to_string()).to_string(),
-                    ));
+                    )));
                 }
             }
         }
@@ -601,7 +601,7 @@ impl App {
                         report.clusters,
                         t!("junk_folders")
                     );
-                    self.toast = Some(ToastMessage::info(t!("cleanup_complete").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("cleanup_complete").to_string())));
                 } else {
                     let count = remaining.len();
                     let rows: Vec<Vec<String>> =
@@ -621,7 +621,7 @@ impl App {
                         message
                     };
                     log::warn!("Cleaner clean partially completed");
-                    self.toast = Some(ToastMessage::warn(toast));
+                    self.notify_toast(Some(ToastMessage::warn(toast)));
                 }
             }
             Err(error) => match kind {
@@ -629,13 +629,13 @@ impl App {
                     log::error!("Cleaner scan failed: {error}");
                     let message = t!("junk_scan_failed", error = error.to_string()).to_string();
                     self.clean_status = message.clone();
-                    self.toast = Some(ToastMessage::error(message));
+                    self.notify_toast(Some(ToastMessage::error(message)));
                 }
                 CleanTaskKind::Clean => {
                     log::error!("Cleaner clean failed: {error}");
                     let message = t!("junk_clean_failed", error = error.to_string()).to_string();
                     self.clean_status = message.clone();
-                    self.toast = Some(ToastMessage::error(message));
+                    self.notify_toast(Some(ToastMessage::error(message)));
                 }
             },
         }
@@ -689,11 +689,11 @@ impl App {
         if self.execute_user(Ok(request)).completed().is_some() {
             log::info!("Launched tool");
             self.record_tool_run(index, &entry.name);
-            self.toast = Some(ToastMessage::info(format!(
+            self.notify_toast(Some(ToastMessage::info(format!(
                 "{}: {}",
                 t!("tool_launched"),
                 entry.display_name()
-            )));
+            ))));
         }
     }
 
@@ -729,10 +729,10 @@ impl App {
 
     fn launch_legacy_grid_tool(&mut self, name: &str, display_name: &str) {
         if self.try_open_builtin_info_tool(name) {
-            self.toast = Some(ToastMessage::info(format!(
+            self.notify_toast(Some(ToastMessage::info(format!(
                 "{}: {display_name}",
                 t!("tool_launched")
-            )));
+            ))));
             return;
         }
         let request = crate::application::shell::LaunchToolRequest::new(
@@ -744,10 +744,10 @@ impl App {
             entry: "legacy_grid",
         });
         if self.execute_user(Ok(request)).completed().is_some() {
-            self.toast = Some(ToastMessage::info(format!(
+            self.notify_toast(Some(ToastMessage::info(format!(
                 "{}: {display_name}",
                 t!("tool_launched")
-            )));
+            ))));
         }
     }
 
@@ -778,7 +778,7 @@ impl App {
                 return;
             }
             log::warn!("Tool download already pending");
-            self.toast = Some(ToastMessage::warn(t!("tool_download_pending").to_string()));
+            self.notify_toast(Some(ToastMessage::warn(t!("tool_download_pending").to_string())));
             return;
         }
         self.start_tool_download(index, entry);
@@ -792,18 +792,18 @@ impl App {
             self.update_tool_row_count(index, 0);
         }
         self.save_config();
-        self.toast = Some(ToastMessage::info(t!("run_count_reset").to_string()));
+        self.notify_toast(Some(ToastMessage::info(t!("run_count_reset").to_string())));
     }
 
     fn open_tool_folder(&mut self, entry: &ToolEntry) {
         let dir = tool_workdir(entry, &self.settings.repo_dir);
         if !dir.exists() {
             log::warn!("Tool path not found");
-            self.toast = Some(ToastMessage::warn(format!(
+            self.notify_toast(Some(ToastMessage::warn(format!(
                 "{}: {}",
                 t!("tool_path_not_found_configure_the_folder_fec1fb0d"),
                 dir.to_string_lossy()
-            )));
+            ))));
             return;
         }
         if self.execute_shell(
@@ -811,11 +811,11 @@ impl App {
             "toolbox",
             "open_folder",
         ) {
-            self.toast = Some(ToastMessage::info(format!(
+            self.notify_toast(Some(ToastMessage::info(format!(
                 "{}: {}",
                 t!("open_folder_o"),
                 dir.to_string_lossy()
-            )));
+            ))));
         }
     }
 
@@ -823,10 +823,10 @@ impl App {
         let dir = tool_workdir(entry, &self.settings.repo_dir);
         if let Err(error) = std::fs::create_dir_all(&dir) {
             log::error!("Failed to create tool directory: {error}");
-            self.toast = Some(ToastMessage::error(format!(
+            self.notify_toast(Some(ToastMessage::error(format!(
                 "{}: {error}",
                 t!("failed_to_open_folder_2")
-            )));
+            ))));
             return;
         }
         if self.execute_shell(
@@ -836,11 +836,11 @@ impl App {
             "toolbox",
             "open_cmd",
         ) {
-            self.toast = Some(ToastMessage::info(format!(
+            self.notify_toast(Some(ToastMessage::info(format!(
                 "{}: {}",
                 t!("command_prompt_h"),
                 dir.to_string_lossy()
-            )));
+            ))));
         }
     }
 
@@ -850,11 +850,11 @@ impl App {
             .unwrap_or_else(|| repo_root(&self.settings.repo_dir));
         if !path.exists() {
             log::warn!("Tool path not found");
-            self.toast = Some(ToastMessage::warn(format!(
+            self.notify_toast(Some(ToastMessage::warn(format!(
                 "{}: {}",
                 t!("tool_path_not_found_configure_the_folder_fec1fb0d"),
                 path.to_string_lossy()
-            )));
+            ))));
             return;
         }
         let _ = self.execute_shell(
@@ -878,9 +878,9 @@ impl App {
         if let Some(path) = self.execute_user(Ok(request)).completed() {
             log::info!("Created desktop shortcut");
             let path_text = path.to_string_lossy();
-            self.toast = Some(ToastMessage::info(
+            self.notify_toast(Some(ToastMessage::info(
                 t!("shortcut_created", path = path_text.as_ref()).to_string(),
-            ));
+            )));
         }
     }
 
@@ -1033,9 +1033,9 @@ impl App {
                                     } else if grid_key != "revSysToolsGrid" && target_name.is_some()
                                     {
                                         log::warn!("Tool unavailable");
-                                        self.toast = Some(ToastMessage::warn(
+                                        self.notify_toast(Some(ToastMessage::warn(
                                             t!("tool_unavailable").to_string(),
-                                        ));
+                                        )));
                                     } else {
                                         self.launch_legacy_grid_tool(&name, &display_name);
                                     }
@@ -1084,9 +1084,9 @@ impl App {
             {
                 if !self.clean_custom && !self.clean_builtin {
                     log::warn!("No clean scope selected");
-                    self.toast = Some(ToastMessage::warn(
+                    self.notify_toast(Some(ToastMessage::warn(
                         t!("no_clean_scope_selected").to_string(),
-                    ));
+                    )));
                 } else {
                     self.clean_rows = Arc::new(Vec::new());
                     self.clean_clusters.clear();
@@ -1114,9 +1114,9 @@ impl App {
             {
                 if self.clean_rows.is_empty() || self.clean_clusters.is_empty() {
                     log::warn!("Scan for junk files first");
-                    self.toast = Some(ToastMessage::warn(
+                    self.notify_toast(Some(ToastMessage::warn(
                         t!("scan_for_junk_files_first").to_string(),
-                    ));
+                    )));
                 } else {
                     self.clean_status = t!("cleaning").to_string();
                     let clusters = std::mem::take(&mut self.clean_clusters);
@@ -1129,7 +1129,7 @@ impl App {
                 }
             }
             if ui.button(t!("settings_2")).small().clicked() {
-                self.settings.tab = 1;
+                self.settings.tab = 2;
                 self.open_settings(ui);
             }
         });
@@ -1165,7 +1165,7 @@ impl App {
                 log::warn!("Clean folder already exists");
                 let message = t!("clean_folder_exists").to_string();
                 self.clean_status = message.clone();
-                self.toast = Some(ToastMessage::warn(message));
+                self.notify_toast(Some(ToastMessage::warn(message)));
             } else {
                 let current = self.settings.clean_paths.trim_end().to_owned();
                 self.settings.clean_paths = if current.is_empty() {
@@ -1177,7 +1177,7 @@ impl App {
                 self.save_config();
                 let message = t!("clean_folder_added", path = path.as_str()).to_string();
                 self.clean_status = message.clone();
-                self.toast = Some(ToastMessage::info(message));
+                self.notify_toast(Some(ToastMessage::info(message)));
             }
         }
     }

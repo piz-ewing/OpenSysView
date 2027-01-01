@@ -50,12 +50,11 @@ pub(in crate::ui::windows) fn parse_mem_write_data(input: &str) -> Result<Vec<u8
             .strip_prefix("0x")
             .or_else(|| token.strip_prefix("0X"))
             .unwrap_or(token);
-        if hex.is_empty() || hex.len() % 2 != 0 || !hex.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        if hex.is_empty() || hex.len() % 2 != 0 {
             return Err(format!("invalid hex data: {token}"));
         }
-        for index in (0..hex.len()).step_by(2) {
-            bytes.push(u8::from_str_radix(&hex[index..index + 2], 16).map_err(|e| e.to_string())?);
-        }
+        let decoded = hex::decode(hex).map_err(|_| format!("invalid hex data: {token}"))?;
+        bytes.extend_from_slice(&decoded);
     }
     if bytes.is_empty() {
         return Err("no data".into());

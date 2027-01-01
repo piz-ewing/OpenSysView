@@ -268,7 +268,7 @@ impl App {
                         (false, true) => t!("window_style_modified").to_string(),
                         (false, false) => t!("done").to_string(),
                     };
-                    self.toast = Some(ToastMessage::info(message));
+                    self.notify_toast(Some(ToastMessage::info(message)));
                     s.original_title = s.title.clone();
                     s.original_style = s.style;
                     s.original_exstyle = s.exstyle;

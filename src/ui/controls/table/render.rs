@@ -1618,8 +1618,7 @@ impl App {
                     }
                     if !lines.is_empty() {
                         ui.copy_text(lines.join("\n"));
-                        self.toast =
-                            Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
+                        self.notify_toast(Some(ToastMessage::info(t!("copied_to_clipboard").to_string())));
                     }
                 }
                 if !header_clicked && !menu_key.is_empty() {

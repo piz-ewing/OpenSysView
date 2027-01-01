@@ -26,6 +26,32 @@ impl DrvInfoState {
     }
 }
 
+pub struct MinifilterOpsState {
+    pub filter_name: String,
+    pub filter_object: String,
+    pub rows: Vec<Vec<String>>,
+    pub rows_version: u64,
+    pub requested: bool,
+}
+
+impl MinifilterOpsState {
+    pub fn from_cells(cells: &[String]) -> Self {
+        let cell = |index: usize| cells.get(index).map(|value| value.trim()).unwrap_or("");
+        let object = cell(5);
+        Self {
+            filter_name: cell(0).to_owned(),
+            filter_object: if object == "-" {
+                String::new()
+            } else {
+                object.to_owned()
+            },
+            rows: Vec::new(),
+            rows_version: 0,
+            requested: false,
+        }
+    }
+}
+
 pub struct NdisPropertiesState {
     pub block_type: String,
     pub block_address: String,
@@ -59,16 +85,16 @@ impl NdisPropertiesState {
     }
 
     pub fn from_cells(cells: &[String]) -> Self {
-        let get = |index: usize| cells.get(index).cloned().unwrap_or_default();
+        let fields = crate::app::kernel_adapter::ndis_properties_fields(cells);
         Self {
-            block_type: get(0),
-            block_address: get(1),
-            next_block: get(2),
-            related_block_object: get(3),
-            driver_path: get(4),
-            status: get(5).trim().to_owned(),
-            interface_index: get(6).trim().to_owned(),
-            name: get(7),
+            block_type: fields.block_type,
+            block_address: fields.block_address,
+            next_block: fields.next_block,
+            related_block_object: fields.related_block_object,
+            driver_path: fields.driver_path,
+            status: fields.status,
+            interface_index: fields.interface_index,
+            name: fields.name,
             fields: Vec::new(),
             requested: false,
             loaded: false,
@@ -159,6 +185,22 @@ impl App {
         );
     }
 
+    pub(crate) fn open_minifilter_ops(&mut self, ui: &mut Ui<'_>, cells: &[String]) {
+        let state = MinifilterOpsState::from_cells(cells);
+        if state.filter_name.is_empty() && state.filter_object.is_empty() {
+            self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));
+            return;
+        }
+        let base_title = t!("minifilter_operations").to_string();
+        let label = if state.filter_name.is_empty() {
+            state.filter_object.as_str()
+        } else {
+            state.filter_name.as_str()
+        };
+        let title = format!("{base_title} - {label}");
+        self.open_window_kind(ui, &title, 920.0, 460.0, WindowKind::MinifilterOps(state));
+    }
+
     pub(crate) fn open_ndis_properties(&mut self, ui: &mut Ui<'_>, cells: &[String]) {
         let title = t!("ndis_properties").to_string();
         self.open_window_kind(
@@ -207,7 +249,7 @@ impl App {
         use crate::services::background::{DataJobKey, DataJobValue};
         let key = DataJobKey::DriverDispatchSymbols(window_id, address);
         if self.data_jobs.is_pending(&key) {
-            self.toast = Some(ToastMessage::info(t!("memrw_symbols_loading").to_string()));
+            self.notify_toast(Some(ToastMessage::info(t!("memrw_symbols_loading").to_string())));
             return;
         }
         let driver_path = driver_path.trim().to_owned();
@@ -227,7 +269,7 @@ impl App {
             },
             false,
         );
-        self.toast = Some(ToastMessage::info(t!("memrw_symbols_loading").to_string()));
+        self.notify_toast(Some(ToastMessage::info(t!("memrw_symbols_loading").to_string())));
     }
 
     pub(crate) fn finish_driver_dispatch_symbols(
@@ -258,9 +300,9 @@ impl App {
         }
         if resolved > 0 {
             log::info!("符号加载完成");
-            self.toast = Some(ToastMessage::info(
+            self.notify_toast(Some(ToastMessage::info(
                 t!("memrw_symbols_loaded", count = resolved).to_string(),
-            ));
+            )));
         } else {
             let error = result
                 .errors
@@ -268,9 +310,9 @@ impl App {
                 .cloned()
                 .unwrap_or_else(|| "未找到符号".to_owned());
             log::error!("加载符号失败：{error}");
-            self.toast = Some(ToastMessage::error(
+            self.notify_toast(Some(ToastMessage::error(
                 t!("memrw_symbols_failed", error = error.as_str()).to_string(),
-            ));
+            )));
         }
     }
 
@@ -279,18 +321,20 @@ impl App {
             .rsplit_once('-')
             .and_then(|(_, suffix)| suffix.parse::<u64>().ok())
             .unwrap_or(0);
+        let function_code = cells
+            .get(crate::domain::kernel_columns::net_dispatch::FUNCTION_CODE)
+            .map(|value| value.trim())
+            .unwrap_or("")
+            .to_owned();
+        let driver = cells
+            .get(crate::domain::kernel_columns::net_dispatch::DRIVER_PATH)
+            .map(|value| value.trim())
+            .unwrap_or("")
+            .to_owned();
         let request = crate::application::kernel::DriverDispatchActionRequest {
             window_id,
-            function_code: cells
-                .first()
-                .map(|value| value.trim())
-                .unwrap_or("")
-                .to_owned(),
-            driver: cells
-                .get(2)
-                .map(|value| value.trim())
-                .unwrap_or("")
-                .to_owned(),
+            function_code,
+            driver,
             enabled,
             origin: None,
         };
@@ -305,7 +349,6 @@ impl App {
         enabled: bool,
     ) {
         use crate::services::background::{DataJobKey, DataJobValue};
-        use crate::windows::kernel::driver_control::call_driver;
         let label = if enabled {
             "启用派遣函数"
         } else {
@@ -314,13 +357,14 @@ impl App {
         self.submit_data_job(
             DataJobKey::DriverDispatch(window_id, enabled),
             move || {
-                call_driver(|control| {
-                    control.set_driver_dispatch_enabled(&driver, &function_code, enabled)
-                })
+                crate::application::kernel::actions::driver_dispatch_enabled(
+                    &driver,
+                    &function_code,
+                    enabled,
+                )
                 .map(|()| {
                     DataJobValue::DriverActionDone(format!("{label}: {driver} / {function_code}"))
                 })
-                .map_err(crate::application::error::AppError::from)
             },
             false,
         );
@@ -365,31 +409,21 @@ impl App {
         name: &str,
     ) {
         use crate::services::background::{DataJobKey, DataJobValue};
-        use crate::windows::kernel::driver_control::call_driver;
-        let block_type = block_type.to_owned();
-        let block_address = block_address.to_owned();
-        let next_block = next_block.to_owned();
-        let related = related.to_owned();
-        let driver_path = driver_path.to_owned();
-        let status = status.to_owned();
-        let interface_index = interface_index.to_owned();
-        let name = name.to_owned();
+        let fields = crate::application::kernel::commands::NdisPropertiesFields {
+            block_type: block_type.to_owned(),
+            block_address: block_address.to_owned(),
+            next_block: next_block.to_owned(),
+            related_block_object: related.to_owned(),
+            driver_path: driver_path.to_owned(),
+            status: status.to_owned(),
+            interface_index: interface_index.to_owned(),
+            name: name.to_owned(),
+        };
         self.submit_data_job(
             DataJobKey::NdisProperties(window_id),
             move || {
-                call_driver(|control| {
-                    control.get_ndis_properties(
-                        &block_type,
-                        &block_address,
-                        &next_block,
-                        &related,
-                        &driver_path,
-                        &status,
-                        &interface_index,
-                        &name,
-                    )
-                })
-                .map(DataJobValue::NdisProperties)
+                crate::application::kernel::actions::ndis_properties(&fields)
+                    .map(DataJobValue::NdisProperties)
             },
             true,
         );
@@ -417,7 +451,6 @@ impl App {
         tab: usize,
     ) {
         use crate::services::background::{DataJobKey, DataJobValue};
-        use crate::windows::kernel::driver_control::call_driver;
         let key = if tab == 0 {
             DataJobKey::DriverDevices(window_id)
         } else {
@@ -427,14 +460,116 @@ impl App {
             key,
             move || {
                 let result = if tab == 0 {
-                    call_driver(|control| control.get_driver_devices(&driver))
+                    crate::application::kernel::actions::driver_devices(&driver)
                 } else {
-                    call_driver(|control| control.get_driver_io_dispatch(&driver))
+                    crate::application::kernel::actions::driver_io_dispatch(&driver)
                 };
                 result.map(DataJobValue::DriverInfoRows)
             },
             false,
         );
+    }
+
+    pub(super) fn submit_minifilter_ops_job(
+        &mut self,
+        window_id: u64,
+        filter_name: String,
+        filter_object: String,
+    ) {
+        let request = crate::application::kernel::MinifilterOpsRequest::new(
+            window_id,
+            filter_name,
+            filter_object,
+        )
+        .with_origin(crate::application::operation::UiOrigin {
+            page: "kernel",
+            entry: "minifilter_ops",
+        });
+        let _ = self.execute_passive(
+            Ok(request),
+            crate::application::operation::PassiveOrigin::AutoRefresh {
+                scope: "minifilter_ops".to_owned(),
+            },
+        );
+    }
+
+    pub(crate) fn submit_minifilter_ops_job_fields(
+        &mut self,
+        window_id: u64,
+        filter_name: String,
+        filter_object: String,
+    ) {
+        use crate::services::background::{DataJobKey, DataJobValue};
+        self.submit_data_job(
+            DataJobKey::MinifilterOps(window_id),
+            move || -> Result<DataJobValue, crate::application::error::AppError> {
+                let rows = crate::application::kernel::actions::kernel_table_rows(
+                    crate::windows::kernel::driver_control::KernelTable::MinifilterOperations,
+                )?;
+                Ok(DataJobValue::MinifilterOpsRows(
+                    crate::application::kernel::actions::filter_minifilter_operation_rows(
+                        rows,
+                        &filter_name,
+                        &filter_object,
+                    ),
+                ))
+            },
+            false,
+        );
+    }
+
+    pub(crate) fn finish_minifilter_ops_job(
+        &mut self,
+        window_id: u64,
+        result: Result<Vec<Vec<String>>, crate::application::error::AppError>,
+    ) {
+        match result {
+            Ok(rows) => {
+                if let Some(WindowState {
+                    kind: WindowKind::MinifilterOps(state),
+                    ..
+                }) = self.windows.get_mut(&window_id)
+                {
+                    state.rows = rows;
+                    state.rows_version = state.rows_version.wrapping_add(1);
+                }
+            }
+            Err(error) => {
+                log::warn!("Minifilter operations query failed: {error}");
+            }
+        }
+    }
+
+    pub(super) fn minifilter_ops_window(
+        &mut self,
+        ui: &mut Ui<'_>,
+        window_id: u64,
+        state: &mut MinifilterOpsState,
+    ) {
+        if !state.requested {
+            state.requested = true;
+            self.admin_hint.reset_latch();
+            self.submit_minifilter_ops_job(
+                window_id,
+                state.filter_name.clone(),
+                state.filter_object.clone(),
+            );
+        }
+        let Some(base) = self.data.tables.remove("minifilterOps") else {
+            ui.text(format!("{}: minifilterOps", t!("missing_table")))
+                .muted();
+            return;
+        };
+        let host = format!("win-minifilter-ops-{window_id}");
+        self.table_pane_dynamic(
+            ui,
+            &host,
+            &base,
+            &state.rows,
+            state.rows_version,
+            true,
+        );
+        self.data.tables.insert("minifilterOps".to_owned(), base);
     }
 
     pub(super) fn driver_info_window(
@@ -482,7 +617,7 @@ impl App {
         } else {
             (format!("win-drvdisp-{window_id}"), "drvDispatch")
         };
-        let Some(base) = self.data.tables.get(key).cloned() else {
+        let Some(base) = self.data.tables.remove(key) else {
             ui.text(format!("{}: {key}", t!("missing_table"))).muted();
             return;
         };
@@ -491,7 +626,8 @@ impl App {
         } else {
             (&state.dispatch, state.dispatch_version)
         };
-        self.table_pane_dynamic(ui, &host, base.as_ref(), rows, version, false);
+        self.table_pane_dynamic(ui, &host, &base, rows, version, false);
+        self.data.tables.insert(key.to_owned(), base);
     }
 
     /// 进入驱动 IO 派遣表时，仅从本地 PDB 缓存弱加载地址符号，不触发下载。
@@ -605,5 +741,67 @@ impl App {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct MinifilterActivationHarness {
+        app: App,
+        opened: bool,
+    }
+
+    impl cpui::App for MinifilterActivationHarness {
+        fn ui(&mut self, ui: &mut cpui::Ui<'_>) {
+            if self.opened {
+                return;
+            }
+            self.opened = true;
+            let cells = vec![
+                "ExampleFilter".to_owned(),
+                "0xFFFFF80000001000".to_owned(),
+                r"\SystemRoot\System32\drivers\example.sys".to_owned(),
+                "-".to_owned(),
+                "-".to_owned(),
+                "0xFFFFF80000002000".to_owned(),
+                "320000".to_owned(),
+            ];
+            self.app.handle_table_activate(
+                ui,
+                "table-notifyMinifilters",
+                "k_minifilter",
+                Some("row-key"),
+                &cells,
+            );
+        }
+    }
+
+    #[test]
+    fn activating_minifilter_row_opens_operations_window() {
+        let Ok(mut target) = cpui::Offscreen::new(800.0, 600.0, 1.0) else {
+            return;
+        };
+        let mut ctx = cpui::Context::new(cpui::Theme::light());
+        let mut harness = MinifilterActivationHarness {
+            app: App::default(),
+            opened: false,
+        };
+        ctx.frame(&mut target, &mut harness);
+        let (title, state) = harness
+            .app
+            .windows
+            .values()
+            .find_map(|window| match &window.kind {
+                WindowKind::MinifilterOps(state) => Some((window.title.clone(), state)),
+                _ => None,
+            })
+            .expect("minifilter operations window opened");
+        assert_eq!(title, format!("{} - ExampleFilter", t!("minifilter_operations")));
+        assert_eq!(state.filter_name, "ExampleFilter");
+        assert_eq!(state.filter_object, "0xFFFFF80000002000");
+        assert!(!state.requested);
+        assert!(state.rows.is_empty());
     }
 }

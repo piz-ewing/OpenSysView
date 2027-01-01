@@ -35,6 +35,13 @@
     "geek_img": "../assets/icons/revtools/nmap.ico"
   },
   {
+    "title": "内核模式",
+    "action": "toggleKernelMode",
+    "check": "kernel_mode",
+    "icon_name": "Cpu",
+    "geek_icon_name": "Cpu"
+  },
+  {
     "sep": true
   },
   {

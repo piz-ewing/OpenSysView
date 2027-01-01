@@ -17,6 +17,7 @@ fn toolbar_icon_name(action: &str, icon_name: Option<&str>) -> IconName {
         "export" => IconName::Download,
         "admin" => IconName::Shield,
         "toggleInvisible" | "runInvisible" => IconName::EyeOff,
+        "toggleKernelMode" => IconName::Cpu,
         "backward" => IconName::ArrowLeft,
         "forward" => IconName::ArrowRight,
         "openSettings" => IconName::Settings,

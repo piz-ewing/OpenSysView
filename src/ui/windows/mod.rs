@@ -30,7 +30,7 @@ pub(crate) use column_chooser::{ChooseColumnsState, ColumnChoice};
 pub use module_search::ModSearchState;
 
 mod handle_editor;
-pub use handle_editor::HandleAccessState;
+pub use handle_editor::{HandleAccessState, HandlePermissionsState};
 
 mod details;
 mod driver_info;
@@ -43,7 +43,7 @@ mod window_info;
 
 pub(crate) use details::detail_window_title;
 pub use details::{EtwEventDetailState, RowDetailState};
-pub use driver_info::{DrvInfoState, NdisPropertiesState};
+pub use driver_info::{DrvInfoState, MinifilterOpsState, NdisPropertiesState};
 pub use forms::{
     DumpPeState, EditFirewallState, EditRouteState, EnvEditState, IoctlState, MemoryProtectState,
     StorageInputKind, StorageInputState,
@@ -73,6 +73,7 @@ pub enum WindowKind {
         info: Vec<(String, String)>,
     },
     DrvInfo(DrvInfoState),
+    MinifilterOps(MinifilterOpsState),
     NdisProperties(NdisPropertiesState),
     IoctlTest(IoctlState),
     PortScan(PortScanState),
@@ -108,6 +109,7 @@ impl WindowKind {
             WindowKind::EtwEventDetail(_) => "etw_event_detail",
             WindowKind::HandleInfo { .. } => "handle_info",
             WindowKind::DrvInfo(_) => "driver_info",
+            WindowKind::MinifilterOps(_) => "minifilter_ops",
             WindowKind::NdisProperties(_) => "ndis_properties",
             WindowKind::IoctlTest(_) => "ioctl_test",
             WindowKind::PortScan(_) => "port_scan",
@@ -502,6 +504,9 @@ impl App {
                     }
                     WindowKind::DrvInfo(info) => {
                         self.driver_info_window(ui, window_id, info);
+                    }
+                    WindowKind::MinifilterOps(state) => {
+                        self.minifilter_ops_window(ui, window_id, state);
                     }
                     WindowKind::NdisProperties(s) => {
                         if !s.requested {

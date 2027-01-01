@@ -55,7 +55,7 @@ impl App {
                     path.display()
                 );
                 let key = reject_key(field, reason);
-                self.toast = Some(ToastMessage::warn(t!(key).to_string()));
+                self.notify_toast(Some(ToastMessage::warn(t!(key).to_string())));
                 false
             }
             check @ (DropCheck::Accept | DropCheck::AcceptWithWarning) => {
@@ -66,16 +66,16 @@ impl App {
                         "Multiple files dropped; only the first is used: {}",
                         path.display()
                     );
-                    self.toast = Some(ToastMessage::warn(
+                    self.notify_toast(Some(ToastMessage::warn(
                         t!("only_first_dropped_file_used").to_string(),
-                    ));
+                    )));
                 } else if matches!(check, DropCheck::AcceptWithWarning) {
                     log::warn!(
                         "Dropped file extension is unusual for {field:?}: {}",
                         path.display()
                     );
                     let key = warning_key(field);
-                    self.toast = Some(ToastMessage::warn(t!(key).to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!(key).to_string())));
                 }
                 true
             }
@@ -87,8 +87,7 @@ impl App {
         match field {
             DropField::DriverFile => self.k_driver_file = text,
             DropField::Inf => self.k_inf = text,
-            DropField::ExternalExe => self.k_external_exe = text,
-            DropField::ExternalDriver => self.k_external_driver = text,
+            DropField::StandardDriver => self.k_standard_driver_file = text,
             DropField::UnlockPath => self.k_unlock_path = text,
         }
     }
@@ -96,22 +95,17 @@ impl App {
 
 fn warning_key(field: DropField) -> &'static str {
     match field {
-        DropField::DriverFile => "driver_file_extension_warning",
+        DropField::DriverFile | DropField::StandardDriver => "driver_file_extension_warning",
         DropField::Inf => "inf_file_extension_warning",
         _ => "dropped_file_extension_warning",
     }
 }
 
-fn reject_key(field: DropField, reason: DropReject) -> &'static str {
+fn reject_key(_field: DropField, reason: DropReject) -> &'static str {
     match reason {
         DropReject::Missing => "dropped_path_missing",
         DropReject::NotFile => "dropped_path_not_file",
         DropReject::NotFileOrFolder => "dropped_path_not_file_or_folder",
-        DropReject::WrongExtension => match field {
-            DropField::ExternalExe => "external_exe_drop_wrong_extension",
-            DropField::ExternalDriver => "external_driver_drop_wrong_extension",
-            _ => "dropped_path_wrong_extension",
-        },
     }
 }
 
@@ -127,15 +121,11 @@ mod tests {
         );
         assert_eq!(warning_key(DropField::Inf), "inf_file_extension_warning");
         assert_eq!(
-            reject_key(DropField::ExternalExe, DropReject::WrongExtension),
-            "external_exe_drop_wrong_extension"
+            warning_key(DropField::StandardDriver),
+            "driver_file_extension_warning"
         );
         assert_eq!(
-            reject_key(DropField::ExternalDriver, DropReject::WrongExtension),
-            "external_driver_drop_wrong_extension"
-        );
-        assert_eq!(
-            reject_key(DropField::ExternalDriver, DropReject::NotFile),
+            reject_key(DropField::StandardDriver, DropReject::NotFile),
             "dropped_path_not_file"
         );
     }

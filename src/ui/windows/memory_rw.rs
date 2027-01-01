@@ -1,5 +1,104 @@
 use super::*;
 
+const MEMWRITE_CONFIRM_WINDOW: std::time::Duration = std::time::Duration::from_secs(5);
+
+fn translate_virtual_to_physical(pid: u32, address: u64) -> Result<u64, String> {
+    let report =
+        crate::windows::kernel::address_translation::TranslationReport::query(pid, address)
+            .map_err(|error| error.to_string())?;
+    let physical = report.response.physical_address;
+    if physical == 0 {
+        return Err(t!("memrw_virtual_unmapped").to_string());
+    }
+    Ok(physical)
+}
+
+fn memrw_confirm_write(s: &mut MemRwState, kind: MemRwWriteConfirm) -> bool {
+    let now = std::time::Instant::now();
+    if let Some((armed_kind, deadline)) = s.write_confirm.take()
+        && armed_kind == kind
+        && now <= deadline
+    {
+        return true;
+    }
+    s.write_confirm = Some((kind, now + MEMWRITE_CONFIRM_WINDOW));
+    s.status_warn = true;
+    s.status_ok = false;
+    s.status = t!("memrw_write_confirm_hint").to_string();
+    false
+}
+
+fn memrw_reset_after_translation(
+    app: &mut App,
+    s: &mut MemRwState,
+    pid: u32,
+    had_data: bool,
+    auto_read: bool,
+) {
+    let addr = rw_parse_addr(s).unwrap_or(0);
+    let size = rw_parse_size(s).unwrap_or(0);
+    s.read_job = None;
+    s.write_job = None;
+    s.command_job = None;
+    rw_clear_loaded_state(s, addr, size);
+    s.status.clear();
+    s.shown_pid = None;
+    s.proc_name.clear();
+    s.proc_icon = None;
+    if had_data || auto_read {
+        mem_read_action(app, s, pid);
+    }
+}
+
+fn mem_poll_translation_job(app: &mut App, s: &mut MemRwState, pid: u32) {
+    use crate::services::background::OneShotPoll;
+    let Some(polled) = crate::services::background::poll_slot(&mut s.translation_job) else {
+        return;
+    };
+    let virtual_address = s.translation_virtual.take();
+    match polled {
+        OneShotPoll::Pending => {}
+        OneShotPoll::Ready(Ok(physical_address)) => {
+            if !s.physical_mode {
+                return;
+            }
+            let Some(virtual_address) = virtual_address else {
+                return;
+            };
+            s.last_virtual_translation = Some((
+                format!("0x{virtual_address:X}"),
+                physical_address,
+            ));
+            s.addr = format!("0x{physical_address:X}");
+            log::info!(
+                "Translated virtual address 0x{virtual_address:X} to physical 0x{physical_address:X}"
+            );
+            let had_data = s.has_data;
+            let auto_read = s.auto_read;
+            memrw_reset_after_translation(app, s, pid, had_data, auto_read);
+        }
+        OneShotPoll::Ready(Err(error)) => {
+            s.physical_mode = false;
+            rw_set_error_status(
+                s,
+                t!("memrw_virtual_to_physical_failed", error = error).to_string(),
+            );
+        }
+        OneShotPoll::Failed => {
+            s.physical_mode = false;
+            let background_error = t!("error_background_failed").to_string();
+            rw_set_error_status(
+                s,
+                t!(
+                    "memrw_virtual_to_physical_failed",
+                    error = background_error
+                )
+                .to_string(),
+            );
+        }
+    }
+}
+
 impl App {
     pub fn open_memrw(&mut self, ui: &mut Ui<'_>, pid: Option<u32>) {
         self.open_memrw_at(ui, pid, None);
@@ -10,12 +109,25 @@ impl App {
     }
 
     pub fn open_kernel_memory(&mut self, ui: &mut Ui<'_>, address: Option<u64>, view: usize) {
+        self.open_kernel_memory_range(ui, address, None, view);
+    }
+
+    pub fn open_kernel_memory_range(
+        &mut self,
+        ui: &mut Ui<'_>,
+        address: Option<u64>,
+        size: Option<u64>,
+        view: usize,
+    ) {
         let address = address.unwrap_or(0);
         let mut state = MemRwState::default();
         state.dialog_key = format!("memrw-dlg-{}", self.next_win_id + 1);
         state.kernel_address = true;
         state.pid = "0".into();
         state.addr = format!("0x{address:X}");
+        if let Some(size) = size.filter(|size| *size > 0) {
+            state.size = format!("0x{:X}", size.min(1024 * 1024));
+        }
         state.auto_read = true;
         state.view = view;
         let title = t!("memory_read_write").to_string();
@@ -23,14 +135,22 @@ impl App {
     }
 
     pub fn open_physical_memory(&mut self, ui: &mut Ui<'_>, address: u64) {
+        if !crate::windows::memory::memory_backend::physical_memory_supported() {
+            log::warn!("Physical memory view requested but the current driver does not support it");
+            self.notify_toast(Some(ToastMessage::warn(
+                t!("physical_memory_unsupported").to_string(),
+            )));
+            return;
+        }
         let mut state = MemRwState::default();
         state.dialog_key = format!("memrw-dlg-{}", self.next_win_id + 1);
         state.physical_mode = true;
+        state.kernel_address = true;
         state.pid = "0".into();
         state.addr = format!("0x{address:X}");
         state.auto_read = true;
         state.view = 0;
-        let title = t!("physical_memory").to_string();
+        let title = t!("memory_read_write").to_string();
         self.open_window_kind(ui, &title, 1220.0, 620.0, WindowKind::MemRw(state));
     }
 
@@ -78,11 +198,11 @@ impl App {
             let error: crate::application::error::AppError = error.into();
             let permission = crate::windows::system::objects::is_section_permission_error(&error);
             let message = t!("section_read_failed", error = error.to_string()).to_string();
-            self.toast = Some(if permission {
+            self.notify_toast(Some(if permission {
                 ToastMessage::error(format!("{}: {message}", t!("permission_denied")))
             } else {
                 ToastMessage::error(message)
-            });
+            }));
             return;
         }
         let mut state = MemRwState::default();
@@ -315,6 +435,7 @@ impl App {
         }
         mem_poll_read_job(s);
         mem_poll_write_job(s, pid);
+        mem_poll_translation_job(self, s, pid);
         mem_poll_command_job(s);
         mem_poll_dump_jobs(ui, s);
         if s.read_job.is_some() && s.wake.is_none() {
@@ -359,17 +480,32 @@ impl App {
                 }
             }
         };
+        let previous_physical_mode = s.physical_mode;
         ui.row().w_fill().gap(4).items_center().children(|ui| {
-            let addr_label = if s.section_mode {
-                format!("{}:", t!("section_offset"))
+            if s.section_mode {
+                ui.text(format!("{}:", t!("section_offset"))).text_sm();
             } else if s.file_mode {
-                format!("{}:", t!("file_offset"))
-            } else if s.physical_mode {
-                t!("physical_address_2").to_string()
+                ui.text(format!("{}:", t!("file_offset"))).text_sm();
             } else {
-                t!("virtual_address_2").to_string()
-            };
-            ui.text(addr_label).text_sm();
+                let physical_supported =
+                    crate::windows::memory::memory_backend::physical_memory_supported();
+                if s.physical_mode && !physical_supported {
+                    s.physical_mode = false;
+                    rw_set_error_status(
+                        s,
+                        t!("physical_memory_unsupported").to_string(),
+                    );
+                }
+                if physical_supported {
+                    let options = [
+                        (false, t!("virtual_address").to_string()),
+                        (true, t!("physical_address").to_string()),
+                    ];
+                    ui.select(&mut s.physical_mode, &options).small().w(96);
+                } else {
+                    ui.text(t!("virtual_address"));
+                }
+            }
             ui.text_input(&mut s.addr).mono().small().w(280);
             if ui.button("↑").small().clicked() {
                 move_address(self, s, pid, -(s.line_width.max(1) as i64));
@@ -445,6 +581,44 @@ impl App {
                 ui.spacer();
             }
         });
+        if s.physical_mode != previous_physical_mode {
+            let switched_to_physical = s.physical_mode;
+            if switched_to_physical {
+                s.translation_job = None;
+                s.translation_virtual = None;
+                match rw_parse_addr(s) {
+                    Ok(virtual_address) => {
+                        s.translation_virtual = Some(virtual_address);
+                        let wake = s.wake.clone();
+                        s.translation_job =
+                            Some(crate::services::background::OneShot::spawn_wake_optional(
+                                move || translate_virtual_to_physical(pid, virtual_address),
+                                wake,
+                            ));
+                        s.status_warn = false;
+                        s.status_ok = true;
+                        s.status = t!("memrw_translating").to_string();
+                    }
+                    Err(error) => {
+                        s.physical_mode = false;
+                        rw_set_error_status(s, error);
+                    }
+                }
+            } else {
+                s.translation_job = None;
+                s.translation_virtual = None;
+                if let Some((virtual_text, physical_address)) =
+                    s.last_virtual_translation.as_ref()
+                    && rw_parse_addr(s).ok() == Some(*physical_address)
+                {
+                    s.addr = virtual_text.clone();
+                    log::info!("Restored virtual address {virtual_text}");
+                }
+                let had_data = s.has_data;
+                let auto_read = s.auto_read;
+                memrw_reset_after_translation(self, s, pid, had_data, auto_read);
+            }
+        }
         ui.row().w_fill().gap(4).items_center().children(|ui| {
             ui.text(t!("data_2")).text_sm();
             ui.text_input(&mut s.data)
@@ -459,8 +633,13 @@ impl App {
                 .clicked()
             {
                 match parse_mem_write_data(&s.data) {
-                    Ok(bytes) => mem_write_action(self, s, pid, &bytes),
+                    Ok(bytes) => {
+                        if memrw_confirm_write(s, MemRwWriteConfirm::WriteData) {
+                            mem_write_action(self, s, pid, &bytes);
+                        }
+                    }
                     Err(error) => {
+                        s.write_confirm = None;
                         s.status_warn = false;
                         s.status_ok = false;
                         s.status = t!("memrw_invalid_data", error = error).to_string();
@@ -474,12 +653,15 @@ impl App {
                 .clicked()
             {
                 if s.data.is_empty() {
+                    s.write_confirm = None;
                     s.status_warn = false;
                     s.status_ok = false;
                     s.status = t!("memrw_invalid_data", error = "empty data").to_string();
                 } else {
                     let data = s.data.as_bytes().to_vec();
-                    mem_write_action(self, s, pid, &data);
+                    if memrw_confirm_write(s, MemRwWriteConfirm::WriteString) {
+                        mem_write_action(self, s, pid, &data);
+                    }
                 }
             }
         });
@@ -654,6 +836,10 @@ impl App {
         if let Some(action) = action {
             if matches!(action, MemRwAction::LoadSymbols) {
                 self.memrw_load_symbols_async(s, pid);
+            } else if matches!(action, MemRwAction::CommitEdits) {
+                if memrw_confirm_write(s, MemRwWriteConfirm::CommitEdits) {
+                    mem_apply_action(self, ui, s, pid, action);
+                }
             } else {
                 mem_apply_action(self, ui, s, pid, action);
             }
@@ -684,7 +870,6 @@ impl App {
                 if let Some(icon) = s.proc_icon.as_ref() {
                     ui.image(icon).size(16, 16);
                 }
-                ui.text(&s.proc_name).selectable();
             } else {
                 ui.text(t!("pid_2")).text_sm();
                 ui.text_input(&mut s.pid).mono().small().w(66);

@@ -172,9 +172,9 @@ impl App {
             "查看内核回调表" => self.open_properties(ui, pid, &name, 9),
             "校验签名" => {
                 if row_path.trim().is_empty() || row_path == "-" {
-                    self.toast = Some(ToastMessage::error(
+                    self.notify_toast(Some(ToastMessage::error(
                         t!("cannot_obtain_process_path").to_string(),
-                    ));
+                    )));
                     return;
                 }
                 let create_time = proc_domain::find_process_by_pid(&self.processes, pid)
@@ -197,9 +197,9 @@ impl App {
                 let mut targets = Vec::new();
                 proc_domain::collect_signature_targets(&self.processes, &mut targets);
                 if targets.is_empty() {
-                    self.toast = Some(ToastMessage::warn(
+                    self.notify_toast(Some(ToastMessage::warn(
                         t!("cannot_obtain_process_path").to_string(),
-                    ));
+                    )));
                     return;
                 }
                 let request =
@@ -216,7 +216,7 @@ impl App {
                 if self.kernel_north.len() > 12 {
                     self.kernel_north[12] = 2;
                 }
-                self.toast = Some(ToastMessage::info(t!("switched_to_services").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("switched_to_services").to_string())));
             }
             "定位到资源管理器" => {
                 let check = if row_path.trim().is_empty() {
@@ -237,10 +237,10 @@ impl App {
                     entry: "context_menu",
                 });
                 if self.execute_user(Ok(request)).completed().is_some() {
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {name}",
                         t!("located_in_explorer")
-                    )));
+                    ))));
                 }
             }
             "搜索模块/句柄" => self.open_mod_search(ui),
@@ -252,7 +252,7 @@ impl App {
                         .cloned()
                         .unwrap_or_default(),
                 );
-                self.toast = Some(ToastMessage::info(t!("cell_copied").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("cell_copied").to_string())));
             }
             "复制选中行" => {
                 let visible = crate::ui::controls::table::visible_column_sources(
@@ -267,7 +267,7 @@ impl App {
                     .collect::<Vec<_>>()
                     .join("\t");
                 ui.copy_text(text);
-                self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("selected_row_copied").to_string())));
             }
             "复制全部数据" => {
                 let visible = crate::ui::controls::table::visible_column_sources(
@@ -288,7 +288,7 @@ impl App {
                     .collect::<Vec<_>>()
                     .join("\n");
                 ui.copy_text(text);
-                self.toast = Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("copied_to_clipboard").to_string())));
             }
             "结束进程" => {
                 let request = crate::application::process::ProcessTerminateRequest::new(pid)
@@ -298,10 +298,10 @@ impl App {
                     });
                 if self.execute_user(Ok(request)).completed().is_some() {
                     log::info!("Terminated process");
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {name} ({pid})",
                         t!("process_terminated")
-                    )));
+                    ))));
                     if let Some(service) = &self.proc_service {
                         service.refresh();
                     }
@@ -323,10 +323,10 @@ impl App {
                 }
                 if succeeded > 0 {
                     log::info!("Terminated process tree");
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {name} ({pid}) x{succeeded}",
                         t!("process_tree_terminated")
-                    )));
+                    ))));
                     if let Some(service) = &self.proc_service {
                         service.refresh();
                     }
@@ -335,51 +335,51 @@ impl App {
             "挂起进程" => match suspend_process(pid) {
                 Ok(count) => {
                     log::info!("Suspended");
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {name} ({count} {})",
                         t!("process_suspended"),
                         t!("threads")
-                    )));
+                    ))));
                 }
                 Err(error) => {
                     log::error!("Failed to suspend: {error}");
-                    self.toast = Some(ToastMessage::error(format!(
+                    self.notify_toast(Some(ToastMessage::error(format!(
                         "{}: {error}",
                         t!("failed_to_suspend_process")
-                    )));
+                    ))));
                 }
             },
             "恢复进程" => match resume_process(pid) {
                 Ok(count) => {
                     log::info!("Resumed");
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {name} ({count} {})",
                         t!("process_resumed"),
                         t!("threads")
-                    )));
+                    ))));
                 }
                 Err(error) => {
                     log::error!("Failed to resume: {error}");
-                    self.toast = Some(ToastMessage::error(format!(
+                    self.notify_toast(Some(ToastMessage::error(format!(
                         "{}: {error}",
                         t!("failed_to_resume_process")
-                    )));
+                    ))));
                 }
             },
             "重启进程" => match restart_process(pid) {
                 Ok(()) => {
                     log::info!("Restarted process");
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {name}",
                         t!("process_restarted")
-                    )));
+                    ))));
                 }
                 Err(error) => {
                     log::error!("Failed to restart: {error}");
-                    self.toast = Some(ToastMessage::error(format!(
+                    self.notify_toast(Some(ToastMessage::error(format!(
                         "{}: {error}",
                         t!("failed_to_restart_process")
-                    )));
+                    ))));
                 }
             },
             "刷新" => {
@@ -395,14 +395,14 @@ impl App {
                 self.proc_selection_ids.clear();
                 self.proc_selected_info = None;
                 self.save_config();
-                self.toast = Some(ToastMessage::info(
+                self.notify_toast(Some(ToastMessage::info(
                     t!(if self.proc_hide_system {
                         "system_processes_hidden"
                     } else {
                         "system_processes_shown"
                     })
                     .to_string(),
-                ));
+                )));
             }
             "选择进程(PID)" => {
                 let title = t!("select_process_pid").to_string();
@@ -433,14 +433,14 @@ impl App {
                     service.set_brute_pid(self.proc_brute_pid);
                 }
                 self.save_config();
-                self.toast = Some(ToastMessage::info(
+                self.notify_toast(Some(ToastMessage::info(
                     t!(if self.proc_brute_pid {
                         "brute_force_pid_enabled"
                     } else {
                         "brute_force_pid_disabled"
                     })
                     .to_string(),
-                ));
+                )));
             }
             "导出json" | "导出txt" | "导出html" => {
                 let format = match label {
@@ -490,11 +490,7 @@ impl App {
                 );
             }
             "保护进程" => {
-                let target = format!("PID {pid}");
-                self.kernel_mode_action(
-                    crate::windows::kernel::driver_control::KernelAction::ProtectProcess,
-                    &target,
-                );
+                self.open_properties(ui, pid, &name, 12);
             }
             "禁用网络访问（WFP）" => {
                 let check = if row_path.trim().is_empty() {
@@ -521,10 +517,10 @@ impl App {
                 });
                 if let Some(count) = self.execute_user(Ok(request)).completed() {
                     log::info!("WFP network block applied ({count} filters)");
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {name}",
                         t!("disable_network_wfp")
-                    )));
+                    ))));
                 }
             }
             "恢复网络访问（WFP）" => {
@@ -548,10 +544,10 @@ impl App {
                 });
                 if let Some(count) = self.execute_user(Ok(request)).completed() {
                     log::info!("WFP network block removed ({count} filters)");
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {name}",
                         t!("restore_network_wfp")
-                    )));
+                    ))));
                 }
             }
             "禁用网络访问（防火墙）" | "恢复网络访问（防火墙）" => {
@@ -586,16 +582,16 @@ impl App {
                 if let Some(count) = self.execute_user(Ok(request)).completed() {
                     if restore {
                         log::info!("Removed firewall block rules for process ({count})");
-                        self.toast = Some(ToastMessage::info(format!(
+                        self.notify_toast(Some(ToastMessage::info(format!(
                             "{}: {name} ({count})",
                             t!("restore_network_firewall")
-                        )));
+                        ))));
                     } else if count >= 2 {
                         log::info!("Added firewall block rules for process");
-                        self.toast = Some(ToastMessage::info(format!(
+                        self.notify_toast(Some(ToastMessage::info(format!(
                             "{}: {name}",
                             t!("disable_network_firewall")
-                        )));
+                        ))));
                     }
                 }
             }
@@ -646,11 +642,11 @@ impl App {
             }
             other => {
                 log::warn!("Unsupported process context action: {other}");
-                self.toast = Some(ToastMessage::warn(format!(
+                self.notify_toast(Some(ToastMessage::warn(format!(
                     "{}: {}",
                     tr(other),
-                    t!("this_feature_is_not_implemented_yet")
-                )));
+                    t!("unknown_menu_action")
+                ))));
             }
         }
     }

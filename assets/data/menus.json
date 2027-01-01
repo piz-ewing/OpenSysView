@@ -139,6 +139,11 @@
             "action": "theme:china_red"
           },
           {
+            "label": "元旦",
+            "check": "theme_style:new_year",
+            "action": "theme:new_year"
+          },
+          {
             "label": "极客",
             "check": "theme_style:geek",
             "action": "theme:geek"

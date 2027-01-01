@@ -208,14 +208,14 @@ impl App {
                         && existing.value == rule.value
                         && existing.action == rule.action
                 }) {
-                    self.toast = Some(ToastMessage::info(t!("intercept_rule_exists").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("intercept_rule_exists").to_string())));
                 } else {
                     self.k_int_rules.push(rule);
                     self.save_config();
                     log::info!("Added intercept rule from monitor value");
-                    self.toast = Some(ToastMessage::info(
+                    self.notify_toast(Some(ToastMessage::info(
                         t!("intercept_rule_added", value = value.as_str()).to_string(),
-                    ));
+                    )));
                     ui.request_repaint();
                 }
                 true
@@ -442,12 +442,12 @@ impl App {
                     .cloned()
                     .unwrap_or_default();
                 ui.copy_text(cell);
-                self.toast = Some(ToastMessage::info(t!("cell_copied").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("cell_copied").to_string())));
             }
             "复制选中行" => {
                 let text = self.project_host_row_text(host, cells);
                 ui.copy_text(text);
-                self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("selected_row_copied").to_string())));
             }
             "复制全部数据" => self.copy_table_rows(ui, &rows),
             "导出json" | "导出txt" | "导出html" => {
@@ -531,7 +531,7 @@ impl App {
                 }
             }
         }
-        self.toast = Some(ToastMessage::info(format!("Demangle: {changed}")));
+        self.notify_toast(Some(ToastMessage::info(format!("Demangle: {changed}"))));
         true
     }
 
@@ -554,7 +554,13 @@ impl App {
                     crate::windows::system::desktop::read_environment_variable("_NT_SYMBOL_PATH")
                         .unwrap_or_default();
                 let lower = env.to_ascii_lowercase();
-                self.k_sym_cn_mirror = env.trim().is_empty() || lower.contains("blackint3.com");
+                let cn_configured = !crate::services::defaults::load()
+                    .symbols
+                    .cn_mirror_server
+                    .trim()
+                    .is_empty();
+                self.k_sym_cn_mirror = cn_configured
+                    && (env.trim().is_empty() || lower.contains("blackint3.com"));
                 self.k_sym_official = env.trim().is_empty() || lower.contains("msdl.microsoft.com");
                 self.k_sym_repo = if self.k_sym_official && !self.k_sym_cn_mirror {
                     1
@@ -571,15 +577,15 @@ impl App {
             }
             "复制单格" => {
                 ui.copy_text(cells.first().cloned().unwrap_or_default());
-                self.toast = Some(ToastMessage::info(t!("cell_copied").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("cell_copied").to_string())));
             }
             "复制选中行" => {
                 ui.copy_text(cells.join("\t"));
-                self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("selected_row_copied").to_string())));
             }
             "复制全部数据" => {
                 ui.copy_text(repo_lines.join("\n"));
-                self.toast = Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("copied_to_clipboard").to_string())));
             }
             "导出json" | "导出txt" | "导出html" => {
                 let format = match label {
@@ -659,14 +665,14 @@ impl App {
             "不显示系统模块" => {
                 self.thread_hide_system_module = !self.thread_hide_system_module;
                 self.save_config();
-                self.toast = Some(ToastMessage::info(
+                self.notify_toast(Some(ToastMessage::info(
                     t!(if self.thread_hide_system_module {
                         "system_modules_hidden"
                     } else {
                         "system_modules_shown"
                     })
                     .to_string(),
-                ));
+                )));
             }
             "扫描文件" => {
                 let path = path_from_cells(cells);
@@ -703,12 +709,12 @@ impl App {
                     .cloned()
                     .unwrap_or_default();
                 ui.copy_text(cell);
-                self.toast = Some(ToastMessage::info(t!("cell_copied").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("cell_copied").to_string())));
             }
             "复制选中行" => {
                 let text = self.project_host_row_text(host, cells);
                 ui.copy_text(text);
-                self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("selected_row_copied").to_string())));
             }
             "复制全部数据" => {
                 let rows = crate::ui::pages::kernel_monitor::etw_detail_rows(&event);
@@ -790,14 +796,14 @@ impl App {
             "不显示系统模块" => {
                 self.thread_hide_system_module = !self.thread_hide_system_module;
                 self.save_config();
-                self.toast = Some(ToastMessage::info(
+                self.notify_toast(Some(ToastMessage::info(
                     t!(if self.thread_hide_system_module {
                         "system_modules_hidden"
                     } else {
                         "system_modules_shown"
                     })
                     .to_string(),
-                ));
+                )));
             }
             "扫描文件" => {
                 let path = path_from_cells(cells);
@@ -834,12 +840,12 @@ impl App {
                     .cloned()
                     .unwrap_or_default();
                 ui.copy_text(cell);
-                self.toast = Some(ToastMessage::info(t!("cell_copied").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("cell_copied").to_string())));
             }
             "复制选中行" => {
                 let text = self.project_host_row_text(host, cells);
                 ui.copy_text(text);
-                self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("selected_row_copied").to_string())));
             }
             "复制全部数据" => {
                 let (_, rows) = crate::ui::pages::kernel_monitor::etw_stack_export(&event);

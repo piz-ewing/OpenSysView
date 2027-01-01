@@ -1,15 +1,65 @@
 use cpui::t;
 use cpui::{Bitmap, IconName, Style, Ui};
 
-use crate::app::{App, window_title};
+use crate::app::App;
+
+fn short_timestamp(full: &str) -> String {
+    let full = full.trim();
+    if full.len() > 16 && full.as_bytes().get(4) == Some(&b'-') {
+        full[..16].to_owned()
+    } else {
+        full.to_owned()
+    }
+}
+
+fn executable_timestamp() -> Option<u64> {
+    use std::io::{Read, Seek, SeekFrom};
+    let path = std::env::current_exe().ok()?;
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut dos = [0u8; 0x40];
+    file.read_exact(&mut dos).ok()?;
+    if &dos[0..2] != b"MZ" {
+        return None;
+    }
+    let pe_offset = u32::from_le_bytes(dos[0x3c..0x40].try_into().ok()?);
+    file.seek(SeekFrom::Start(u64::from(pe_offset))).ok()?;
+    let mut header = [0u8; 12];
+    file.read_exact(&mut header).ok()?;
+    if &header[0..4] != b"PE\0\0" {
+        return None;
+    }
+    let timestamp = u32::from_le_bytes(header[8..12].try_into().ok()?);
+    (timestamp != 0).then_some(u64::from(timestamp))
+}
+
+fn last_updated_times() -> (&'static str, &'static str) {
+    static TIMES: std::sync::OnceLock<(String, String)> = std::sync::OnceLock::new();
+    let (short, full) = TIMES.get_or_init(|| {
+        let ticks = executable_timestamp()
+            .map(crate::domain::time::unix_secs_to_filetime_ticks)
+            .or_else(|| {
+                std::env::current_exe()
+                    .ok()
+                    .and_then(|path| std::fs::metadata(path).ok())
+                    .and_then(|meta| meta.modified().ok())
+                    .map(crate::domain::time::system_time_to_filetime_ticks)
+            });
+        let full = ticks
+            .map(crate::windows::format_local_filetime_dash)
+            .unwrap_or_else(|| "-".to_owned());
+        (short_timestamp(&full), full)
+    });
+    (short.as_str(), full.as_str())
+}
 
 impl App {
-    pub fn render_window_titlebar(
+    fn render_titlebar_shell(
         &mut self,
         ui: &mut Ui<'_>,
-        title: &str,
         icon: Option<&Bitmap>,
         resizable: bool,
+        compact: bool,
+        content: impl FnOnce(&mut Ui<'_>),
     ) {
         let maximized = ui.window_maximized();
         let minimize_tip = t!("minimize").to_string();
@@ -37,16 +87,21 @@ impl App {
                 if let Some(icon) = icon {
                     ui.image(icon).size(icon_size, icon_size);
                 }
-                ui.text(title)
-                    .text_size(spec.title_size)
-                    .text_color(spec.fg)
-                    .truncate();
+                content(ui);
                 if let Some(emblem) = emblem.as_ref() {
-                    ui.image(emblem).size(112.0, 34.0);
+                    // 保留徽标原始宽高比，高度沿用标题栏徽标的标准高度。
+                    let (bitmap_width, bitmap_height) = emblem.size();
+                    let emblem_width = if bitmap_height > 0 {
+                        34.0 * bitmap_width as f32 / bitmap_height as f32
+                    } else {
+                        112.0
+                    };
+                    ui.image(emblem).size(emblem_width, 34.0);
                 }
                 ui.spacer();
-                if let Some(pattern) =
-                    crate::ui::theme::titlebar_pattern_asset().and_then(|path| self.icons.get(path))
+                if !compact
+                    && let Some(pattern) = crate::ui::theme::titlebar_pattern_asset()
+                        .and_then(|path| self.icons.get(path))
                 {
                     ui.image(&pattern).size(104.0, 35.0);
                 }
@@ -160,15 +215,88 @@ impl App {
             });
     }
 
+    pub fn render_window_titlebar(
+        &mut self,
+        ui: &mut Ui<'_>,
+        title: &str,
+        icon: Option<&Bitmap>,
+        resizable: bool,
+    ) {
+        let spec = crate::ui::theme::spec().titlebar;
+        self.render_titlebar_shell(ui, icon, resizable, false, |ui| {
+            ui.text(title)
+                .text_size(spec.title_size)
+                .text_color(spec.fg)
+                .truncate();
+        });
+    }
+
     pub fn render_titlebar(&mut self, ui: &mut Ui<'_>) {
-        let title = window_title();
         let icon = self.icons.app();
-        self.render_window_titlebar(ui, &title, icon.as_ref(), true);
+        let spec = crate::ui::theme::spec().titlebar;
+        if let Some(hidden) = crate::windows::system::stealth::hidden_title() {
+            self.render_titlebar_shell(ui, icon.as_ref(), true, false, move |ui| {
+                ui.text(hidden)
+                    .text_size(spec.title_size)
+                    .text_color(spec.fg)
+                    .truncate();
+            });
+            return;
+        }
+        let compact = ui.available_width() < 840.0;
+        let (updated, full_updated) = last_updated_times();
+        let version = env!("CARGO_PKG_VERSION");
+        let bits = usize::BITS;
+        self.render_titlebar_shell(ui, icon.as_ref(), true, compact, move |ui| {
+            let secondary_size = (spec.title_size - 0.5).max(10.0);
+            ui.text("OpenSysView")
+                .font_semibold()
+                .text_size(spec.title_size + 0.5)
+                .text_color(spec.fg);
+            ui.container(
+                Style::row()
+                    .h(20.0)
+                    .px(7.0)
+                    .rounded(6.0)
+                    .items_center()
+                    .bg(spec.fg.alpha(0.08))
+                    .border(1.0, spec.fg.alpha(0.16)),
+            )
+            .children(|ui| {
+                ui.text(t!("titlebar_version", version = version, bits = bits))
+                    .text_size(secondary_size)
+                    .text_color(spec.fg.alpha(0.82));
+            });
+            ui.container(Style::row().w(1.0).h(14.0).bg(spec.fg.alpha(0.16)))
+                .children(|_| {});
+            let updated_text = if compact {
+                updated.to_owned()
+            } else {
+                t!("titlebar_updated", time = updated).to_string()
+            };
+            let response = ui
+                .row()
+                .gap(4.0)
+                .items_center()
+                .children_with_response(|ui| {
+                    ui.icon(IconName::Clock)
+                        .size(11.0)
+                        .text_color(spec.fg.alpha(0.55));
+                    ui.text(updated_text)
+                        .text_size(secondary_size)
+                        .text_color(spec.fg.alpha(0.66))
+                        .truncate();
+                })
+                .1;
+            let tip = t!("titlebar_updated_tooltip", time = full_updated).to_string();
+            ui.tooltip(&response, &tip);
+        });
     }
 
     pub fn main_ui(&mut self, ui: &mut Ui<'_>) {
         crate::ui::theme::sync_button_ornament(ui, &mut self.icons);
         ui.column().fill().gap(0).children(|ui| {
+            crate::ui::theme::paint_window_backdrop(ui, &mut self.icons);
             self.render_titlebar(ui);
             self.render_menubar(ui);
             self.render_toolbar(ui);
@@ -255,7 +383,7 @@ impl App {
         table: crate::windows::kernel::driver_control::KernelTable,
     ) {
         use crate::services::background::{DataJobKey, DataJobValue};
-        use crate::windows::kernel::driver_control::{KernelTable, call_driver};
+        use crate::windows::kernel::driver_control::KernelTable;
         if table == KernelTable::Spi {
             self.submit_data_job(
                 DataJobKey::SpiList,
@@ -267,15 +395,8 @@ impl App {
         self.submit_data_job(
             DataJobKey::KernelTable(table),
             move || {
-                if table == KernelTable::WfpFilters {
-                    crate::windows::network::wfp::filter_rows()
-                        .map(DataJobValue::KernelTableRows)
-                        .map_err(crate::application::error::AppError::from)
-                } else {
-                    call_driver(|driver| driver.get_kernel_table(table))
-                        .map(DataJobValue::KernelTableRows)
-                        .map_err(crate::application::error::AppError::from)
-                }
+                crate::application::kernel::actions::kernel_table_rows(table)
+                    .map(DataJobValue::KernelTableRows)
             },
             true,
         );
@@ -344,6 +465,7 @@ impl App {
         use crate::windows::kernel::driver_control::KernelTable;
         match (west, north) {
             ("network", "hosts") => {
+                self.refresh_hosts_tabs();
                 self.k_hosts_loaded = None;
             }
             ("entry", "sysinfo") => {
@@ -360,14 +482,13 @@ impl App {
             }
             ("driver", "unloaded") => {
                 use crate::services::background::{DataJobKey, DataJobValue};
-                use crate::windows::kernel::driver_control::call_driver;
                 let source = crate::windows::kernel::drivers::UnloadedDriverSource::from_index(
                     self.k_unloaded_source,
                 );
                 self.submit_data_job(
                     DataJobKey::KernelUnloadedDrivers,
                     move || {
-                        call_driver(|driver| driver.get_unloaded_drivers(source))
+                        crate::application::kernel::actions::unloaded_drivers(source)
                             .map(DataJobValue::KernelUnloadedDrivers)
                     },
                     true,
@@ -406,6 +527,8 @@ impl App {
                     true,
                 );
             }
+            ("object", "callbacks") => self.submit_kernel_table_job(KernelTable::ObjectCallbacks),
+            ("object", "handles") => self.submit_kernel_table_job(KernelTable::SystemHandles),
             ("security", "av") => {
                 use crate::services::background::{DataJobKey, DataJobValue};
                 self.submit_data_job(
@@ -451,7 +574,7 @@ impl App {
             ("notify", "callbacks") => self.submit_kernel_table_job(KernelTable::NotifyCallbacks),
             ("notify", "filters") => self.submit_kernel_table_job(KernelTable::NotifyFilters),
             ("notify", "minifilters") => {
-                self.submit_kernel_table_job(KernelTable::NotifyMinifilters)
+                self.submit_kernel_table_job(KernelTable::NotifyMinifilters);
             }
             ("notify", "timers") => self.submit_kernel_table_job(KernelTable::NotifyTimers),
             ("notify", "workers") => self.submit_kernel_table_job(KernelTable::NotifyWorkers),
@@ -470,7 +593,6 @@ impl App {
             ("debug", "callbacks") => self.submit_kernel_table_job(KernelTable::DebugCallbacks),
             ("debug", "exceptions") => self.submit_kernel_table_job(KernelTable::DebugExceptions),
             ("monitor", _) => {}
-            ("memory", "addr") => self.submit_kernel_table_job(KernelTable::AddressTranslation),
             ("startup", "startup") => {
                 use crate::services::background::{DataJobKey, DataJobValue};
                 self.submit_data_job(
@@ -628,5 +750,17 @@ impl App {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod titlebar_tests {
+    use super::short_timestamp;
+
+    #[test]
+    fn short_timestamp_keeps_minute_precision() {
+        assert_eq!(short_timestamp("2027-01-01 08:11:07"), "2027-01-01 08:11");
+        assert_eq!(short_timestamp("2027-01-01 08:11"), "2027-01-01 08:11");
+        assert_eq!(short_timestamp("-"), "-");
     }
 }

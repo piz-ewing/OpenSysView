@@ -379,11 +379,11 @@ Modifier:\n\
             match job.poll() {
                 OneShotPoll::Pending => s.job = Some(job),
                 OneShotPoll::Ready(Ok(path)) => {
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {}",
                         t!("saved_to_file"),
                         path.display()
-                    )));
+                    ))));
                     return true;
                 }
                 OneShotPoll::Ready(Err(error)) => {

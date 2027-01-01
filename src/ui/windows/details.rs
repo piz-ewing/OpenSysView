@@ -30,6 +30,19 @@ pub struct RowDetailState {
     pub host: String,
     pub table: crate::domain::process_details::DetailTable,
     pub detail: Option<String>,
+    pub pending_translation: Option<
+        crate::services::background::OneShot<
+            Result<
+                crate::windows::kernel::address_translation::TranslationReport,
+                crate::application::error::KernelError,
+            >,
+        >,
+    >,
+    pub pending_vad: Option<
+        crate::services::background::OneShot<
+            Result<crate::domain::process_details::DetailTable, crate::application::error::KernelError>,
+        >,
+    >,
 }
 
 pub struct EtwEventDetailState {
@@ -58,6 +71,8 @@ impl App {
                 host,
                 table,
                 detail: None,
+                pending_translation: None,
+                pending_vad: None,
             })),
         );
     }
@@ -79,6 +94,77 @@ impl App {
                 host,
                 table,
                 detail: Some(detail),
+                pending_translation: None,
+                pending_vad: None,
+            })),
+        );
+    }
+
+    pub(crate) fn open_address_translation_detail(
+        &mut self,
+        ui: &mut Ui<'_>,
+        pid: u32,
+        address: u64,
+    ) {
+        let title = format!(
+            "{} - PID {pid} @ 0x{address:X}",
+            t!("view_process_page_tables")
+        );
+        let table = crate::windows::kernel::address_translation::TranslationReport::loading_table();
+        let job = crate::services::background::OneShot::spawn(move || {
+            crate::windows::kernel::address_translation::TranslationReport::query(pid, address)
+        });
+        let host = format!("row-detail-{}", self.next_win_id + 1);
+        self.open_window_kind(
+            ui,
+            &title,
+            860.0,
+            500.0,
+            WindowKind::RowDetail(Box::new(RowDetailState {
+                host,
+                table,
+                detail: None,
+                pending_translation: Some(job),
+                pending_vad: None,
+            })),
+        );
+    }
+
+    pub(crate) fn open_vad_detail(&mut self, ui: &mut Ui<'_>, pid: u32) {
+        let title = format!("{} - PID {pid}", t!("view_vad"));
+        let mut table = crate::domain::process_details::DetailTable::new(
+            &[
+                ("Address", 150.0),
+                ("Size", 100.0),
+                ("Protection", 110.0),
+                ("Type", 90.0),
+                ("Flags", 180.0),
+            ],
+            &[0, 1, 2],
+        );
+        table.row_keys.push("0".into());
+        table.push(vec![
+            "Loading".into(),
+            "-".into(),
+            "-".into(),
+            "-".into(),
+            "-".into(),
+        ]);
+        let job = crate::services::background::OneShot::spawn(move || {
+            crate::windows::process::process_details::query_process_vad_table(pid)
+        });
+        let host = format!("row-detail-{}", self.next_win_id + 1);
+        self.open_window_kind(
+            ui,
+            &title,
+            760.0,
+            500.0,
+            WindowKind::RowDetail(Box::new(RowDetailState {
+                host,
+                table,
+                detail: None,
+                pending_translation: None,
+                pending_vad: Some(job),
             })),
         );
     }
@@ -337,6 +423,53 @@ impl App {
 
     pub(super) fn row_detail_window(&mut self, ui: &mut Ui<'_>, s: &mut RowDetailState) {
         let host = s.host.clone();
+        if s.pending_vad.is_some() {
+            use crate::services::background::{OneShotPoll, poll_slot};
+            match poll_slot(&mut s.pending_vad) {
+                Some(OneShotPoll::Pending) => {}
+                Some(OneShotPoll::Ready(Ok(table))) => {
+                    s.table = table;
+                }
+                Some(OneShotPoll::Ready(Err(error))) => {
+                    let message =
+                        t!("details_vad_query_failed", error = error.to_string()).to_string();
+                    log::warn!("{message}");
+                    s.detail = Some(message.clone());
+                    self.notify_toast(Some(ToastMessage::warn(message)));
+                }
+                Some(OneShotPoll::Failed) => {
+                    let message = t!("details_vad_task_failed").to_string();
+                    log::warn!("{message}");
+                    s.detail = Some(message.clone());
+                    self.notify_toast(Some(ToastMessage::warn(message)));
+                }
+                None => {}
+            }
+        }
+        if s.pending_translation.is_some() {
+            use crate::services::background::{OneShotPoll, poll_slot};
+            match poll_slot(&mut s.pending_translation) {
+                Some(OneShotPoll::Pending) => {}
+                Some(OneShotPoll::Ready(Ok(report))) => {
+                    s.table = report.detail_table();
+                    s.detail = Some(report.summary());
+                }
+                Some(OneShotPoll::Ready(Err(error))) => {
+                    let message =
+                        t!("address_translation_failed", error = error.to_string()).to_string();
+                    log::warn!("{message}");
+                    s.detail = Some(message.clone());
+                    self.notify_toast(Some(ToastMessage::warn(message)));
+                }
+                Some(OneShotPoll::Failed) => {
+                    let message = t!("address_translation_task_failed").to_string();
+                    log::warn!("{message}");
+                    s.detail = Some(message.clone());
+                    self.notify_toast(Some(ToastMessage::warn(message)));
+                }
+                None => {}
+            }
+        }
         if s.detail.is_none() {
             self.detail_table(ui, &host, &s.table, None, true);
             return;

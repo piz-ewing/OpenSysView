@@ -158,12 +158,20 @@ pub struct MemWriteJob {
     data_len: usize,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemRwWriteConfirm {
+    WriteData,
+    WriteString,
+    CommitEdits,
+}
+
 pub struct MemRwState {
     pub dialog_key: String,
     pub file_mode: bool,
     pub section_mode: bool,
     pub kernel_address: bool,
     pub physical_mode: bool,
+    pub last_virtual_translation: Option<(String, u64)>,
     pub path: String,
     pub addr: String,
     pub size: String,
@@ -223,6 +231,9 @@ pub struct MemRwState {
     pub command_job: Option<MemCommandJob>,
     pub dump_job: Option<MemDumpJob>,
     pub write_job: Option<MemWriteJob>,
+    pub write_confirm: Option<(MemRwWriteConfirm, std::time::Instant)>,
+    pub translation_job: Option<OneShot<Result<u64, String>>>,
+    pub translation_virtual: Option<u64>,
     pub dump_save_job: Option<OneShot<Result<(), AppError>>>,
     pub notepad_job: Option<OneShot<Result<String, AppError>>>,
     pub disasm_cache: Option<(u64, usize, Vec<MemDisasmLine>)>,
@@ -238,6 +249,7 @@ impl Default for MemRwState {
             section_mode: false,
             kernel_address: false,
             physical_mode: false,
+            last_virtual_translation: None,
             path: String::new(),
             addr: "0xFFFFF78000000000".into(),
             size: "0x200".into(),
@@ -297,6 +309,9 @@ impl Default for MemRwState {
             command_job: None,
             dump_job: None,
             write_job: None,
+            write_confirm: None,
+            translation_job: None,
+            translation_virtual: None,
             dump_save_job: None,
             notepad_job: None,
             disasm_cache: None,

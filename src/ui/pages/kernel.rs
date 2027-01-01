@@ -10,8 +10,36 @@ use crate::domain::ioctl::IoctlCode;
 
 use crate::services::system::timestamp;
 use crate::ui::{nav_sidebar, page_tabs};
-use crate::windows::kernel::driver_control::call_driver;
 use crate::windows::kernel::system::hosts_path;
+
+const CLEAR_CACHE_CONFIRM_WINDOW: std::time::Duration = std::time::Duration::from_secs(5);
+static CLEAR_CACHE_CONFIRM: std::sync::LazyLock<
+    std::sync::Mutex<Option<(usize, std::time::Instant)>>,
+> = std::sync::LazyLock::new(|| std::sync::Mutex::new(None));
+
+fn clear_cache_confirm_armed(source: usize) -> bool {
+    let guard = CLEAR_CACHE_CONFIRM
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    guard.as_ref().is_some_and(|(armed_source, deadline)| {
+        *armed_source == source && std::time::Instant::now() <= *deadline
+    })
+}
+
+fn take_clear_cache_confirmation(source: usize) -> bool {
+    let mut guard = CLEAR_CACHE_CONFIRM
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let now = std::time::Instant::now();
+    if let Some((armed_source, deadline)) = guard.take()
+        && armed_source == source
+        && now <= deadline
+    {
+        return true;
+    }
+    *guard = Some((source, now + CLEAR_CACHE_CONFIRM_WINDOW));
+    false
+}
 fn apply_plugin_rows(data: &mut crate::data::Data, rows: Vec<Vec<String>>) {
     let mut icons = serde_json::Map::new();
     for (index, row) in rows.iter().enumerate() {
@@ -31,13 +59,7 @@ fn apply_plugin_rows(data: &mut crate::data::Data, rows: Vec<Vec<String>>) {
     }
 }
 
-pub enum HostsWriteOutcome {
-    Saved(std::path::PathBuf),
-    BackedUp {
-        name: String,
-        path: std::path::PathBuf,
-    },
-}
+use crate::application::hosts::HostsFileOutcome;
 
 impl App {
     pub(crate) fn open_kernel_pane(&mut self, west: &str, north: &str) {
@@ -90,6 +112,42 @@ impl App {
                 .bg(surface)
                 .children(|ui| {
                     crate::ui::theme::paint_page_background(ui, &mut self.icons);
+                    if let Some((notice, level)) =
+                        crate::windows::kernel::offsets::status::current_banner()
+                    {
+                        let theme = ui.theme();
+                        let (fg, bg) = match level {
+                            crate::windows::kernel::offsets::status::OffsetStatusLevel::Missing => {
+                                (theme.danger, theme.danger.alpha(0.12))
+                            }
+                            _ => (theme.warning, theme.warning.alpha(0.12)),
+                        };
+                        ui.container(
+                            cpui::Style::row()
+                                .w_fill()
+                                .px(10.0)
+                                .py(6.0)
+                                .rounded(4.0)
+                                .bg(bg)
+                                .items_center(),
+                        )
+                        .children(|ui| {
+                            ui.text(notice)
+                                .text_color(fg)
+                                .text_sm()
+                                .w_fill();
+                            if matches!(
+                                level,
+                                crate::windows::kernel::offsets::status::OffsetStatusLevel::Missing
+                            ) && ui
+                                .button(t!("offset_open_settings"))
+                                .small()
+                                .clicked()
+                            {
+                                self.pending_open_offset_settings = true;
+                            }
+                        });
+                    }
                     self.kernel_content(ui);
                 });
         });
@@ -267,6 +325,7 @@ impl App {
                 });
                 self.kernel_tables_for(ui, west, north);
             }
+            ("memory", "addr") => self.kernel_address_translation_pane(ui),
             ("memory", "search") => self.kernel_search_pane(ui),
             ("memory", "memrw") => self.kernel_memrw_pane(ui),
             ("storage", "files") => self.storage_files_pane(ui),
@@ -356,9 +415,9 @@ impl App {
                             );
                             if self.execute_user(Ok(request)).completed().is_some() {
                                 self.last_refreshed_kernel = None;
-                                self.toast = Some(ToastMessage::info(
+                                self.notify_toast(Some(ToastMessage::info(
                                     t!("windows_update_enabled").to_string(),
-                                ));
+                                )));
                             }
                         }
                         if ui
@@ -379,9 +438,9 @@ impl App {
                             );
                             if self.execute_user(Ok(request)).completed().is_some() {
                                 self.last_refreshed_kernel = None;
-                                self.toast = Some(ToastMessage::info(
+                                self.notify_toast(Some(ToastMessage::info(
                                     t!("windows_update_disabled").to_string(),
-                                ));
+                                )));
                             }
                         }
                     });
@@ -558,9 +617,9 @@ impl App {
                             if self.execute_user(Ok(request)).completed().is_some() {
                                 log::info!("Added Defender exclusion");
                                 self.refresh_defender_exclusions();
-                                self.toast = Some(ToastMessage::info(
+                                self.notify_toast(Some(ToastMessage::info(
                                     t!("defender_exclusion_added").to_string(),
-                                ));
+                                )));
                             }
                         }
                         self.table_pane(ui, "table-defenderExcl", "defenderExcl", true);
@@ -623,9 +682,9 @@ impl App {
         self.refresh_defender_exclusions();
         if all_ok {
             log::info!("Adding fixed drive Defender exclusions completed");
-            self.toast = Some(ToastMessage::info(
+            self.notify_toast(Some(ToastMessage::info(
                 t!("defender_exclusion_added").to_string(),
-            ));
+            )));
         }
     }
 
@@ -650,9 +709,9 @@ impl App {
         self.refresh_defender_exclusions();
         if removed > 0 {
             log::info!("Removed Defender exclusion(s): {removed}");
-            self.toast = Some(ToastMessage::info(
+            self.notify_toast(Some(ToastMessage::info(
                 t!("defender_exclusion_removed").to_string(),
-            ));
+            )));
         }
     }
 
@@ -724,23 +783,37 @@ impl App {
                 self.last_refreshed_kernel = None;
             }
             ui.spacer();
-            if ui.button(t!("clear_cache")).small().clicked() {
-                let source = crate::windows::kernel::drivers::UnloadedDriverSource::from_index(
-                    self.k_unloaded_source,
-                );
-                match call_driver(|driver| driver.clear_unloaded_driver_cache(source)) {
-                    Ok(()) => {
-                        log::info!("已清除缓存");
-                        self.last_refreshed_kernel = None;
-                        self.toast = Some(ToastMessage::info(t!("cache_cleared").to_string()));
-                    }
-                    Err(error) => {
-                        log::error!("DriverControl::clear_unloaded_driver_cache 失败：{error}");
-                        self.toast = Some(ToastMessage::error(format!(
-                            "{}: {error}",
-                            t!("clear_cache")
+            let clear_pending =
+                crate::application::kernel::background::clear_unloaded_cache_pending();
+            let armed = clear_cache_confirm_armed(self.k_unloaded_source);
+            let label = if armed {
+                t!("confirm_clear_cache")
+            } else {
+                t!("clear_cache")
+            };
+            if ui
+                .button(label)
+                .small()
+                .disabled(clear_pending)
+                .clicked()
+            {
+                if take_clear_cache_confirmation(self.k_unloaded_source) {
+                    let source =
+                        crate::windows::kernel::drivers::UnloadedDriverSource::from_index(
+                            self.k_unloaded_source,
+                        );
+                    let wake = self.background_wake();
+                    if crate::application::kernel::background::submit_clear_unloaded_driver_cache(
+                        source, wake,
+                    ) {
+                        self.notify_toast(Some(ToastMessage::info(
+                            t!("clear_cache_started").to_string(),
                         )));
                     }
+                } else {
+                    self.notify_toast(Some(ToastMessage::warn(
+                        t!("clear_cache_confirm_hint").to_string(),
+                    )));
                 }
             }
         });
@@ -812,12 +885,12 @@ impl App {
                                 if self.execute_user(Ok(load)).completed().is_some() {
                                     self.k_service = service.clone();
                                     log::info!("Installed driver service");
-                                    self.toast = Some(ToastMessage::info(format!(
+                                    self.notify_toast(Some(ToastMessage::info(format!(
                                         "{} {} {}",
                                         t!("driver_service"),
                                         service,
                                         t!("installed")
-                                    )));
+                                    ))));
                                 }
                             }
                         }
@@ -839,9 +912,9 @@ impl App {
                                 self.execute_user(Ok(request)).completed()
                             {
                                 self.k_service = service;
-                                self.toast = Some(ToastMessage::info(
+                                self.notify_toast(Some(ToastMessage::info(
                                     t!("driver_registry_entry_written").to_string(),
-                                ));
+                                )));
                             }
                         }
                     }
@@ -851,18 +924,22 @@ impl App {
                     if ui.button(t!("uninstall")).small().clicked() {
                         if self.ensure_elevated_or_restart(ui) {
                             use crate::application::kernel::{DriverAction, DriverActionRequest};
-                            let service = self.k_service.clone();
+                            let service = if self.k_service.trim().is_empty() {
+                                self.settings.standard_driver_service.trim().to_owned()
+                            } else {
+                                self.k_service.trim().to_owned()
+                            };
                             let request = DriverActionRequest::new(DriverAction::Unload {
                                 service: service.clone(),
                             });
                             if self.execute_user(Ok(request)).completed().is_some() {
                                 log::info!("Unloaded driver service");
-                                self.toast = Some(ToastMessage::info(format!(
+                                self.notify_toast(Some(ToastMessage::info(format!(
                                     "{} {} {}",
                                     t!("driver_service"),
                                     service,
                                     t!("uninstalled")
-                                )));
+                                ))));
                             }
                         }
                     }
@@ -873,13 +950,18 @@ impl App {
                     {
                         if self.ensure_elevated_or_restart(ui) {
                             use crate::application::kernel::{DriverAction, DriverActionRequest};
+                            let service = if self.k_service.trim().is_empty() {
+                                self.settings.standard_driver_service.trim().to_owned()
+                            } else {
+                                self.k_service.trim().to_owned()
+                            };
                             let request = DriverActionRequest::new(DriverAction::DeleteRegistry {
-                                service: self.k_service.clone(),
+                                service,
                             });
                             if self.execute_user(Ok(request)).completed().is_some() {
-                                self.toast = Some(ToastMessage::info(
+                                self.notify_toast(Some(ToastMessage::info(
                                     t!("driver_registry_cleaned").to_string(),
-                                ));
+                                )));
                             }
                         }
                     }
@@ -949,7 +1031,7 @@ impl App {
                                 } else {
                                     t!("wdm_driver_installation_complete").to_string()
                                 };
-                                self.toast = Some(ToastMessage::info(message));
+                                self.notify_toast(Some(ToastMessage::info(message)));
                             }
                         }
                     }
@@ -957,97 +1039,106 @@ impl App {
             });
             self.register_drop_field(ui, &card_response, DropField::Inf, &mut next_hover);
             let accent = ui.theme().accent;
-            let external_hovered = matches!(
-                previous_hover,
-                Some(DropField::ExternalExe | DropField::ExternalDriver)
-            );
+            let standard_hovered = previous_hover == Some(DropField::StandardDriver);
             let mut card = ui.column().w_fill().gap(10).p(12).bordered().rounded(6.0);
-            if external_hovered {
+            if standard_hovered {
                 card = card.border(1.0, accent).bg(accent.alpha(0.10));
             }
             let (_, card_response) = card.children_with_response(|ui| {
-                ui.text(t!("driver_external_install")).font_semibold();
-                let hint_key = if external_hovered {
+                ui.text(t!("standard_driver_config")).font_semibold();
+                let hint_key = if standard_hovered {
                     "drop_release_to_fill"
                 } else {
-                    "driver_toolkit_external_drop_hint"
+                    "driver_toolkit_standard_drop_hint"
                 };
                 let hint = ui.text(t!(hint_key));
-                if external_hovered {
+                if standard_hovered {
                     hint.text_color(accent);
                 } else {
                     hint.muted();
                 }
                 ui.row().w_fill().gap(8).items_center().children(|ui| {
-                    ui.text(t!("driver_external_exe")).w(70);
-                    ui.text_input(&mut self.k_external_exe).w_fill();
-                    if ui.button(t!("browse_2")).small().clicked() {
-                        ui.show_file_dialog(
-                            "drv-external-exe",
-                            FileDialog::open_file()
-                                .title(t!("driver_external_select_exe").to_string())
-                                .filter("EXE", &["exe"]),
-                        );
-                    }
-                });
-                ui.row().w_fill().gap(8).items_center().children(|ui| {
-                    ui.text(t!("driver_external_args")).w(70);
-                    ui.text_input(&mut self.k_external_args)
-                        .placeholder(t!("driver_external_args_placeholder"))
+                    ui.text(t!("driver_file")).w(70);
+                    ui.text_input(&mut self.k_standard_driver_file)
+                        .placeholder(t!("driver_file_placeholder"))
                         .w_fill();
-                });
-                ui.row().w_fill().gap(8).items_center().children(|ui| {
-                    ui.text(t!("driver_external_driver")).w(70);
-                    ui.text_input(&mut self.k_external_driver).w_fill();
                     if ui.button(t!("browse_2")).small().clicked() {
                         ui.show_file_dialog(
-                            "drv-external-driver",
+                            "drv-standard-driver",
                             FileDialog::open_file()
                                 .title(t!("select_driver_file").to_string())
-                                .filter("Driver Files", &["sys"]),
+                                .filter("Driver Files", &["sys", "drv"]),
                         );
                     }
+                });
+                ui.row().w_fill().gap(8).items_center().children(|ui| {
+                    ui.text(t!("service_name")).w(70);
+                    ui.text_input(&mut self.k_standard_driver_service)
+                        .placeholder(t!("service_name_placeholder"))
+                        .w(190);
+                });
+                ui.row().w_fill().gap(8).items_center().children(|ui| {
+                    ui.spacer();
                     if ui
-                        .button(t!("install").to_string())
+                        .button(t!("load").to_string())
                         .small()
                         .primary()
                         .clicked()
+                        && self.ensure_elevated_or_restart(ui)
                     {
-                        if self.ensure_elevated_or_restart(ui) {
-                            use crate::application::kernel::{DriverAction, DriverActionRequest};
-                            let request = DriverActionRequest::new(DriverAction::InstallExternal {
-                                exe: self.k_external_exe.clone(),
-                                args: self.k_external_args.clone(),
-                                driver_path: self.k_external_driver.clone(),
+                        use crate::application::kernel::{
+                            DriverAction, DriverActionOutput, DriverActionRequest,
+                        };
+                        let write = DriverActionRequest::new(DriverAction::WriteRegistry {
+                            file_path: self.k_standard_driver_file.clone(),
+                            service: self.k_standard_driver_service.trim().to_owned(),
+                        });
+                        if let Some(DriverActionOutput::Text(service)) =
+                            self.execute_user(Ok(write)).completed()
+                        {
+                            let load = DriverActionRequest::new(DriverAction::Load {
+                                service: service.clone(),
                             });
-                            if self.execute_user(Ok(request)).completed().is_some() {
-                                log::info!("External driver installation completed");
-                                self.toast = Some(ToastMessage::info(
-                                    t!("driver_external_install_complete").to_string(),
-                                ));
+                            if self.execute_user(Ok(load)).completed().is_some() {
+                                self.k_standard_driver_service = service.clone();
+                                log::info!("Loaded driver service with standard path");
+                                self.notify_toast(Some(ToastMessage::info(format!(
+                                    "{} {} {}",
+                                    t!("driver_service"),
+                                    service,
+                                    t!("driver_loaded")
+                                ))));
                             }
+                        }
+                    }
+                    if ui
+                        .button(t!("unload").to_string())
+                        .small()
+                        .clicked()
+                        && self.ensure_elevated_or_restart(ui)
+                    {
+                        use crate::application::kernel::{DriverAction, DriverActionRequest};
+                        let service = self.k_standard_driver_service.trim().to_owned();
+                        self.leave_kernel_mode_for_driver_unload();
+                        let request = DriverActionRequest::new(DriverAction::Unload {
+                            service: service.clone(),
+                        });
+                        if self.execute_user(Ok(request)).completed().is_some() {
+                            log::info!("Unloaded driver service with standard path");
+                            self.notify_toast(Some(ToastMessage::info(format!(
+                                "{} {} {}",
+                                t!("driver_service"),
+                                service,
+                                t!("uninstalled")
+                            ))));
                         }
                     }
                 });
             });
-            let pick = |drop: &cpui::FileDrop| {
-                let is_sys = drop
-                    .paths
-                    .first()
-                    .and_then(|path| path.extension())
-                    .and_then(|ext| ext.to_str())
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("sys"));
-                if is_sys {
-                    DropField::ExternalDriver
-                } else {
-                    DropField::ExternalExe
-                }
-            };
-            self.register_drop_zone(
+            self.register_drop_field(
                 ui,
                 &card_response,
-                DropField::ExternalExe,
-                pick,
+                DropField::StandardDriver,
                 &mut next_hover,
             );
         });
@@ -1063,14 +1154,9 @@ impl App {
                 self.k_inf = p.to_string_lossy().to_string();
             }
         }
-        if let Some(paths) = ui.file_dialog_result("drv-external-exe") {
+        if let Some(paths) = ui.file_dialog_result("drv-standard-driver") {
             if let Some(p) = paths.first() {
-                self.k_external_exe = p.to_string_lossy().to_string();
-            }
-        }
-        if let Some(paths) = ui.file_dialog_result("drv-external-driver") {
-            if let Some(p) = paths.first() {
-                self.k_external_driver = p.to_string_lossy().to_string();
+                self.k_standard_driver_file = p.to_string_lossy().to_string();
             }
         }
     }
@@ -1109,6 +1195,97 @@ impl App {
                 entry: "start",
             });
         let _ = self.execute_user(Ok(op_request));
+    }
+
+    fn kernel_address_translation_pane(&mut self, ui: &mut Ui<'_>) {
+        use crate::services::background::{OneShot, OneShotPoll, poll_slot};
+        if let Some(poll) = poll_slot(&mut self.k_addr_job) {
+            match poll {
+                OneShotPoll::Pending => {}
+                OneShotPoll::Ready(Ok(report)) => {
+                    let rows = report.rows();
+                    if let Some(def) = self.data.table_mut("addrTrans") {
+                        def.rows = rows;
+                    }
+                    self.k_addr_summary = Some(report.summary_table());
+                    self.k_addr_status.clear();
+                }
+                OneShotPoll::Ready(Err(error)) => {
+                    self.k_addr_status = t!(
+                        "address_translation_failed",
+                        error = error.to_string()
+                    )
+                    .to_string();
+                    self.notify_toast(Some(ToastMessage::warn(format!(
+                        "{}: {error}",
+                        t!("address_translation")
+                    ))));
+                }
+                OneShotPoll::Failed => {
+                    self.k_addr_status =
+                        t!("address_translation_task_failed").to_string();
+                    self.notify_toast(Some(ToastMessage::warn(format!(
+                        "{}: {}",
+                        t!("address_translation"),
+                        t!("address_translation_task_failed")
+                    ))));
+                }
+            }
+        }
+        let busy = self.k_addr_job.is_some();
+        let mut submit = false;
+        ui.row().w_fill().gap(8).items_center().children(|ui| {
+            ui.text(t!("pid"));
+            ui.text_input(&mut self.k_addr_pid).mono().w(90);
+            ui.text(t!("va_abbr"));
+            if ui
+                .text_input(&mut self.k_addr_input)
+                .mono()
+                .w_fill()
+                .submitted()
+            {
+                submit = true;
+            }
+            if ui
+                .button(t!("address_translation").to_string())
+                .small()
+                .primary()
+                .disabled(busy)
+                .clicked()
+            {
+                submit = true;
+            }
+        });
+        if let Some(summary) = self.k_addr_summary.take() {
+            ui.column().w_fill().h(258.0).children(|ui| {
+                self.detail_table(ui, "table-addrTransSummary", &summary, None, false);
+            });
+            self.k_addr_summary = Some(summary);
+        }
+        if !self.k_addr_status.is_empty() {
+            ui.text(self.k_addr_status.as_str()).text_sm().muted();
+        }
+        if submit && !busy {
+            let pid = self.k_addr_pid.trim().parse::<u32>();
+            let address = crate::domain::common::parse_hex_u64(&self.k_addr_input);
+            match (pid, address) {
+                (Ok(pid), Some(address)) => {
+                    self.k_addr_status =
+                        t!("address_translation_in_progress").to_string();
+                    self.k_addr_job = Some(OneShot::spawn(move || {
+                        crate::windows::kernel::address_translation::TranslationReport::query(
+                            pid, address,
+                        )
+                    }));
+                }
+                _ => {
+                    self.notify_toast(Some(ToastMessage::warn(
+                        t!("error_invalid_parameter").to_string(),
+                    )));
+                }
+            }
+        }
+        self.table_pane(ui, "table-addrTrans", "addrTrans", true);
     }
 
     fn kernel_search_pane(&mut self, ui: &mut Ui<'_>) {
@@ -1195,19 +1372,27 @@ impl App {
         self.k_mem = state;
     }
 
+    pub(crate) fn refresh_hosts_tabs(&mut self) {
+        let current_label = self.k_hosts_tabs.get(self.k_hosts_tab).cloned();
+        let mut tabs = vec!["hosts".to_owned()];
+        tabs.extend(crate::windows::kernel::system::hosts_backup_file_names());
+        self.k_hosts_tabs = tabs;
+        self.k_hosts_tab = current_label
+            .and_then(|label| self.k_hosts_tabs.iter().position(|item| *item == label))
+            .unwrap_or(0);
+    }
+
     fn hosts_pane(&mut self, ui: &mut Ui<'_>) {
         let hosts = hosts_path();
         let etc_dir = hosts
             .parent()
             .map(|path| path.to_path_buf())
             .unwrap_or_default();
-        let tabs = self.k_hosts_tabs.clone();
-        let current = self.k_hosts_tab.min(tabs.len().saturating_sub(1));
-        let current_label = tabs
-            .get(current)
+        let read_label = self
+            .k_hosts_tabs
+            .get(self.k_hosts_tab.min(self.k_hosts_tabs.len().saturating_sub(1)))
             .cloned()
             .unwrap_or_else(|| "hosts".to_owned());
-        let current_file = etc_dir.join(&current_label);
         if let Some(poll) = crate::services::background::poll_slot(&mut self.k_hosts_read_job) {
             use crate::services::background::OneShotPoll;
             match poll {
@@ -1216,7 +1401,7 @@ impl App {
                     if self.k_hosts_loading_label.as_deref() == Some(label.as_str()) {
                         self.k_hosts_loading_label = None;
                     }
-                    if label == current_label {
+                    if label == read_label {
                         match result {
                             Ok(content) => {
                                 self.k_hosts_text = content;
@@ -1240,10 +1425,10 @@ impl App {
                 }
                 OneShotPoll::Failed => {
                     self.k_hosts_loading_label = None;
-                    self.toast = Some(ToastMessage::error(format!(
+                    self.notify_toast(Some(ToastMessage::error(format!(
                         "{}: background task failed",
                         t!("read")
-                    )));
+                    ))));
                 }
             }
         }
@@ -1252,23 +1437,40 @@ impl App {
             match poll {
                 OneShotPoll::Pending => {}
                 OneShotPoll::Ready(Ok(outcome)) => match outcome {
-                    HostsWriteOutcome::Saved(path) => {
+                    HostsFileOutcome::Saved(path) => {
                         log::info!("Saved hosts file");
-                        self.toast = Some(ToastMessage::info(format!(
+                        self.notify_toast(Some(ToastMessage::info(format!(
                             "{}: {}",
                             t!("hosts_file_saved"),
                             path.display()
-                        )));
+                        ))));
                     }
-                    HostsWriteOutcome::BackedUp { name, path } => {
+                    HostsFileOutcome::BackedUp { name, path } => {
                         if !self.k_hosts_tabs.contains(&name) {
                             self.k_hosts_tabs.push(name);
                         }
-                        self.toast = Some(ToastMessage::info(format!(
+                        self.notify_toast(Some(ToastMessage::info(format!(
                             "{}: {}",
                             t!("hosts_file_backed_up"),
                             path.display()
-                        )));
+                        ))));
+                    }
+                    HostsFileOutcome::Deleted { name, path } => {
+                        if let Some(index) = self.k_hosts_tabs.iter().position(|tab| *tab == name) {
+                            self.k_hosts_tabs.remove(index);
+                            if index == self.k_hosts_tab {
+                                self.k_hosts_tab = 0;
+                                self.k_hosts_loaded = None;
+                                self.admin_hint.reset_latch();
+                            } else if index < self.k_hosts_tab {
+                                self.k_hosts_tab -= 1;
+                            }
+                        }
+                        self.notify_toast(Some(ToastMessage::info(format!(
+                            "{}: {}",
+                            t!("hosts_file_deleted"),
+                            path.display()
+                        ))));
                     }
                 },
                 OneShotPoll::Ready(Err(error)) => {
@@ -1281,17 +1483,24 @@ impl App {
                     );
                 }
                 OneShotPoll::Failed => {
-                    self.toast = Some(ToastMessage::error(format!(
+                    self.notify_toast(Some(ToastMessage::error(format!(
                         "{}: background task failed",
                         t!("save_failed")
-                    )));
+                    ))));
                 }
             }
         }
+        let tabs = self.k_hosts_tabs.clone();
+        let current = self.k_hosts_tab.min(tabs.len().saturating_sub(1));
+        let current_label = tabs
+            .get(current)
+            .cloned()
+            .unwrap_or_else(|| "hosts".to_owned());
+        let current_file = etc_dir.join(&current_label);
         if self.k_hosts_loaded.as_deref() != Some(current_label.as_str())
             && self.k_hosts_loading_label.as_deref() != Some(current_label.as_str())
         {
-            let request = crate::application::kernel::HostsReadRequest::new(
+            let request = crate::application::hosts::HostsReadRequest::new(
                 current_label.clone(),
                 current_file.display().to_string(),
             )
@@ -1371,11 +1580,11 @@ impl App {
                         "hosts",
                         "open_folder",
                     ) {
-                        self.toast = Some(ToastMessage::info(format!(
+                        self.notify_toast(Some(ToastMessage::info(format!(
                             "{}: {}",
                             t!("opened"),
                             etc_dir.display()
-                        )));
+                        ))));
                     }
                 }
                 if ui
@@ -1390,16 +1599,16 @@ impl App {
                         "hosts",
                         "open_notepad",
                     ) {
-                        self.toast = Some(ToastMessage::info(format!(
+                        self.notify_toast(Some(ToastMessage::info(format!(
                             "{}: {}",
                             t!("opened_in_notepad"),
                             current_file.display()
-                        )));
+                        ))));
                     }
                 }
                 ui.spacer();
                 if ui.button(t!("save_s")).small().clicked() {
-                    let request = crate::application::kernel::HostsWriteRequest::new(
+                    let request = crate::application::hosts::HostsWriteRequest::new(
                         current_file.display().to_string(),
                         self.k_hosts_text.clone(),
                     )
@@ -1415,7 +1624,7 @@ impl App {
                 if ui.button(t!("backup")).small().clicked() {
                     let name = format!("hosts.{}.bak", timestamp());
                     let backup_path = etc_dir.join(&name);
-                    let request = crate::application::kernel::HostsWriteRequest::backup(
+                    let request = crate::application::hosts::HostsWriteRequest::backup(
                         backup_path.display().to_string(),
                         self.k_hosts_text.clone(),
                         name,
@@ -1426,10 +1635,24 @@ impl App {
                     });
                     let _ = self.execute_user(Ok(request));
                 }
+                if current_label != "hosts"
+                    && ui.button(t!("delete")).small().clicked()
+                {
+                    let request = crate::application::hosts::HostsDeleteRequest::new(
+                        current_file.display().to_string(),
+                        current_label.clone(),
+                    )
+                    .with_origin(crate::application::operation::UiOrigin {
+                        page: "hosts",
+                        entry: "delete",
+                    });
+                    let _ = self.execute_user(Ok(request));
+                }
                 if ui.button(t!("refresh_r")).small().clicked() {
+                    self.refresh_hosts_tabs();
                     self.k_hosts_loaded = None;
                     self.admin_hint.reset_latch();
-                    self.toast = Some(ToastMessage::info(t!("hosts_refreshed").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("hosts_refreshed").to_string())));
                 }
             });
         });
@@ -1490,10 +1713,16 @@ impl App {
             ui.row().w_fill().gap(8).items_center().children(|ui| {
                 ui.text(t!("nt_symbol_path_environment_variable"));
                 ui.spacer();
-                let mut cn_mirror = self.k_sym_cn_mirror;
+                let cn_mirror_available = !crate::services::defaults::load()
+                    .symbols
+                    .cn_mirror_server
+                    .trim()
+                    .is_empty();
+                let mut cn_mirror = self.k_sym_cn_mirror && cn_mirror_available;
                 let mut official = self.k_sym_official;
                 let cn_changed = ui
                     .checkbox(&mut cn_mirror, t!("cn_mirror").to_string())
+                    .disabled(!cn_mirror_available)
                     .changed();
                 let official_changed = ui
                     .checkbox(&mut official, t!("microsoft_official").to_string())
@@ -1524,8 +1753,7 @@ impl App {
                     if self.execute_user(Ok(request)).completed().is_some() {
                         self.save_config();
                         log::info!("Updated _NT_SYMBOL_PATH");
-                        self.toast =
-                            Some(ToastMessage::info(t!("nt_symbol_path_updated").to_string()));
+                        self.notify_toast(Some(ToastMessage::info(t!("nt_symbol_path_updated").to_string())));
                     }
                 }
                 if ui
@@ -1637,7 +1865,7 @@ impl App {
                     self.save_config();
                 } else if notify_missing {
                     log::warn!("Debugger not found");
-                    self.toast = Some(ToastMessage::warn(t!("debugger_not_found").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("debugger_not_found").to_string())));
                 }
             }
             OneShotPoll::Failed => {
@@ -1671,7 +1899,7 @@ impl App {
                 }
                 OneShotPoll::Failed => {
                     self.k_plugins_requested_key = None;
-                    self.toast = Some(ToastMessage::error("plugin scan failed".to_owned()));
+                    self.notify_toast(Some(ToastMessage::error("plugin scan failed".to_owned())));
                 }
             }
         }
@@ -1874,10 +2102,14 @@ pub(crate) fn build_symbol_repository_path(
     let cache = expanded_symbol_cache_dir(cache_dir);
     let mut entries = Vec::new();
     let symbols = &crate::services::defaults::load().symbols;
-    if official {
+    let is_http_server = |url: &str| {
+        let lower = url.trim().to_ascii_lowercase();
+        lower.starts_with("http://") || lower.starts_with("https://")
+    };
+    if official && is_http_server(&symbols.microsoft_server) {
         entries.push(format!("srv*{cache}*{}", symbols.microsoft_server));
     }
-    if cn_mirror {
+    if cn_mirror && is_http_server(&symbols.cn_mirror_server) {
         entries.push(format!("srv*{cache}*{}", symbols.cn_mirror_server));
     }
     if entries.is_empty() {
@@ -1987,7 +2219,7 @@ mod tests {
         for key in [
             "driver_toolkit_driver_drop_hint",
             "driver_toolkit_inf_drop_hint",
-            "driver_toolkit_external_drop_hint",
+            "driver_toolkit_standard_drop_hint",
             "drop_release_to_fill",
         ] {
             assert!(catalog_line(ZH, key).is_some(), "missing zh key {key}");

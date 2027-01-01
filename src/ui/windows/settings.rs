@@ -5,7 +5,7 @@ use crate::ui::controls::table::system_palette_color;
 use crate::ui::toast::ToastMessage;
 use crate::windows::system::desktop::repo_root;
 use cpui::t;
-use cpui::{Color, Style, Ui};
+use cpui::{Color, FileDialog, Response, Style, Ui};
 
 const COLOR_ITEMS: [&str; 15] = [
     "已删除 / 文件缺失",
@@ -68,8 +68,17 @@ fn settings_group(
     title: impl std::fmt::Display,
     content: impl FnOnce(&mut Ui<'_>),
 ) {
+    let _ = settings_group_with_response(ui, title, false, content);
+}
+
+fn settings_group_with_response(
+    ui: &mut Ui<'_>,
+    title: impl std::fmt::Display,
+    highlighted: bool,
+    content: impl FnOnce(&mut Ui<'_>),
+) -> Response {
     let theme = ui.theme();
-    let style = Style::column()
+    let mut style = Style::column()
         .w_fill()
         .gap(8)
         .p(14)
@@ -77,13 +86,17 @@ fn settings_group(
         .bg(theme.surface)
         .border(1.0, theme.border)
         .rounded(6.0);
-    ui.container(style).children(|ui| {
+    if highlighted {
+        style = style.bg(theme.accent.alpha(0.10)).border(1.0, theme.accent);
+    }
+    let (_, response) = ui.container(style).children_with_response(|ui| {
         ui.text(title.to_string())
             .font_semibold()
             .text_size(theme.font_size + 0.5)
             .text_color(theme.foreground);
         ui.column().w_fill().gap(8).children(|ui| content(ui));
     });
+    response
 }
 
 fn settings_form_row(
@@ -238,6 +251,26 @@ fn open_settings_dir(app: &mut App, dir: &std::path::Path) {
     );
 }
 
+fn encode_issue_url_component(value: &str) -> String {
+    percent_encoding::utf8_percent_encode(value, percent_encoding::NON_ALPHANUMERIC).to_string()
+}
+
+fn offset_issue_url(build: Option<u32>, status: &str, diagnostics: &str) -> String {
+    let build = build
+        .map(|value| value.to_string())
+        .unwrap_or_else(|| "unknown".to_owned());
+    let diagnostics: String = diagnostics.chars().take(4000).collect();
+    let title = format!("Missing kernel offset snapshot for Windows Build {build}");
+    let body = format!(
+        "Windows Build: {build}\nStatus: {status}\n\nDiagnostics:\n```\n{diagnostics}\n```\n"
+    );
+    format!(
+        "https://github.com/piz-ewing/OpenSysView/issues/new?title={}&body={}",
+        encode_issue_url_component(&title),
+        encode_issue_url_component(&body)
+    )
+}
+
 fn mcp_guide(addr: &str, port: &str, token: &str) -> String {
     let endpoint = format!("http://{addr}:{port}/mcp");
     t!("mcp_guide", endpoint = endpoint.as_str(), token = token).to_string()
@@ -245,7 +278,7 @@ fn mcp_guide(addr: &str, port: &str, token: &str) -> String {
 
 impl App {
     pub fn settings_window(&mut self, ui: &mut Ui<'_>) {
-        let tabs: Vec<(usize, String)> = ["常规", "工具设置", "MCP", "外观"]
+        let tabs: Vec<(usize, String)> = ["常规", "驱动", "工具设置", "MCP", "外观", "偏移"]
             .iter()
             .enumerate()
             .map(|(index, label)| (index, tr(label).into_owned()))
@@ -259,6 +292,9 @@ impl App {
             crate::ui::classic_tabs(ui, &mut self.settings.tab, &tabs);
             let tab = self.settings.tab.min(tabs.len().saturating_sub(1));
             self.settings.tab = tab;
+            if tab != 1 {
+                self.file_drop_hover = None;
+            }
             match tab {
                 0 => {
                     let (_, scroll) = ui.scroll().w_fill().h_fill().children_with_response(|ui| {
@@ -271,13 +307,29 @@ impl App {
                 1 => {
                     let (_, scroll) = ui.scroll().w_fill().h_fill().children_with_response(|ui| {
                         ui.column().w_fill().gap(12).children(|ui| {
-                            self.settings_tools_tab(ui);
+                            self.settings_driver_tab(ui);
                         });
                     });
                     self.sync_scroll_position(ui, "scroll:settings-1", &scroll);
                 }
-                2 => self.settings_mcp_tab(ui),
-                _ => self.settings_appearance_tab(ui),
+                2 => {
+                    let (_, scroll) = ui.scroll().w_fill().h_fill().children_with_response(|ui| {
+                        ui.column().w_fill().gap(12).children(|ui| {
+                            self.settings_tools_tab(ui);
+                        });
+                    });
+                    self.sync_scroll_position(ui, "scroll:settings-2", &scroll);
+                }
+                3 => self.settings_mcp_tab(ui),
+                4 => self.settings_appearance_tab(ui),
+                _ => {
+                    let (_, scroll) = ui.scroll().w_fill().h_fill().children_with_response(|ui| {
+                        ui.column().w_fill().gap(12).children(|ui| {
+                            self.settings_offsets_tab(ui);
+                        });
+                    });
+                    self.sync_scroll_position(ui, "scroll:settings-5", &scroll);
+                }
             }
         });
         let settings_changed = self.settings != settings_snapshot;
@@ -329,9 +381,9 @@ impl App {
                 if self.execute_user(Ok(request)).completed().is_none() {
                     self.settings.ctx_menu = ctx_before;
                     log::error!("Failed to update context menu setting");
-                    self.toast = Some(ToastMessage::error(
+                    self.notify_toast(Some(ToastMessage::error(
                         t!("registry_update_failed").to_string(),
-                    ));
+                    )));
                 }
             }
             ui.checkbox(
@@ -361,9 +413,9 @@ impl App {
                 if self.execute_user(Ok(request)).completed().is_none() {
                     self.settings.autostart = autostart_before;
                     log::error!("Failed to update autostart setting");
-                    self.toast = Some(ToastMessage::error(
+                    self.notify_toast(Some(ToastMessage::error(
                         t!("registry_update_failed").to_string(),
-                    ));
+                    )));
                 }
             }
             ui.checkbox(
@@ -428,9 +480,9 @@ impl App {
                             Some(crate::windows::system::instance::Acquire::AlreadyRunning) => {
                                 self.settings.single_instance = single_before;
                                 log::warn!("Single instance already running");
-                                self.toast = Some(ToastMessage::warn(
+                                self.notify_toast(Some(ToastMessage::warn(
                                     t!("single_instance_already_running").to_string(),
-                                ));
+                                )));
                             }
                             None => {
                                 self.settings.single_instance = single_before;
@@ -559,6 +611,10 @@ impl App {
                 };
                 open_settings_dir(self, &symbol_dir);
             }
+            ui.text(t!("symbol_cache_hint"))
+                .muted()
+                .text_sm()
+                .w_fill();
         });
     }
 
@@ -637,6 +693,34 @@ impl App {
                     &mut self.settings.mcp_auto,
                     t!("start_mcp_automatically_on_launch").to_string(),
                 );
+                ui.checkbox(
+                    &mut self.settings.mcp_allow_remote,
+                    t!("mcp_allow_remote_listen").to_string(),
+                )
+                .disabled(running || starting);
+                ui.text(t!("mcp_allow_remote_hint")).muted().text_sm();
+                let dangerous_before = self.settings.mcp_allow_dangerous_writes;
+                if ui
+                    .checkbox(
+                        &mut self.settings.mcp_allow_dangerous_writes,
+                        t!("mcp_allow_dangerous_writes").to_string(),
+                    )
+                    .changed()
+                    && self.settings.mcp_allow_dangerous_writes != dangerous_before
+                {
+                    let request =
+                        crate::application::mcp::service::SetDangerousWritesRequest::new(
+                            self.settings.mcp_allow_dangerous_writes,
+                        )
+                        .with_origin(crate::application::operation::UiOrigin {
+                            page: "settings_mcp",
+                            entry: "allow_dangerous_writes",
+                        });
+                    if self.execute_user(Ok(request)).completed().is_none() {
+                        self.settings.mcp_allow_dangerous_writes = dangerous_before;
+                    }
+                }
+                ui.text(t!("mcp_allow_dangerous_writes_hint")).muted().text_sm();
                 ui.row().w_fill().gap(8).items_center().children(|ui| {
                     ui.text(t!("address_2")).w(50.0);
                     ui.text_input(&mut self.settings.mcp_addr)
@@ -765,8 +849,7 @@ impl App {
                         );
                         ui.request_repaint();
                         ui.request_repaint_after(std::time::Duration::from_secs(1));
-                        self.toast =
-                            Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
+                        self.notify_toast(Some(ToastMessage::info(t!("copied_to_clipboard").to_string())));
                     }
                 });
                 let mut guide = mcp_guide(&guide_addr, &guide_port, &self.settings.mcp_token);
@@ -778,6 +861,468 @@ impl App {
                     .h_fill();
             });
         });
+    }
+
+    fn settings_driver_tab(&mut self, ui: &mut Ui<'_>) {
+        settings_group(ui, t!("driver_load_mode"), |ui| {
+            let current = self.settings.driver_load_mode.min(1);
+            let mut mode = current;
+            ui.row().w_fill().gap(18).items_center().children(|ui| {
+                ui.radio(&mut mode, 0, t!("standard_load_driver").to_string());
+                ui.radio(&mut mode, 1, t!("command_line_load_driver").to_string());
+            });
+            if mode != current {
+                if mode == 1 {
+                    self.show_confirm_dialog(
+                        ui,
+                        t!("command_load_safety_title").to_string(),
+                        t!("command_load_safety_notice").to_string(),
+                        crate::app::PendingDialogAction::EnableCommandLoadMode,
+                    );
+                } else {
+                    self.settings.driver_load_mode = 0;
+                }
+            }
+        });
+        let default_driver_file = self.default_standard_driver_file();
+        settings_group(ui, t!("standard_driver_config"), |ui| {
+            ui.text(t!("standard_load_driver_hint")).muted().text_sm();
+            ui.checkbox(
+                &mut self.settings.standard_driver_use_custom_path,
+                t!("use_custom_driver_path"),
+            );
+            let custom_path = self.settings.standard_driver_use_custom_path;
+            settings_form_row(ui, t!("driver_file"), |ui| {
+                let mut default_file = default_driver_file.clone();
+                ui.row().w_fill().gap(8).items_center().children(|ui| {
+                    let placeholder = t!("standard_driver_file_placeholder");
+                    if custom_path {
+                        ui.text_input(&mut self.settings.standard_driver_file)
+                            .placeholder(placeholder)
+                            .mono()
+                            .w_fill();
+                    } else {
+                        ui.text_input(&mut default_file)
+                            .placeholder(placeholder)
+                            .mono()
+                            .read_only()
+                            .w_fill();
+                    }
+                    if ui.button(t!("browse_2").to_string()).small().clicked() {
+                        ui.show_file_dialog(
+                            "settings-drv-std",
+                            FileDialog::open_file()
+                                .title(t!("select_driver_file").to_string())
+                                .filter("Driver Files", &["sys", "drv"]),
+                        );
+                    }
+                });
+            });
+            settings_form_row(ui, t!("service_name"), |ui| {
+                ui.text_input(&mut self.settings.standard_driver_service)
+                    .placeholder(t!("service_name_placeholder"))
+                    .w_fill();
+            });
+        });
+        if self.settings.driver_load_mode.min(1) == 1 {
+            settings_group(ui, t!("command_line_load_driver"), |ui| {
+                ui.text(t!("command_script_hint")).muted().text_sm();
+                ui.text(t!("command_load_safety_notice")).muted().text_sm();
+                ui.checkbox(
+                    &mut self.settings.command_load_safety_acknowledged,
+                    t!("command_load_safety_ack"),
+                );
+                ui.column().w_fill().gap(4).children(|ui| {
+                    ui.text(t!("command_load_script"));
+                    ui.text_input(&mut self.settings.command_load_script)
+                        .multiline(8)
+                        .mono()
+                        .w_fill();
+                });
+                ui.column().w_fill().gap(4).children(|ui| {
+                    ui.text(t!("command_unload_script"));
+                    ui.text_input(&mut self.settings.command_unload_script)
+                        .multiline(4)
+                        .mono()
+                        .w_fill();
+                });
+            });
+        }
+        if let Some(paths) = ui.file_dialog_result("settings-drv-std")
+            && let Some(path) = paths.first()
+        {
+            self.settings.standard_driver_use_custom_path = true;
+            self.settings.standard_driver_file = path.to_string_lossy().into_owned();
+        }
+    }
+
+    fn request_offset_status_refresh(&mut self) {
+        let wake = self.background_wake();
+        self.offset_status_loaded =
+            crate::application::kernel::background::submit_offset_status_refresh(wake);
+    }
+
+    fn settings_offsets_tab(&mut self, ui: &mut Ui<'_>) {
+        use crate::application::kernel::background;
+        use crate::services::background::{OneShot, OneShotPoll, poll_slot};
+
+        if let Some(poll) = poll_slot(&mut self.baseline_job) {
+            match poll {
+                OneShotPoll::Pending => {}
+                OneShotPoll::Ready(Ok(message)) => {
+                    log::info!("Diagnostic baseline collection completed: {message}");
+                    let text =
+                        t!("offset_baseline_complete", message = message.as_str()).to_string();
+                    self.notify_toast(Some(ToastMessage::info(text)));
+                }
+                OneShotPoll::Ready(Err(error)) => {
+                    log::warn!("Diagnostic baseline collection failed: {error}");
+                    let text = t!("offset_baseline_failed", error = error.as_str()).to_string();
+                    self.notify_toast(Some(ToastMessage::warn(text)));
+                }
+                OneShotPoll::Failed => {
+                    log::error!("Diagnostic baseline background task terminated");
+                    let text = t!("offset_baseline_task_failed").to_string();
+                    self.notify_toast(Some(ToastMessage::warn(text)));
+                }
+            }
+        }
+        if let Some(poll) = background::poll_offset_status_refresh() {
+            match poll {
+                Ok(new_state) => {
+                    if let Ok(mut state) = self.offset_status_state.lock() {
+                        *state = new_state;
+                    }
+                    self.offset_status_loaded = true;
+                }
+                Err(()) => {
+                    log::error!("Offset status refresh background task terminated");
+                    let text = t!("offset_refresh_task_failed").to_string();
+                    if let Ok(mut state) = self.offset_status_state.lock() {
+                        state.status = text.clone();
+                    }
+                    self.offset_status_loaded = true;
+                    self.notify_toast(Some(ToastMessage::warn(text)));
+                }
+            }
+        }
+        if let Some(poll) = poll_slot(&mut self.offset_update_job) {
+            use crate::windows::kernel::offsets::builtin::SnapshotUpdateOutcome;
+            match poll {
+                OneShotPoll::Pending => {}
+                OneShotPoll::Ready(Ok(SnapshotUpdateOutcome::Downloaded { os_build, bytes })) => {
+                    log::info!("Offset snapshot updated: build={os_build} bytes={bytes}");
+                    self.notify_toast(Some(ToastMessage::info(
+                        t!(
+                            "offset_update_complete",
+                            build = os_build,
+                            bytes = bytes
+                        )
+                        .to_string(),
+                    )));
+                    self.offset_status_loaded = false;
+                    self.request_offset_status_refresh();
+                }
+                OneShotPoll::Ready(Ok(SnapshotUpdateOutcome::NotFound { os_build })) => {
+                    log::warn!("Offset snapshot not found on GitHub: build={os_build}");
+                    self.notify_toast(Some(ToastMessage::warn(
+                        t!("offset_update_not_found", build = os_build).to_string(),
+                    )));
+                }
+                OneShotPoll::Ready(Err(error)) => {
+                    log::warn!("Offset snapshot update failed: {error}");
+                    self.notify_toast(Some(ToastMessage::warn(
+                        t!("offset_update_failed", error = error.as_str()).to_string(),
+                    )));
+                }
+                OneShotPoll::Failed => {
+                    log::error!("Offset snapshot update background task terminated");
+                    self.notify_toast(Some(ToastMessage::warn(
+                        t!("offset_update_task_failed").to_string(),
+                    )));
+                }
+            }
+        }
+        if !self.offset_status_loaded {
+            self.request_offset_status_refresh();
+        }
+
+        let theme = ui.theme();
+        let small_size = theme.font_size - 1.0;
+        let baseline_dir = crate::windows::kernel::offsets::baseline::baseline_dir();
+        let baseline_dir_text = baseline_dir.display().to_string();
+        let offset_cache_dir = crate::windows::kernel::offsets::builtin::cache_dir();
+        let offset_cache_dir_text = offset_cache_dir.display().to_string();
+        let refresh_pending = background::offset_status_refresh_pending();
+        let updating = self.offset_update_job.is_some();
+        let busy =
+            self.baseline_job.is_some() || refresh_pending || updating;
+        let connected = crate::application::kernel::actions::is_driver_connected();
+        let current_build = crate::windows::kernel::offsets::current_os_build();
+        let update_progress = if updating {
+            self.offset_update_progress
+                .lock()
+                .ok()
+                .map(|progress| progress.clone())
+        } else {
+            None
+        };
+        let (rows, status, diagnostics, level) = {
+            let snapshot = self
+                .offset_status_state
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            (
+                snapshot.rows.clone(),
+                snapshot.status.clone(),
+                snapshot.diagnostics.clone(),
+                snapshot.level,
+            )
+        };
+        let mut refresh_clicked = false;
+        let mut copy_clicked = false;
+        let mut update_clicked = false;
+        let mut issue_clicked = false;
+        let mut baseline_clicked = false;
+        let mut open_baseline_clicked = false;
+
+        settings_group(ui, t!("offset_status_title"), |ui| {
+            if status.is_empty() {
+                ui.text(t!("offset_status_checking"))
+                    .muted()
+                    .text_size(small_size)
+                    .w_fill();
+            } else {
+                ui.text(status.as_str()).w_fill();
+            }
+            if level == crate::windows::kernel::offsets::status::OffsetStatusLevel::Missing {
+                ui.text(t!("offset_missing_guidance"))
+                    .text_color(theme.danger)
+                    .text_size(small_size)
+                    .w_fill();
+            }
+            ui.row().w_fill().gap(10).items_center().children(|ui| {
+                ui.text(t!("offset_col_module"))
+                    .w(120.0)
+                    .font_semibold()
+                    .text_size(small_size);
+                ui.text(t!("offset_col_snapshot"))
+                    .w(190.0)
+                    .font_semibold()
+                    .text_size(small_size);
+                ui.text(t!("offset_col_provenance"))
+                    .w_fill()
+                    .font_semibold()
+                    .text_size(small_size);
+                ui.text(t!("offset_col_binding"))
+                    .w(260.0)
+                    .font_semibold()
+                    .text_size(small_size);
+            });
+            for row in &rows {
+                ui.row().w_fill().gap(10).items_center().children(|ui| {
+                    ui.text(row.first().map(String::as_str).unwrap_or(""))
+                        .w(120.0)
+                        .text_size(small_size)
+                        .mono();
+                    ui.text(row.get(1).map(String::as_str).unwrap_or(""))
+                        .w(190.0)
+                        .text_size(small_size);
+                    ui.text(row.get(2).map(String::as_str).unwrap_or(""))
+                        .w_fill()
+                        .text_size(small_size)
+                        .mono();
+                    ui.text(row.get(3).map(String::as_str).unwrap_or(""))
+                        .w(260.0)
+                        .text_size(small_size);
+                });
+            }
+            ui.row().w_fill().gap(8).items_center().children(|ui| {
+                if ui
+                    .button(t!("offset_refresh_status"))
+                    .small()
+                    .disabled(busy)
+                    .clicked()
+                {
+                    refresh_clicked = true;
+                }
+                if ui
+                    .button(t!("offset_update_snapshot"))
+                    .small()
+                    .primary()
+                    .disabled(
+                        updating
+                            || refresh_pending
+                            || self.baseline_job.is_some()
+                            || current_build.is_none(),
+                    )
+                    .clicked()
+                {
+                    update_clicked = true;
+                }
+                if level == crate::windows::kernel::offsets::status::OffsetStatusLevel::Missing
+                    && ui
+                        .button(t!("offset_submit_issue"))
+                        .small()
+                        .clicked()
+                {
+                    issue_clicked = true;
+                }
+                if ui
+                    .button(t!("offset_copy_diagnostics"))
+                    .small()
+                    .disabled(diagnostics.is_empty())
+                    .clicked()
+                {
+                    copy_clicked = true;
+                }
+                if busy {
+                    ui.text(t!("offset_working")).text_size(small_size);
+                }
+            });
+            if let Some(progress) = update_progress.as_ref() {
+                let fraction = progress
+                    .total
+                    .filter(|total| *total > 0)
+                    .map(|total| (progress.downloaded as f32 / total as f32).clamp(0.0, 1.0))
+                    .unwrap_or(0.0);
+                ui.row().w_fill().gap(8).items_center().children(|ui| {
+                    crate::ui::controls::progress::progress_bar(
+                        ui,
+                        fraction,
+                        cpui::Sizing::FILL,
+                        8.0,
+                    );
+                    crate::ui::controls::progress::progress_percent(ui, fraction);
+                });
+                let progress_text = match progress.total {
+                    Some(total) if total > 0 => t!(
+                        "offset_update_progress",
+                        downloaded = progress.downloaded,
+                        total = total
+                    )
+                    .to_string(),
+                    _ => t!(
+                        "offset_update_progress_unknown",
+                        downloaded = progress.downloaded
+                    )
+                    .to_string(),
+                };
+                ui.text(progress_text)
+                    .muted()
+                    .text_size(small_size)
+                    .w_fill();
+                ui.request_repaint_after(std::time::Duration::from_millis(100));
+            }
+        });
+
+        settings_group(ui, t!("offset_diagnostics_title"), |ui| {
+            ui.text(
+                t!(
+                    "offset_baseline_directory",
+                    path = baseline_dir_text.as_str()
+                )
+                .to_string(),
+            )
+            .mono()
+            .text_size(small_size)
+            .w_fill();
+            ui.text(
+                t!(
+                    "offset_cache_directory",
+                    path = offset_cache_dir_text.as_str()
+                )
+                .to_string(),
+            )
+            .mono()
+            .text_size(small_size)
+            .w_fill();
+            ui.text(t!("offset_diagnostics_hint"))
+                .muted()
+                .text_size(small_size)
+                .w_fill();
+            ui.row().w_fill().gap(8).items_center().children(|ui| {
+                if ui
+                    .button(t!("offset_export_baseline"))
+                    .primary()
+                    .disabled(busy || !connected)
+                    .clicked()
+                {
+                    baseline_clicked = true;
+                }
+                if ui
+                    .button(t!("offset_open_baseline_dir"))
+                    .small()
+                    .clicked()
+                {
+                    open_baseline_clicked = true;
+                }
+            });
+        });
+
+        if copy_clicked {
+            ui.copy_text(diagnostics.clone());
+            self.notify_toast(Some(ToastMessage::info(
+                t!("offset_diagnostics_copied").to_string(),
+            )));
+        }
+        if open_baseline_clicked {
+            open_settings_dir(self, &baseline_dir);
+        }
+        if refresh_clicked {
+            self.request_offset_status_refresh();
+            self.notify_toast(Some(ToastMessage::info(
+                t!("offset_status_refreshed").to_string(),
+            )));
+        }
+        if issue_clicked {
+            let url = offset_issue_url(current_build, &status, &diagnostics);
+            let _ = self.execute_shell(
+                crate::application::shell::ShellOpenTarget::Url(url),
+                "settings",
+                "submit_offset_issue",
+            );
+        }
+        if update_clicked
+            && self.offset_update_job.is_none()
+            && let Some(os_build) = current_build
+        {
+            if let Ok(mut progress) = self.offset_update_progress.lock() {
+                *progress =
+                    crate::windows::kernel::offsets::builtin::SnapshotUpdateProgress::default();
+            }
+            let progress = std::sync::Arc::clone(&self.offset_update_progress);
+            let wake = self.background_wake();
+            self.offset_update_job = Some(OneShot::spawn_wake_optional(
+                move || {
+                    let mut on_progress = |downloaded: u64, total: Option<u64>| {
+                        if let Ok(mut state) = progress.lock() {
+                            state.downloaded = downloaded;
+                            state.total = total;
+                        }
+                    };
+                    crate::windows::kernel::offsets::builtin::update_snapshot_for_build(
+                        os_build,
+                        &mut on_progress,
+                    )
+                },
+                wake,
+            ));
+            ui.request_repaint_after(std::time::Duration::from_millis(50));
+        }
+        if self.offset_update_job.is_some() {
+            ui.request_repaint_after(std::time::Duration::from_millis(100));
+        }
+        if baseline_clicked && self.baseline_job.is_none() && connected {
+            let wake = self.background_wake();
+            self.baseline_job = Some(OneShot::spawn_wake_optional(
+                move || {
+                    crate::windows::kernel::offsets::baseline::collect_default_baseline()
+                        .map_err(|error| error.to_string())
+                },
+                wake,
+            ));
+        }
     }
 
     fn settings_appearance_tab(&mut self, ui: &mut Ui<'_>) {
@@ -792,6 +1337,7 @@ impl App {
                                 &[
                                     (0, t!("theme_cold_moon")),
                                     (5, t!("theme_china_red")),
+                                    (6, t!("theme_new_year")),
                                     (3, t!("theme_geek")),
                                     (1, t!("theme_utility")),
                                     (4, t!("theme_christmas")),
@@ -1047,9 +1593,9 @@ impl App {
                 {
                     self.settings.reset_appearance();
                     self.theme_mode = 0;
-                    self.toast = Some(ToastMessage::info(
+                    self.notify_toast(Some(ToastMessage::info(
                         t!("default_settings_restored").to_string(),
-                    ));
+                    )));
                 }
             });
         });
@@ -1086,6 +1632,16 @@ mod tests {
         assert_eq!(settings.system_colors_dark.len(), 15);
         assert_eq!(settings.system_colors_light[0], color_to_hex(light[0]));
         assert_eq!(settings.system_colors_dark[14], color_to_hex(dark[14]));
+    }
+
+    #[test]
+    fn offset_issue_url_encodes_build_and_diagnostics() {
+        let url = offset_issue_url(Some(26300), "status text", "module=ntoskrnl");
+        assert!(url.starts_with("https://github.com/piz-ewing/OpenSysView/issues/new?title="));
+        assert!(url.contains("26300"));
+        assert!(url.contains("body="));
+        assert!(!url.contains(' '));
+        assert!(!url.contains('\n'));
     }
 
     #[test]

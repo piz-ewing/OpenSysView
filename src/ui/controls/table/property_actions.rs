@@ -107,7 +107,7 @@ impl App {
             "复制选中行" => {
                 let text = self.project_host_row_text(host, cells);
                 ui.copy_text(text);
-                self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("selected_row_copied").to_string())));
                 true
             }
             "复制全部数据" => {
@@ -183,7 +183,7 @@ impl App {
             "复制选中行" => {
                 let text = self.project_host_row_text(host, cells);
                 ui.copy_text(text);
-                self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("selected_row_copied").to_string())));
                 true
             }
             "复制全部数据" => {
@@ -372,7 +372,7 @@ impl App {
             "修改环境变量" => {
                 let Some((name, value)) = self.env_record(host, row_key) else {
                     log::warn!("No data available");
-                    self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));
                     return true;
                 };
                 self.open_env_edit_dialog(
@@ -388,7 +388,7 @@ impl App {
             "删除环境变量" => {
                 let Some((name, _)) = self.env_record(host, row_key) else {
                     log::warn!("No data available");
-                    self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));
                     return true;
                 };
                 let title = t!("delete_environment_variable").to_string();
@@ -598,7 +598,7 @@ impl App {
                     });
                     if self.execute_user(Ok(request)).completed().is_some() {
                         log::debug!("Disabled/froze window");
-                        self.toast = Some(ToastMessage::info(t!("window_frozen").to_string()));
+                        self.notify_toast(Some(ToastMessage::info(t!("window_frozen").to_string())));
                     }
                 }
                 true
@@ -817,10 +817,10 @@ impl App {
                     if self.execute_user(Ok(request)).completed().is_some() {
                         log::debug!("Terminated process from network page");
                         self.refresh_process_tab(pid, 5);
-                        self.toast = Some(ToastMessage::info(format!(
+                        self.notify_toast(Some(ToastMessage::info(format!(
                             "{}: PID {pid}",
                             t!("process_terminated")
-                        )));
+                        ))));
                     }
                 }
                 true
@@ -828,14 +828,14 @@ impl App {
             "关闭连接" => {
                 let Some(record) = record else {
                     log::warn!("No data available");
-                    self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));
                     return true;
                 };
                 let Some(connection) = record.tcp4.as_ref() else {
                     log::warn!("Close connection unsupported");
-                    self.toast = Some(ToastMessage::warn(
+                    self.notify_toast(Some(ToastMessage::warn(
                         t!("close_connection_unsupported").to_string(),
-                    ));
+                    )));
                     return true;
                 };
                 let request = crate::application::network::Tcp4ConnectionCloseRequest::new(
@@ -849,7 +849,7 @@ impl App {
                     log::debug!("Closed TCP connection");
                     self.refresh_process_tab(pid, 5);
                     self.network_refresh_due = None;
-                    self.toast = Some(ToastMessage::info(t!("connection_closed").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("connection_closed").to_string())));
                 }
                 true
             }
@@ -1026,18 +1026,18 @@ impl App {
                     self.open_memrw_at(ui, Some(pid), Some(record.address));
                 } else {
                     log::warn!("No data available");
-                    self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));
                 }
                 true
             }
             "OEP对比" => {
                 let Some(record) = record else {
-                    self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));
                     return true;
                 };
                 let path = record.module.trim();
                 if path.is_empty() {
-                    self.toast = Some(ToastMessage::warn(t!("no_module_path").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("no_module_path").to_string())));
                     return true;
                 }
                 let base = if record.kind == "MEM_IMAGE" {
@@ -1050,7 +1050,7 @@ impl App {
             }
             "转储为PE" => {
                 let Some(record) = record else {
-                    self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));
                     return true;
                 };
                 let mut dump_base = None;
@@ -1069,7 +1069,7 @@ impl App {
                     }
                 }
                 let Some(base) = dump_base else {
-                    self.toast = Some(ToastMessage::warn(t!("invalid_pe_region").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("invalid_pe_region").to_string())));
                     return true;
                 };
                 let name = if record.module.trim().is_empty() {
@@ -1080,14 +1080,11 @@ impl App {
                 self.open_dump_module_pe_dialog(ui, pid, base, name);
                 true
             }
-            "查看进程页表" => {
-                if crate::windows::kernel::driver_control::driver_available() {
-                    self.kernel_mode_action(
-                        KernelAction::ViewProcessPageTable,
-                        &format!("PID {pid}"),
-                    );
+            "查看VAD" => {                 if pid != 0 {                     self.open_vad_detail(ui, pid);                 } else {                     self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));                 }                 true             }             "查看进程页表" => {
+                if let Some(record) = record {
+                    self.open_address_translation_detail(ui, pid, record.address);
                 } else {
-                    self.toast = Some(ToastMessage::warn(t!("kernel_driver_required").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));
                 }
                 true
             }
@@ -1095,7 +1092,7 @@ impl App {
                 let title = tr("Dump内存").into_owned();
                 let Some(record) = record else {
                     log::warn!("No data available");
-                    self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));
                     return true;
                 };
                 let request = crate::application::memory::ReadProcessMemoryRequest::new(
@@ -1242,6 +1239,53 @@ impl App {
             .cloned()
     }
 
+    pub(super) fn open_handle_permissions_window(
+        &mut self,
+        ui: &mut Ui<'_>,
+        host: &str,
+        row_key: Option<&str>,
+    ) {
+        let Some(pid) = prop_pid(host) else {
+            return;
+        };
+        let Some(record) = self.handle_record(host, row_key) else {
+            self.notify_toast(Some(ToastMessage::info(t!("handle_value").to_string())));
+            return;
+        };
+        let request = crate::application::handle::GetHandleSecurityRequest::new(
+            pid,
+            record.handle,
+            record.kind.clone(),
+        )
+        .with_origin(crate::application::operation::UiOrigin {
+            page: "handle_security",
+            entry: "context_menu",
+        });
+        let Some(sddl) = self.execute_user(Ok(request)).completed() else {
+            return;
+        };
+        let state = crate::ui::windows::HandlePermissionsState {
+            pid,
+            handle: record.handle,
+            kind: record.kind,
+            name: record.name,
+            object: record.object,
+            sddl,
+            status: String::new(),
+            status_ok: true,
+        };
+        let title = format!(
+            "{} - PID {pid} - 0x{:X}",
+            t!("modify_handle_permissions"),
+            state.handle
+        );
+        self.open_page_dialog(
+            ui,
+            title,
+            crate::ui::windows::PageDialog::HandlePermissions(state),
+        );
+    }
+
     pub(super) fn open_handle_access_window(
         &mut self,
         ui: &mut Ui<'_>,
@@ -1252,7 +1296,7 @@ impl App {
             return;
         };
         let Some(record) = self.handle_record(host, row_key) else {
-            self.toast = Some(ToastMessage::info(t!("handle_value").to_string()));
+            self.notify_toast(Some(ToastMessage::info(t!("handle_value").to_string())));
             return;
         };
         let state = HandleAccessState {
@@ -1329,7 +1373,7 @@ impl App {
             }
             "关闭句柄" => {
                 let Some(handle) = handle else {
-                    self.toast = Some(ToastMessage::info(t!("handle_value").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("handle_value").to_string())));
                     return true;
                 };
                 let request = crate::application::handle::CloseHandleRequest::new(pid, handle)
@@ -1340,13 +1384,13 @@ impl App {
                 if self.execute_user(Ok(request)).completed().is_some() {
                     log::debug!("Closed handle");
                     self.refresh_process_tab(pid, 3);
-                    self.toast = Some(ToastMessage::info(t!("handle_closed").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("handle_closed").to_string())));
                 }
                 true
             }
             "复制句柄" => {
                 let Some(handle) = handle else {
-                    self.toast = Some(ToastMessage::info(t!("handle_value").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("handle_value").to_string())));
                     return true;
                 };
                 let request = crate::application::handle::DuplicateHandleRequest::new(pid, handle)
@@ -1359,10 +1403,10 @@ impl App {
                     log::debug!("Duplicated handle");
                     self.duplicated_handles.push(duplicated);
                     ui.copy_text(format!("0x{value:X}"));
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: 0x{value:X}",
                         t!("handle_duplicated")
-                    )));
+                    ))));
                 }
                 true
             }
@@ -1371,22 +1415,19 @@ impl App {
                 true
             }
             "修改句柄权限" => {
-                log::warn!("Handle permissions unsupported");
-                self.toast = Some(ToastMessage::warn(
-                    t!("handle_permissions_unsupported").to_string(),
-                ));
+                self.open_handle_permissions_window(ui, host, row_key);
                 true
             }
             "转存到文件" => {
                 let title = t!("dump_handle_file").to_string();
                 let Some(record) = record else {
                     log::warn!("Handle value unavailable");
-                    self.toast = Some(ToastMessage::warn(t!("handle_value").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("handle_value").to_string())));
                     return true;
                 };
                 if record.kind != "File" {
                     log::warn!("Handle is not a File object");
-                    self.toast = Some(ToastMessage::warn(t!("handle_dump_not_file").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("handle_dump_not_file").to_string())));
                     return true;
                 }
                 let request =
@@ -1500,7 +1541,7 @@ impl App {
             "挂起线程" => {
                 let Some(tid) = tid else {
                     log::warn!("Thread ID unavailable");
-                    self.toast = Some(ToastMessage::warn(t!("thread_id_unavailable").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("thread_id_unavailable").to_string())));
                     return true;
                 };
                 match suspend_thread(tid) {
@@ -1508,24 +1549,24 @@ impl App {
                         if pid != 0 {
                             self.refresh_process_tab(pid, 1);
                         }
-                        self.toast = Some(ToastMessage::info(format!(
+                        self.notify_toast(Some(ToastMessage::info(format!(
                             "{}: TID {tid}",
                             t!("thread_suspended")
-                        )));
+                        ))));
                     }
                     Err(error) => {
                         log::error!("Failed to suspend thread: {error}");
-                        self.toast = Some(ToastMessage::error(format!(
+                        self.notify_toast(Some(ToastMessage::error(format!(
                             "{}: {error}",
                             t!("failed_to_suspend_thread")
-                        )));
+                        ))));
                     }
                 }
             }
             "恢复线程" => {
                 let Some(tid) = tid else {
                     log::warn!("Thread ID unavailable");
-                    self.toast = Some(ToastMessage::warn(t!("thread_id_unavailable").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("thread_id_unavailable").to_string())));
                     return true;
                 };
                 match resume_thread(tid) {
@@ -1533,24 +1574,24 @@ impl App {
                         if pid != 0 {
                             self.refresh_process_tab(pid, 1);
                         }
-                        self.toast = Some(ToastMessage::info(format!(
+                        self.notify_toast(Some(ToastMessage::info(format!(
                             "{}: TID {tid}",
                             t!("thread_resumed")
-                        )));
+                        ))));
                     }
                     Err(error) => {
                         log::error!("Failed to resume thread: {error}");
-                        self.toast = Some(ToastMessage::error(format!(
+                        self.notify_toast(Some(ToastMessage::error(format!(
                             "{}: {error}",
                             t!("failed_to_resume_thread")
-                        )));
+                        ))));
                     }
                 }
             }
             "结束线程" => {
                 let Some(tid) = tid else {
                     log::warn!("Thread ID unavailable");
-                    self.toast = Some(ToastMessage::warn(t!("thread_id_unavailable").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("thread_id_unavailable").to_string())));
                     return true;
                 };
                 match terminate_thread(tid) {
@@ -1558,17 +1599,17 @@ impl App {
                         if pid != 0 {
                             self.refresh_process_tab(pid, 1);
                         }
-                        self.toast = Some(ToastMessage::info(format!(
+                        self.notify_toast(Some(ToastMessage::info(format!(
                             "{}: TID {tid}",
                             t!("thread_terminated")
-                        )));
+                        ))));
                     }
                     Err(error) => {
                         log::error!("Failed to terminate thread: {error}");
-                        self.toast = Some(ToastMessage::error(format!(
+                        self.notify_toast(Some(ToastMessage::error(format!(
                             "{}: {error}",
                             t!("failed_to_terminate_thread")
-                        )));
+                        ))));
                     }
                 }
             }
@@ -1610,9 +1651,9 @@ impl App {
                 if let (Some(pid), Some(address)) = ((pid != 0).then_some(pid), address) {
                     self.open_memrw_at(ui, Some(pid), Some(address));
                 } else {
-                    self.toast = Some(ToastMessage::warn(
+                    self.notify_toast(Some(ToastMessage::warn(
                         t!("thread_entry_address_unavailable").to_string(),
-                    ));
+                    )));
                 }
             }
             "高亮非模块线程" => {
@@ -1628,14 +1669,14 @@ impl App {
             "不显示系统模块" => {
                 self.thread_hide_system_module = !self.thread_hide_system_module;
                 self.save_config();
-                self.toast = Some(ToastMessage::info(
+                self.notify_toast(Some(ToastMessage::info(
                     t!(if self.thread_hide_system_module {
                         "system_modules_hidden"
                     } else {
                         "system_modules_shown"
                     })
                     .to_string(),
-                ));
+                )));
             }
             "扫描文件" => {
                 self.ctx_scan_file(&path);
@@ -1648,17 +1689,17 @@ impl App {
             }
             "复制单格" => {
                 ui.copy_text(cells.first().cloned().unwrap_or_default());
-                self.toast = Some(ToastMessage::info(t!("cell_copied").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("cell_copied").to_string())));
             }
             "复制选中行" => {
                 let text = self.project_host_row_text(host, cells);
                 ui.copy_text(text);
-                self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("selected_row_copied").to_string())));
             }
             "复制全部数据" => {
                 let Some((_, rows)) = self.thread_rows_for_host(host) else {
                     log::warn!("线程数据尚未加载");
-                    self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));
                     return true;
                 };
                 let text = rows
@@ -1667,7 +1708,7 @@ impl App {
                     .collect::<Vec<_>>()
                     .join("\n");
                 ui.copy_text(text);
-                self.toast = Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("copied_to_clipboard").to_string())));
             }
             "导出json" | "导出txt" | "导出html" => {
                 let format = match label {
@@ -1677,7 +1718,7 @@ impl App {
                 };
                 let Some((headers, rows)) = self.thread_rows_for_host(host) else {
                     log::warn!("线程数据尚未加载");
-                    self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));
                     return true;
                 };
                 self.pending_proc_export = Some((format.to_owned(), headers, rows));
@@ -1808,11 +1849,11 @@ impl App {
                         .collect::<Vec<_>>()
                         .join("\n");
                     ui.copy_text(text);
-                    self.toast = Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("copied_to_clipboard").to_string())));
                 } else {
                     let text = self.project_host_row_text(host, cells);
                     ui.copy_text(text);
-                    self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("selected_row_copied").to_string())));
                 }
             }
             "导出json" | "导出txt" | "导出html" => {
@@ -1823,9 +1864,9 @@ impl App {
                 };
                 let Some((headers, rows)) = self.thread_info_data(host) else {
                     log::warn!("Thread information not found");
-                    self.toast = Some(ToastMessage::warn(
+                    self.notify_toast(Some(ToastMessage::warn(
                         t!("thread_information_not_found_process_may_03e32356").to_string(),
-                    ));
+                    )));
                     return true;
                 };
                 let (pid, tid, tab) = thread_host(host).unwrap_or((0, 0, 0));
@@ -1862,14 +1903,14 @@ impl App {
             "不显示系统模块" => {
                 self.thread_hide_system_module = !self.thread_hide_system_module;
                 self.save_config();
-                self.toast = Some(ToastMessage::info(
+                self.notify_toast(Some(ToastMessage::info(
                     t!(if self.thread_hide_system_module {
                         "system_modules_hidden"
                     } else {
                         "system_modules_shown"
                     })
                     .to_string(),
-                ));
+                )));
             }
             "扫描文件" => {
                 let path = cells
@@ -2095,11 +2136,11 @@ impl App {
             }
             "OEP对比" => {
                 let Some(base) = base.filter(|base| *base != 0) else {
-                    self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));
                     return true;
                 };
                 if path.is_empty() {
-                    self.toast = Some(ToastMessage::warn(t!("no_module_path").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("no_module_path").to_string())));
                     return true;
                 }
                 self.open_oep_compare_dialog(ui, pid, path, base, paths_file_name(path));
@@ -2116,7 +2157,7 @@ impl App {
                     });
                 if self.execute_user(Ok(request)).completed().is_some() {
                     self.refresh_process_tab(pid, 2);
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {}",
                         t!("module_unloaded"),
                         if name.is_empty() {
@@ -2124,7 +2165,7 @@ impl App {
                         } else {
                             name
                         }
-                    )));
+                    ))));
                 }
             }
             "远程线程注入" => {
@@ -2166,14 +2207,14 @@ impl App {
             "不显示系统模块" => {
                 self.module_hide_system_module = !self.module_hide_system_module;
                 self.save_config();
-                self.toast = Some(ToastMessage::info(
+                self.notify_toast(Some(ToastMessage::info(
                     t!(if self.module_hide_system_module {
                         "system_modules_hidden"
                     } else {
                         "system_modules_shown"
                     })
                     .to_string(),
-                ));
+                )));
             }
             "扫描文件" => {
                 self.ctx_scan_file(&path);
@@ -2193,11 +2234,11 @@ impl App {
                         .collect::<Vec<_>>()
                         .join("\n");
                     ui.copy_text(text);
-                    self.toast = Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("copied_to_clipboard").to_string())));
                 } else {
                     let text = self.project_host_row_text(host, cells);
                     ui.copy_text(text);
-                    self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("selected_row_copied").to_string())));
                 }
             }
             "导出json" | "导出txt" | "导出html" => {
@@ -2208,9 +2249,9 @@ impl App {
                 };
                 let Some((headers, rows)) = self.module_table_data(pid) else {
                     log::warn!("Cannot obtain process path");
-                    self.toast = Some(ToastMessage::warn(
+                    self.notify_toast(Some(ToastMessage::warn(
                         t!("cannot_obtain_process_path").to_string(),
-                    ));
+                    )));
                     return true;
                 };
                 let (headers, rows) = self.project_host_table(host, headers, rows);

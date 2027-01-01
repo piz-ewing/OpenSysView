@@ -60,12 +60,12 @@ impl ResourceReadContext {
     fn read_bytes(&self, rva: u64, size: usize) -> Result<Vec<u8>, AppError> {
         let size = size.min(4 * 1024 * 1024);
         if let Some((pid, base, _)) = self.mem_target {
-            return crate::windows::process::process_ops::read_process_memory(
+            return crate::windows::kernel::sys_ops::read_process_memory(
                 pid,
                 base.wrapping_add(rva),
                 size,
             )
-            .map_err(|error| AppError::io("read resource memory", error));
+            .map_err(AppError::from);
         }
         use std::io::{Read, Seek, SeekFrom};
         let offset = self
@@ -293,11 +293,11 @@ impl App {
                 let submitted = response.submitted();
                 filter_response = Some(response);
                 if submitted {
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {}",
                         t!("search"),
                         self.scan_strings_q
-                    )));
+                    ))));
                 }
                 ui.checkbox(&mut self.scan_strings_regex, t!("regex"));
                 let rows = tables
@@ -597,7 +597,7 @@ impl App {
             }
             if !lines.is_empty() {
                 ui.copy_text(lines.join("\n"));
-                self.toast = Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("copied_to_clipboard").to_string())));
             }
         }
         self.table_cell_selection
@@ -646,7 +646,7 @@ impl App {
         let target = self.scan_path.trim().to_owned();
         if target.is_empty() {
             log::warn!("Select a file to scan");
-            self.toast = Some(ToastMessage::warn(t!("select_a_file_to_scan").to_string()));
+            self.notify_toast(Some(ToastMessage::warn(t!("select_a_file_to_scan").to_string())));
             return;
         }
         if self.scan_dump_save_job.is_some() {
@@ -724,16 +724,16 @@ impl App {
 
     fn scan_start_pe_detect(&mut self) {
         if self.scan_mem_target().is_some() {
-            self.toast = Some(ToastMessage::warn(t!("pe_detect_file_only").to_string()));
+            self.notify_toast(Some(ToastMessage::warn(t!("pe_detect_file_only").to_string())));
             return;
         }
         let source = std::path::PathBuf::from(self.scan_path.trim());
         if self.scan_path.trim().is_empty() || !source.is_file() {
-            self.toast = Some(ToastMessage::warn(t!("select_a_file_to_scan").to_string()));
+            self.notify_toast(Some(ToastMessage::warn(t!("select_a_file_to_scan").to_string())));
             return;
         }
         let wake = self.background_wake();
-        self.toast = Some(ToastMessage::info(t!("pe_detect_started").to_string()));
+        self.notify_toast(Some(ToastMessage::info(t!("pe_detect_started").to_string())));
         self.pe_detect_job = Some(
             crate::services::background::OneShot::spawn_cancellable_with_wake(
                 move |cancel| crate::services::pe_analysis::analyze_file(&source, &cancel),
@@ -796,7 +796,7 @@ impl App {
                 u16::from_str_radix(hex, 16).ok()
             });
         let Some(dll_characteristics) = dll_characteristics else {
-            self.toast = Some(ToastMessage::warn(t!("scan_pe_required").to_string()));
+            self.notify_toast(Some(ToastMessage::warn(t!("scan_pe_required").to_string())));
             return;
         };
         let load_config = self.scan_load_config_fields();
@@ -843,14 +843,14 @@ impl App {
             }
             Err(error) => {
                 log::warn!("WinCheckSec failed: {error}");
-                self.toast = Some(ToastMessage::warn(format!("WinCheckSec: {error}")));
+                self.notify_toast(Some(ToastMessage::warn(format!("WinCheckSec: {error}"))));
             }
         }
     }
 
     fn scan_virustotal(&mut self) {
         let Some(hash) = self.scan_general_value("SHA256") else {
-            self.toast = Some(ToastMessage::warn(t!("scan_result_required").to_string()));
+            self.notify_toast(Some(ToastMessage::warn(t!("scan_result_required").to_string())));
             return;
         };
         let url = format!("https://www.virustotal.com/gui/file/{hash}");
@@ -862,20 +862,20 @@ impl App {
             entry: "virustotal",
         });
         if self.execute_user(Ok(request)).completed().is_some() {
-            self.toast = Some(ToastMessage::info(
+            self.notify_toast(Some(ToastMessage::info(
                 t!("virustotal_opened", hash = hash.as_str()).to_string(),
-            ));
+            )));
         }
     }
 
     fn scan_start_upx(&mut self, ui: &mut Ui<'_>, pack: bool) {
         if self.scan_mem_target().is_some() {
-            self.toast = Some(ToastMessage::warn(t!("upx_file_only").to_string()));
+            self.notify_toast(Some(ToastMessage::warn(t!("upx_file_only").to_string())));
             return;
         }
         let source = std::path::PathBuf::from(self.scan_path.trim());
         if self.scan_path.trim().is_empty() || !source.is_file() {
-            self.toast = Some(ToastMessage::warn(t!("select_a_file_to_scan").to_string()));
+            self.notify_toast(Some(ToastMessage::warn(t!("select_a_file_to_scan").to_string())));
             return;
         }
         let stem = source
@@ -1651,7 +1651,7 @@ impl App {
         }
         let Some(key) = self.scan_res_key.clone() else {
             log::warn!("No data available");
-            self.toast = Some(ToastMessage::warn(t!("no_data_2").to_string()));
+            self.notify_toast(Some(ToastMessage::warn(t!("no_data_2").to_string())));
             return;
         };
         self.show_confirm_dialog(
@@ -1673,7 +1673,7 @@ impl App {
             });
         if self.execute_user(Ok(request)).completed().is_some() {
             log::info!("Deleted resource");
-            self.toast = Some(ToastMessage::info(t!("resource_deleted").to_string()));
+            self.notify_toast(Some(ToastMessage::info(t!("resource_deleted").to_string())));
             if self.scan_path == path {
                 self.request_scan();
             }
@@ -1785,12 +1785,12 @@ pub(crate) fn dump_scan_source(
                     return Err(AppError::Background(BackgroundError::Cancelled));
                 }
                 let chunk = (size - offset).min(CHUNK);
-                let bytes = crate::windows::process::process_ops::read_process_memory(
+                let bytes = crate::windows::kernel::sys_ops::read_process_memory(
                     pid,
                     base.saturating_add(offset as u64),
                     chunk,
                 )
-                .map_err(|error| AppError::io("read process memory dump", error))?;
+                .map_err(AppError::from)?;
                 if bytes.is_empty() {
                     break;
                 }

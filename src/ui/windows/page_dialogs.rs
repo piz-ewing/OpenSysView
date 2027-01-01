@@ -23,6 +23,7 @@ pub enum PageDialog {
     },
     EditEnv(EnvEditState),
     HandleAccess(HandleAccessState),
+    HandlePermissions(HandlePermissionsState),
     MemoryProtect(MemoryProtectState),
     DumpModulePe(DumpPeState),
     LocateMemory {
@@ -127,6 +128,7 @@ impl App {
             PageDialog::AddAtom { name } => self.add_atom_dialog(ui, name),
             PageDialog::EditEnv(s) => self.env_edit_dialog(ui, s),
             PageDialog::HandleAccess(s) => self.handle_access_window(ui, s),
+            PageDialog::HandlePermissions(s) => self.handle_permissions_window(ui, s),
             PageDialog::MemoryProtect(s) => self.memory_protect_window(ui, s),
             PageDialog::DumpModulePe(s) => self.dump_module_pe_window(ui, s),
             PageDialog::LocateMemory {
@@ -293,7 +295,7 @@ impl App {
             let atom_name = name.trim().to_owned();
             if atom_name.is_empty() {
                 log::warn!("Atom name is empty");
-                self.toast = Some(ToastMessage::warn(t!("atom_name").to_string()));
+                self.notify_toast(Some(ToastMessage::warn(t!("atom_name").to_string())));
             } else {
                 let request = crate::application::window::AtomActionRequest::new(
                     crate::application::window::AtomAction::Add(atom_name.clone()),
@@ -305,12 +307,12 @@ impl App {
                 if let Some(crate::application::window::AtomActionOutput::Added(atom)) =
                     self.execute_user(Ok(request)).completed()
                 {
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {} (0x{:x})",
                         t!("atom_added"),
                         atom_name,
                         atom
-                    )));
+                    ))));
                     self.refresh_gui_atoms_now();
                     self.last_refreshed_kernel = None;
                     close = true;
@@ -371,10 +373,10 @@ impl App {
                         s.pid,
                         crate::domain::process_details::ProcessDetailsScope::ENV,
                     );
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {name}",
                         t!("environment_variable_set")
-                    )));
+                    ))));
                     close = true;
                 } else {
                     s.error = t!("error_operation_failed").to_string();
@@ -586,14 +588,14 @@ impl App {
                         } else {
                             log::info!("Route updated");
                         }
-                        self.toast = Some(ToastMessage::info(
+                        self.notify_toast(Some(ToastMessage::info(
                             t!(if added {
                                 "route_added"
                             } else {
                                 "route_updated"
                             })
                             .to_string(),
-                        ));
+                        )));
                         self.route_refresh_disabled_style();
                         self.last_refreshed_kernel = None;
                         close = true;
@@ -731,7 +733,7 @@ impl App {
             };
             if self.execute_user(Ok(request)).completed().is_some() {
                 log::info!("Firewall rule saved");
-                self.toast = Some(ToastMessage::info(t!("firewall_rule_saved").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("firewall_rule_saved").to_string())));
                 self.last_refreshed_kernel = None;
                 close = true;
             } else {
@@ -1024,7 +1026,7 @@ impl App {
                 }
                 None => {
                     log::warn!("Invalid PID");
-                    self.toast = Some(ToastMessage::warn(t!("select_pid_invalid").to_string()));
+                    self.notify_toast(Some(ToastMessage::warn(t!("select_pid_invalid").to_string())));
                 }
             }
         }

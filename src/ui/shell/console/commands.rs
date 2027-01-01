@@ -8,7 +8,7 @@ use windows_sys::Win32::System::Diagnostics::Debug::{
 };
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
-use crate::app::{App, ConsoleJob};
+use crate::app::{App, ConsoleJob, ConsoleLineFilter};
 use crate::application::error::AppError;
 use crate::application::presenter::{format_message, present_error};
 use crate::domain::process::ProcessNode;
@@ -51,9 +51,10 @@ impl App {
             self.push_console_line(t!("console_too_many_commands").to_string());
             return;
         }
+        let filters = self.console_pending_filters.clone();
         let wake = self.background_wake();
         let job = OneShot::spawn_dedicated_cancellable_with_wake("opensysview-console", task, wake);
-        self.console_jobs.push(ConsoleJob { job });
+        self.console_jobs.push(ConsoleJob { job, filters });
     }
 
     pub(crate) fn poll_console_jobs(&mut self) {
@@ -63,17 +64,26 @@ impl App {
             match poll {
                 OneShotPoll::Pending => index += 1,
                 OneShotPoll::Ready(Ok(lines)) => {
-                    self.console_jobs.remove(index);
+                    let job = self.console_jobs.remove(index);
+                    let lines = apply_console_line_filters(lines, &job.filters);
                     self.push_console_lines(lines);
                 }
                 OneShotPoll::Ready(Err(error)) => {
-                    self.console_jobs.remove(index);
+                    let job = self.console_jobs.remove(index);
                     let detail = format_message(&present_error(&error));
-                    self.push_console_line(format!("{}: {detail}", t!("console_command_failed")));
+                    let lines = apply_console_line_filters(
+                        vec![format!("{}: {detail}", t!("console_command_failed"))],
+                        &job.filters,
+                    );
+                    self.push_console_lines(lines);
                 }
                 OneShotPoll::Failed => {
-                    self.console_jobs.remove(index);
-                    self.push_console_line(t!("console_background_failed").to_string());
+                    let job = self.console_jobs.remove(index);
+                    let lines = apply_console_line_filters(
+                        vec![t!("console_background_failed").to_string()],
+                        &job.filters,
+                    );
+                    self.push_console_lines(lines);
                 }
             }
         }
@@ -88,11 +98,21 @@ impl App {
         self.console_hist_idx = None;
         self.push_console_line(format!("> {command}"));
 
-        let (head, rest) = command
+        let (command_line, filters) = match parse_grep_pipeline(&command) {
+            Ok(parsed) => parsed,
+            Err(detail) => {
+                self.push_console_line(format!("{}: {detail}", t!("console_command_failed")));
+                return;
+            }
+        };
+        let command_line = command_line.trim();
+        let (head, rest) = command_line
             .split_once(char::is_whitespace)
             .map(|(head, rest)| (head, rest.trim()))
-            .unwrap_or((command.as_str(), ""));
+            .unwrap_or((command_line, ""));
         let name = head.trim_start_matches('.').to_ascii_lowercase();
+        let output_start = self.console_output.len();
+        self.console_pending_filters = filters.clone();
         match name.as_str() {
             "help" => self.console_help(rest),
             "cls" => {
@@ -111,6 +131,7 @@ impl App {
             "fs" => self.console_fs(rest),
             "mcp" => self.console_mcp(rest),
             "cmd" => self.console_cmd(rest),
+            "pwsh" | "powershell" => self.console_pwsh(rest),
             "start" => self.console_start(rest),
             "restart" => {
                 self.push_console_line(t!("restarting_app").to_string());
@@ -125,10 +146,16 @@ impl App {
                 t!("type_help_for_help")
             )),
         }
+        self.console_pending_filters.clear();
+        if !filters.is_empty() && name != "cls" && self.console_output.len() >= output_start {
+            let lines: Vec<String> = self.console_output.drain(output_start..).collect();
+            let filtered = apply_console_line_filters(lines, &filters);
+            self.push_console_lines(filtered);
+        }
     }
 
     fn console_help(&mut self, filter: &str) {
-        const COMMANDS: [(&str, &str); 18] = [
+        const COMMANDS: [(&str, &str); 20] = [
             (".help", "console_cmd_help"),
             (".cls", "console_cmd_cls"),
             (".history", "console_cmd_history"),
@@ -140,6 +167,7 @@ impl App {
             (".msg", "console_cmd_msg"),
             (".wnd", "console_cmd_wnd"),
             (".cmd", "console_cmd_cmd"),
+            (".pwsh", "console_cmd_pwsh"),
             (".start", "console_cmd_start"),
             (".mm", "console_cmd_mm"),
             (".fs", "console_cmd_fs"),
@@ -147,6 +175,7 @@ impl App {
             (".restart", "console_cmd_restart"),
             (".exit", "console_cmd_exit"),
             (".help <cmd>", "console_cmd_help_filter"),
+            ("| grep", "console_cmd_grep"),
         ];
         let filter = filter.trim().to_ascii_lowercase();
         let mut lines = vec![t!("console_help_title").to_string()];
@@ -692,7 +721,20 @@ impl App {
             self.push_console_line(format!("{}: .cmd", t!("console_missing_arg")));
             return;
         }
-        self.spawn_console_job(move |cancel| run_cmd_command(&command, &cancel));
+        self.spawn_console_job(move |cancel| {
+            run_shell_command(ConsoleShell::Cmd, &command, &cancel)
+        });
+    }
+
+    fn console_pwsh(&mut self, arg: &str) {
+        let command = arg.trim().to_owned();
+        if command.is_empty() {
+            self.push_console_line(format!("{}: .pwsh", t!("console_missing_arg")));
+            return;
+        }
+        self.spawn_console_job(move |cancel| {
+            run_shell_command(ConsoleShell::PowerShell, &command, &cancel)
+        });
     }
 
     fn console_start(&mut self, arg: &str) {
@@ -1004,6 +1046,193 @@ fn flatten_nodes<'a>(nodes: &'a [ProcessNode], out: &mut Vec<&'a ProcessNode>) {
     }
 }
 
+struct PipelineSegment<'a> {
+    delimiter: Option<usize>,
+    text: &'a str,
+}
+
+fn split_console_pipeline(input: &str) -> Vec<PipelineSegment<'_>> {
+    let mut segments = Vec::new();
+    let mut segment_start = 0usize;
+    let mut delimiter = None;
+    let mut quote: Option<char> = None;
+    for (index, ch) in input.char_indices() {
+        match quote {
+            Some(active) if ch == active => quote = None,
+            Some(_) => {}
+            None if ch == '"' || ch == '\'' => quote = Some(ch),
+            None if ch == '|' => {
+                segments.push(PipelineSegment {
+                    delimiter,
+                    text: &input[segment_start..index],
+                });
+                segment_start = index + ch.len_utf8();
+                delimiter = Some(index);
+            }
+            None => {}
+        }
+    }
+    segments.push(PipelineSegment {
+        delimiter,
+        text: &input[segment_start..],
+    });
+    segments
+}
+
+fn is_grep_segment(text: &str) -> bool {
+    let head = text.trim_start().split_whitespace().next().unwrap_or("");
+    head.trim_start_matches('.').eq_ignore_ascii_case("grep")
+}
+
+fn parse_grep_pipeline(input: &str) -> Result<(String, Vec<ConsoleLineFilter>), String> {
+    let segments = split_console_pipeline(input);
+    let Some(first) = segments
+        .iter()
+        .position(|segment| is_grep_segment(segment.text))
+    else {
+        return Ok((input.trim().to_owned(), Vec::new()));
+    };
+    let Some(delimiter) = segments[first].delimiter else {
+        return Err(t!("console_grep_usage").to_string());
+    };
+    let base = input[..delimiter].trim_end().to_owned();
+    if base.is_empty() {
+        return Err(t!("console_grep_usage").to_string());
+    }
+    let mut filters = Vec::with_capacity(segments.len() - first);
+    for segment in &segments[first..] {
+        if !is_grep_segment(segment.text) {
+            return Err(t!("console_grep_usage").to_string());
+        }
+        filters.push(parse_grep_filter(segment.text)?);
+    }
+    Ok((base, filters))
+}
+
+fn parse_grep_filter(segment: &str) -> Result<ConsoleLineFilter, String> {
+    let tokens = split_grep_tokens(segment.trim())
+        .map_err(|_| t!("console_grep_usage").to_string())?;
+    let Some(command) = tokens.first() else {
+        return Err(t!("console_grep_usage").to_string());
+    };
+    if !command.trim_start_matches('.').eq_ignore_ascii_case("grep") {
+        return Err(t!("console_grep_usage").to_string());
+    }
+    let mut ignore_case = false;
+    let mut invert = false;
+    let mut fixed = false;
+    let mut options_done = false;
+    let mut pattern_parts = Vec::new();
+    for token in tokens.iter().skip(1) {
+        if !options_done {
+            if token == "--" {
+                options_done = true;
+                continue;
+            }
+            if token.starts_with('-') && token.len() > 1 {
+                match token.as_str() {
+                    "--ignore-case" => {
+                        ignore_case = true;
+                        continue;
+                    }
+                    "--invert-match" => {
+                        invert = true;
+                        continue;
+                    }
+                    "--fixed-strings" => {
+                        fixed = true;
+                        continue;
+                    }
+                    "--extended-regexp" => continue,
+                    _ => {}
+                }
+                if token.starts_with("--") {
+                    return Err(format!("{}: {token}", t!("console_invalid_option")));
+                }
+                for ch in token[1..].chars() {
+                    match ch {
+                        'i' => ignore_case = true,
+                        'v' => invert = true,
+                        'F' => fixed = true,
+                        'E' => {}
+                        _ => {
+                            return Err(format!("{}: {token}", t!("console_invalid_option")));
+                        }
+                    }
+                }
+                continue;
+            }
+            options_done = true;
+        }
+        pattern_parts.push(token.clone());
+    }
+    if pattern_parts.is_empty() {
+        return Err(t!("console_grep_usage").to_string());
+    }
+    let pattern = pattern_parts.join(" ");
+    ConsoleLineFilter::new(&pattern, ignore_case, invert, fixed)
+        .map_err(|error| format!("{}: {error}", t!("console_grep_invalid_pattern")))
+}
+
+fn split_grep_tokens(input: &str) -> Result<Vec<String>, ()> {
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let mut has_token = false;
+    let mut quote: Option<char> = None;
+    for ch in input.chars() {
+        match quote {
+            Some(active) if ch == active => {
+                quote = None;
+                has_token = true;
+            }
+            Some(_) => {
+                current.push(ch);
+                has_token = true;
+            }
+            None if ch == '"' || ch == '\'' => {
+                quote = Some(ch);
+                has_token = true;
+            }
+            None if ch.is_whitespace() => {
+                if has_token {
+                    tokens.push(std::mem::take(&mut current));
+                    has_token = false;
+                }
+            }
+            None => {
+                current.push(ch);
+                has_token = true;
+            }
+        }
+    }
+    if quote.is_some() {
+        return Err(());
+    }
+    if has_token {
+        tokens.push(current);
+    }
+    Ok(tokens)
+}
+
+fn apply_console_line_filters(
+    lines: Vec<String>,
+    filters: &[ConsoleLineFilter],
+) -> Vec<String> {
+    if filters.is_empty() {
+        return lines;
+    }
+    let had_lines = !lines.is_empty();
+    let filtered: Vec<String> = lines
+        .into_iter()
+        .filter(|line| filters.iter().all(|filter| filter.matches(line)))
+        .collect();
+    if filtered.is_empty() && had_lines {
+        vec![t!("console_grep_no_match").to_string()]
+    } else {
+        filtered
+    }
+}
+
 fn parse_number(token: &str, default_radix: u32) -> Option<u64> {
     let token = token.trim();
     if token.is_empty() {
@@ -1038,12 +1267,7 @@ fn parse_hex_payload(text: &str) -> Result<Vec<u8>, ()> {
     if cleaned.is_empty() || cleaned.len() % 2 != 0 {
         return Err(());
     }
-    let mut bytes = Vec::with_capacity(cleaned.len() / 2);
-    for index in (0..cleaned.len()).step_by(2) {
-        let byte = u8::from_str_radix(&cleaned[index..index + 2], 16).map_err(|_| ())?;
-        bytes.push(byte);
-    }
-    Ok(bytes)
+    hex::decode(cleaned).map_err(|_| ())
 }
 
 fn format_hex_dump(address: u64, bytes: &[u8], line_width: usize) -> Vec<String> {
@@ -1111,15 +1335,66 @@ fn format_win32_message(code: u32) -> String {
     t!("unknown_error_code").to_string()
 }
 
-fn run_cmd_command(command: &str, cancel: &CancelToken) -> Result<Vec<String>, AppError> {
+#[derive(Clone, Copy)]
+enum ConsoleShell {
+    Cmd,
+    PowerShell,
+}
+
+fn find_executable_in_path(name: &str) -> Option<PathBuf> {
+    let paths = std::env::var_os("PATH")?;
+    std::env::split_paths(&paths).find_map(|dir| {
+        let candidate = dir.join(name);
+        candidate.is_file().then_some(candidate)
+    })
+}
+
+fn powershell_program() -> PathBuf {
+    if let Some(path) = find_executable_in_path("pwsh.exe") {
+        return path;
+    }
+    if let Some(root) = std::env::var_os("SystemRoot") {
+        let candidate =
+            PathBuf::from(root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+        if candidate.is_file() {
+            return candidate;
+        }
+    }
+    if let Some(path) = find_executable_in_path("powershell.exe") {
+        return path;
+    }
+    PathBuf::from("powershell.exe")
+}
+
+fn run_shell_command(
+    shell: ConsoleShell,
+    command: &str,
+    cancel: &CancelToken,
+) -> Result<Vec<String>, AppError> {
     use crate::services::child_process::{ChildExit, PipedChild};
     use std::os::windows::process::CommandExt;
     use std::process::Command;
-    let mut process = Command::new("cmd.exe");
-    process
-        .arg("/C")
-        .arg(command)
-        .creation_flags(CREATE_NO_WINDOW);
+    let mut process = match shell {
+        ConsoleShell::Cmd => {
+            let mut process = Command::new(
+                std::env::var_os("ComSpec")
+                    .unwrap_or_else(|| std::ffi::OsString::from("cmd.exe")),
+            );
+            process.arg("/C").arg(command);
+            process
+        }
+        ConsoleShell::PowerShell => {
+            let mut process = Command::new(powershell_program());
+            process
+                .arg("-NoLogo")
+                .arg("-NoProfile")
+                .arg("-NonInteractive")
+                .arg("-Command")
+                .arg(command);
+            process
+        }
+    };
+    process.creation_flags(CREATE_NO_WINDOW);
     let mut child = PipedChild::spawn(process, CONSOLE_COMMAND_OUTPUT_LIMIT)
         .map_err(|error| AppError::io("run command", error))?;
     let status = match child.wait_until(CONSOLE_COMMAND_TIMEOUT, cancel) {
@@ -1200,6 +1475,117 @@ mod tests {
             app.console_output
                 .iter()
                 .all(|line| !line.starts_with("C:\\>"))
+        );
+    }
+
+    #[test]
+    fn grep_pipeline_parses_options_quotes_and_shell_pipes() {
+        let (base, filters) =
+            parse_grep_pipeline(".cmd dir /b | findstr foo | grep -i 'foo bar'").unwrap();
+        assert_eq!(base, ".cmd dir /b | findstr foo");
+        assert_eq!(filters.len(), 1);
+        assert!(filters[0].matches("xxx FOO BAR yyy"));
+        assert!(!filters[0].matches("xxx baz yyy"));
+
+        let (base, filters) =
+            parse_grep_pipeline(".pwsh Get-Process | Where-Object CPU -gt 1 | grep -iv temp").unwrap();
+        assert_eq!(base, ".pwsh Get-Process | Where-Object CPU -gt 1");
+        assert!(filters[0].matches("chrome"));
+        assert!(!filters[0].matches("TempFile"));
+
+        let (base, filters) =
+            parse_grep_pipeline(".pwsh Write-Output 'a|b' | grep a").unwrap();
+        assert_eq!(base, ".pwsh Write-Output 'a|b'");
+        assert_eq!(filters.len(), 1);
+
+        let (base, filters) = parse_grep_pipeline(".ps -name grep").unwrap();
+        assert_eq!(base, ".ps -name grep");
+        assert!(filters.is_empty());
+    }
+
+    #[test]
+    fn grep_pipeline_rejects_bad_syntax() {
+        assert!(parse_grep_pipeline("| grep foo").is_err());
+        assert!(parse_grep_pipeline(".ps | grep").is_err());
+        assert!(parse_grep_pipeline(".ps | grep -x foo").is_err());
+        assert!(parse_grep_pipeline(".ps | grep foo | sort").is_err());
+        assert!(parse_grep_pipeline(".ps | grep 'unterminated").is_err());
+        assert!(parse_grep_pipeline(".ps | grep '('").is_err());
+    }
+
+    #[test]
+    fn console_grep_filters_sync_output() {
+        let mut app = App::default();
+        app.run_console(".fmt 0x10/0x20 | grep -i \"hex: 0x10\"");
+        assert_eq!(
+            app.console_output
+                .iter()
+                .filter(|line| line.contains("Hex: 0x10"))
+                .count(),
+            1
+        );
+        assert!(
+            !app.console_output
+                .iter()
+                .any(|line| line.contains("Hex: 0x20"))
+        );
+        assert!(
+            app.console_output
+                .iter()
+                .any(|line| line == "> .fmt 0x10/0x20 | grep -i \"hex: 0x10\"")
+        );
+
+        app.run_console(".fmt 0x10 | grep zzz-not-found");
+        let expected = t!("console_grep_no_match").to_string();
+        assert_eq!(
+            app.console_output.last().map(String::as_str),
+            Some(expected.as_str())
+        );
+    }
+
+    #[test]
+    fn console_grep_supports_regex_and_fixed_strings() {
+        let regex = ConsoleLineFilter::new("^Hex: 0x1.", false, false, false).unwrap();
+        assert!(regex.matches("Hex: 0x10   Dec: 0n16"));
+        let fixed = ConsoleLineFilter::new("0x1.", false, false, true).unwrap();
+        assert!(!fixed.matches("Hex: 0x10   Dec: 0n16"));
+        let fixed_literal = ConsoleLineFilter::new("0x10", false, false, true).unwrap();
+        assert!(fixed_literal.matches("Hex: 0x10   Dec: 0n16"));
+    }
+
+    fn wait_console_jobs(app: &mut App, timeout: Duration) {
+        let deadline = std::time::Instant::now() + timeout;
+        while !app.console_jobs.is_empty() && std::time::Instant::now() < deadline {
+            app.poll_console_jobs();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        app.poll_console_jobs();
+        assert!(app.console_jobs.is_empty(), "console job did not finish");
+    }
+
+    #[test]
+    fn console_cmd_and_pwsh_support_grep_pipeline() {
+        let mut app = App::default();
+        app.run_console(".cmd echo opensysview-cmd-grep-ok | grep -i CMD-GREP-OK");
+        wait_console_jobs(&mut app, Duration::from_secs(10));
+        assert!(
+            app.console_output
+                .iter()
+                .any(|line| line.contains("opensysview-cmd-grep-ok"))
+        );
+        assert!(
+            app.console_output
+                .iter()
+                .any(|line| line == "> .cmd echo opensysview-cmd-grep-ok | grep -i CMD-GREP-OK")
+        );
+
+        let mut app = App::default();
+        app.run_console(".pwsh Write-Output opensysview-pwsh-grep-ok | grep PWSH-GREP-OK");
+        wait_console_jobs(&mut app, Duration::from_secs(20));
+        assert!(
+            app.console_output
+                .iter()
+                .any(|line| line.contains("opensysview-pwsh-grep-ok"))
         );
     }
 }

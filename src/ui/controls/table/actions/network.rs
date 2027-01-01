@@ -108,11 +108,28 @@ impl App {
         cells: &[String],
     ) -> bool {
         use crate::services::background::KernelSymbolTable;
-        use crate::windows::kernel::driver_control::KernelAction;
+        use crate::windows::kernel::driver_control::{KernelAction, NotifyAction};
         let params = ActionParams::new(cells);
         match label {
             "刷新" => {
                 self.last_refreshed_kernel = None;
+                true
+            }
+            "禁用 NDIS 过滤器" | "启用 NDIS 过滤器" => {
+                use crate::domain::kernel_columns::ndis;
+                let check = params
+                    .require_text(ndis::BLOCK_TYPE, "类型")
+                    .and_then(|_| params.require_text(ndis::BLOCK_ADDRESS, "Block 地址"))
+                    .map(|_| ());
+                if !self.ui_guard(label, check) {
+                    return true;
+                }
+                let action = if label == "禁用 NDIS 过滤器" {
+                    NotifyAction::DisableNdisFilter
+                } else {
+                    NotifyAction::EnableNdisFilter
+                };
+                self.submit_notify_action(cells, action);
                 true
             }
             "查看派遣函数" => {
@@ -174,9 +191,10 @@ impl App {
                 true
             }
             "NDIS 属性" | "NDIS属性" => {
+                use crate::domain::kernel_columns::ndis;
                 let check = params
-                    .require_text(0, "类型")
-                    .and_then(|_| params.require_text(1, "Block 地址"))
+                    .require_text(ndis::BLOCK_TYPE, "类型")
+                    .and_then(|_| params.require_text(ndis::BLOCK_ADDRESS, "Block 地址"))
                     .map(|_| ());
                 if !self.ui_guard(label, check) {
                     return true;
@@ -204,9 +222,10 @@ impl App {
                 true
             }
             "禁用派遣函数" | "启用派遣函数" => {
+                use crate::domain::kernel_columns::net_dispatch;
                 let check = params
-                    .require_text(0, "FunctionCode")
-                    .and_then(|_| params.require_text(2, "驱动路径"))
+                    .require_text(net_dispatch::FUNCTION_CODE, "FunctionCode")
+                    .and_then(|_| params.require_text(net_dispatch::DRIVER_PATH, "驱动路径"))
                     .map(|_| ());
                 if !self.ui_guard(label, check) {
                     return true;

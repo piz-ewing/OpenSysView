@@ -7,7 +7,7 @@
 //! - `process.rs::process_list_pane`：进程列表 Ctrl 多选接入
 //!
 //! 升级 cpui 时请优先检查这些标注为 `[OpenSysView cpui extension]` 的位置，
-//! 并回归相关选择/菜单/滚动行为（参见 `docs/wiki/架构与开发对接指南.md`）。
+//! 并回归相关选择/菜单/滚动行为。
 
 use crate::app::FilterSelectionReturn;
 use crate::messages::tr;
@@ -1046,7 +1046,7 @@ fn collect_tree_entries(
 }
 
 fn operation_error_toast(error: impl Into<crate::application::error::AppError>) -> ToastMessage {
-    crate::application::presenter::toast_message(&error.into())
+    ToastMessage::from_error(&error.into())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

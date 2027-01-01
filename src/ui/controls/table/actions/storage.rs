@@ -21,10 +21,10 @@ impl App {
             entry: "context_menu",
         });
         if self.execute_user(Ok(request)).completed().is_some() {
-            self.toast = Some(ToastMessage::info(format!(
+            self.notify_toast(Some(ToastMessage::info(format!(
                 "{}: {path}",
                 t!("located_in_explorer")
-            )));
+            ))));
         }
     }
 

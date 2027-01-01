@@ -1,6 +1,33 @@
 use super::super::*;
 
 impl App {
+    pub(crate) fn open_object_type_methods(&mut self, ui: &mut Ui<'_>, target: &str) {
+        let target = target.trim();
+        let title = format!("{} - {target}", t!("view_type_methods"));
+        match crate::windows::kernel::driver_control::query_object_type_method_rows(target) {
+            Ok(rows) => {
+                let mut table = crate::domain::process_details::DetailTable::new(
+                    &[
+                        ("Method", 190.0),
+                        ("Address", 150.0),
+                        ("Driver Path", 320.0),
+                        ("Company", 140.0),
+                        ("Description", 220.0),
+                    ],
+                    &[1],
+                );
+                for row in rows {
+                    table.push(row);
+                }
+                self.open_row_detail(ui, &title, table);
+            }
+            Err(error) => {
+                log::warn!("Object type methods query failed: {error}");
+                self.notify_toast(Some(ToastMessage::error(format!("{title}: {error}"))));
+            }
+        }
+    }
+
     pub(crate) fn handle_object_ctx(
         &mut self,
         ui: &mut Ui<'_>,
@@ -29,7 +56,7 @@ impl App {
                     if !self.ui_guard(label, check) {
                         return true;
                     }
-                    self.kernel_mode_action(KernelAction::ViewTypeMethods, target);
+                    self.open_object_type_methods(ui, target);
                 }
                 _ => return false,
             },
@@ -151,7 +178,12 @@ impl App {
                 self.last_refreshed_kernel = None;
             }
             "删除热键" => {
-                if !self.ui_guard(label, params.require_text(2, "热键").map(|_| ())) {
+                if !self.ui_guard(
+                    label,
+                    params
+                        .require_text(crate::domain::kernel_columns::hotkeys::HOTKEY, "热键")
+                        .map(|_| ()),
+                ) {
                     return true;
                 }
                 self.submit_notify_action(cells, NotifyAction::RemoveHotkey);
@@ -159,25 +191,25 @@ impl App {
             "转到进程" => {
                 if let Some(pid) = params
                     .cell(1)
-                    .split(',')
-                    .next()
-                    .and_then(|value| value.trim().parse::<u32>().ok())
+                    .trim()
+                    .parse::<u32>()
+                    .ok()
                     && pid != 0
                 {
                     self.select_process_pid(pid);
                 }
             }
             "扫描文件" => {
-                self.ctx_scan_file(params.cell(3));
+                self.ctx_scan_file(params.cell(4));
             }
             "定位到文件管理" => {
-                self.locate_in_file_manager(params.cell(3));
+                self.locate_in_file_manager(params.cell(4));
             }
             "定位到资源管理器" => {
-                self.ctx_show_in_explorer(params.cell(3));
+                self.ctx_show_in_explorer(params.cell(4));
             }
             "属性" => {
-                self.ctx_show_file_properties(params.cell(3));
+                self.ctx_show_file_properties(params.cell(4));
             }
             _ => return false,
         }
@@ -195,10 +227,15 @@ impl App {
         let params = ActionParams::new(cells);
         match menu_key {
             "k_guihook" => {
+                use crate::domain::kernel_columns::{
+                    gui_event_hooks, gui_message_hooks, gui_window_timers,
+                };
                 let kind = GuiHookKind::from_host(host);
                 let address_col = match kind {
-                    Some(GuiHookKind::Event) => 4,
-                    _ => 3,
+                    Some(GuiHookKind::Event) => gui_event_hooks::ADDRESS,
+                    Some(GuiHookKind::Message) => gui_message_hooks::ADDRESS,
+                    Some(GuiHookKind::WindowTimer) => gui_window_timers::ADDRESS,
+                    None => 3,
                 };
                 match label {
                     "刷新" => {
@@ -210,17 +247,23 @@ impl App {
                         };
                         let check = match kind {
                             GuiHookKind::Message => params
-                                .require_text(0, "钩子句柄")
-                                .and_then(|_| params.require_text(1, "钩子类型"))
+                                .require_text(gui_message_hooks::HANDLE, "钩子句柄")
+                                .and_then(|_| {
+                                    params.require_text(gui_message_hooks::KIND, "钩子类型")
+                                })
                                 .map(|_| ()),
                             GuiHookKind::Event => params
-                                .require_text(0, "钩子句柄")
-                                .and_then(|_| params.require_text(1, "事件下限"))
-                                .and_then(|_| params.require_text(2, "事件上限"))
+                                .require_text(gui_event_hooks::HANDLE, "钩子句柄")
+                                .and_then(|_| {
+                                    params.require_text(gui_event_hooks::EVENT_MIN, "事件下限")
+                                })
+                                .and_then(|_| {
+                                    params.require_text(gui_event_hooks::EVENT_MAX, "事件上限")
+                                })
                                 .map(|_| ()),
-                            GuiHookKind::WindowTimer => {
-                                params.require_text(0, "定时器对象").map(|_| ())
-                            }
+                            GuiHookKind::WindowTimer => params
+                                .require_text(gui_window_timers::TIMER_OBJECT, "定时器对象")
+                                .map(|_| ()),
                         };
                         if !self.ui_guard(label, check) {
                             return true;
@@ -229,14 +272,14 @@ impl App {
                     }
                     "仅显示全局钩子" => {
                         self.gui_global_hooks_only = !self.gui_global_hooks_only;
-                        self.toast = Some(ToastMessage::info(
+                        self.notify_toast(Some(ToastMessage::info(
                             t!(if self.gui_global_hooks_only {
                                 "global_hooks_only_on"
                             } else {
                                 "global_hooks_only_off"
                             })
                             .to_string(),
-                        ));
+                        )));
                         ui.request_repaint();
                     }
                     "反汇编地址" => {
@@ -329,7 +372,7 @@ impl App {
                         }
                         if let Err(error) = self.flash_window_border(hwnd.unwrap_or(0)) {
                             log::error!("Failed to flash window: {error}");
-                            self.toast = Some(operation_error_toast(error));
+                            self.notify_toast(Some(operation_error_toast(error)));
                         }
                     }
                     "最小化" | "最大化" | "还原" => {
@@ -586,7 +629,7 @@ impl App {
                         self.last_refreshed_kernel = None;
                         ui.request_repaint();
                         log::info!("Deleted atom");
-                        self.toast = Some(ToastMessage::info(t!("atom_deleted").to_string()));
+                        self.notify_toast(Some(ToastMessage::info(t!("atom_deleted").to_string())));
                     }
                     true
                 }
@@ -609,14 +652,59 @@ impl App {
         use crate::services::background::KernelSymbolTable;
         let params = ActionParams::new(cells);
         match menu_key {
+            "k_objcallback" => match label {
+                "刷新" => {
+                    self.last_refreshed_kernel = None;
+                }
+                "移除回调" => {
+                    use crate::domain::kernel_columns::object_callbacks;
+                    let check = params
+                        .require_text(object_callbacks::REGISTRATION, "Registration")
+                        .and_then(|_| params.require_text(object_callbacks::ENTRY, "Entry"))
+                        .map(|_| ());
+                    if !self.ui_guard(label, check) {
+                        return true;
+                    }
+                    self.show_confirm_dialog(
+                        ui,
+                        t!("remove_object_callback").to_string(),
+                        t!("remove_object_callback_confirm").to_string(),
+                        crate::app::PendingDialogAction::RemoveObjectCallback {
+                            handle: params.cell(object_callbacks::REGISTRATION).to_owned(),
+                            entry: params.cell(object_callbacks::ENTRY).to_owned(),
+                        },
+                    );
+                }
+                "禁用回调" | "启用回调" => {
+                    if !self.ui_guard(
+                        label,
+                        params
+                            .require_text(
+                                crate::domain::kernel_columns::object_callbacks::ENTRY,
+                                "Entry",
+                            )
+                            .map(|_| ()),
+                    ) {
+                        return true;
+                    }
+                    let action = if label == "禁用回调" {
+                        NotifyAction::DisableObjectCallback
+                    } else {
+                        NotifyAction::EnableObjectCallback
+                    };
+                    self.submit_notify_action(cells, action);
+                }
+                _ => return false,
+            },
             "k_callback" => match label {
                 "刷新" => {
                     self.last_refreshed_kernel = None;
                 }
                 "移除回调" | "禁用回调" | "启用回调" => {
+                    use crate::domain::kernel_columns::notify_callbacks;
                     let check = params
-                        .require_text(0, "回调入口")
-                        .and_then(|_| params.require_text(1, "回调类型"))
+                        .require_text(notify_callbacks::ENTRY, "回调入口")
+                        .and_then(|_| params.require_text(notify_callbacks::KIND, "回调类型"))
                         .map(|_| ());
                     if !self.ui_guard(label, check) {
                         return true;
@@ -668,7 +756,15 @@ impl App {
                     self.last_refreshed_kernel = None;
                 }
                 "删除过滤器" => {
-                    if !self.ui_guard(label, params.require_text(0, "对象名").map(|_| ())) {
+                    if !self.ui_guard(
+                        label,
+                        params
+                            .require_text(
+                                crate::domain::kernel_columns::notify_filters::OBJECT_NAME,
+                                "对象名",
+                            )
+                            .map(|_| ()),
+                    ) {
                         return true;
                     }
                     self.submit_notify_action(cells, NotifyAction::DeleteFilter);
@@ -737,7 +833,15 @@ impl App {
                     self.last_refreshed_kernel = None;
                 }
                 "禁用Callout" | "启用Callout" | "删除Callout" => {
-                    if !self.ui_guard(label, params.require_text(0, "CalloutId").map(|_| ())) {
+                    if !self.ui_guard(
+                        label,
+                        params
+                            .require_text(
+                                crate::domain::kernel_columns::wfp_callouts::CALLOUT_ID,
+                                "CalloutId",
+                            )
+                            .map(|_| ()),
+                    ) {
                         return true;
                     }
                     let action = match label {
@@ -791,8 +895,15 @@ impl App {
                     self.last_refreshed_kernel = None;
                 }
                 "禁用过滤器" | "启用过滤器" => {
-                    if !self.ui_guard(label, params.require_text(0, "过滤器名称").map(|_| ()))
-                    {
+                    if !self.ui_guard(
+                        label,
+                        params
+                            .require_text(
+                                crate::domain::kernel_columns::notify_minifilters::NAME,
+                                "过滤器名称",
+                            )
+                            .map(|_| ()),
+                    ) {
                         return true;
                     }
                     let action = if label == "禁用过滤器" {
@@ -831,9 +942,12 @@ impl App {
                     self.last_refreshed_kernel = None;
                 }
                 "移除定时器" => {
+                    use crate::domain::kernel_columns::notify_timers;
                     let check = params
-                        .require_text(0, "回调入口")
-                        .and_then(|_| params.require_text(6, "定时器对象"))
+                        .require_text(notify_timers::ENTRY, "回调入口")
+                        .and_then(|_| {
+                            params.require_text(notify_timers::TIMER_OBJECT, "定时器对象")
+                        })
                         .map(|_| ());
                     if !self.ui_guard(label, check) {
                         return true;
@@ -879,15 +993,61 @@ impl App {
                 "刷新" => {
                     self.last_refreshed_kernel = None;
                 }
-                "挂起线程" | "恢复线程" | "查看基本信息" | "查看线程栈" => {
-                    let action = match label {
-                        "挂起线程" => KernelAction::SuspendSystemThread,
-                        "恢复线程" => KernelAction::ResumeSystemThread,
-                        "查看基本信息" => KernelAction::ViewSystemThreadInfo,
-                        _ => KernelAction::ViewSystemThreadStack,
+                "挂起线程" | "恢复线程" => {
+                    let tid = params
+                        .cell(1)
+                        .trim()
+                        .parse::<u32>()
+                        .ok()
+                        .filter(|value| *value != 0);
+                    if !self.ui_guard(
+                        label,
+                        tid.map(|_| ()).ok_or_else(|| {
+                            crate::application::error::ValidationError::message("缺少线程ID")
+                        }),
+                    ) {
+                        return true;
+                    }
+                    let action = if label == "挂起线程" {
+                        KernelAction::SuspendSystemThread
+                    } else {
+                        KernelAction::ResumeSystemThread
                     };
-                    let target = cells.first().map(String::as_str).unwrap_or_default();
-                    self.kernel_mode_action(action, target);
+                    self.kernel_mode_action(
+                        action,
+                        crate::windows::kernel::driver_control::KernelActionTarget::Thread {
+                            tid: tid.unwrap_or(0),
+                        },
+                    );
+                }
+                "查看基本信息" | "查看线程栈" => {
+                    let tid = params
+                        .cell(1)
+                        .trim()
+                        .parse::<u32>()
+                        .ok()
+                        .filter(|value| *value != 0);
+                    if !self.ui_guard(
+                        label,
+                        tid.map(|_| ()).ok_or_else(|| {
+                            crate::application::error::ValidationError::message("缺少线程ID")
+                        }),
+                    ) {
+                        return true;
+                    }
+                    let tid = tid.unwrap_or(0);
+                    let tab = if label == "查看基本信息" { 0 } else { 3 };
+                    match crate::application::kernel::actions::thread_details(0, tid) {
+                        Ok(details) => {
+                            self.open_thread_info_tab(ui, details.pid, Some(tid), tab);
+                        }
+                        Err(error) => {
+                            log::warn!("Failed to query thread details: {error}");
+                            self.notify_toast(Some(ToastMessage::error(format!(
+                                "{label}: {error}"
+                            ))));
+                        }
+                    }
                 }
                 "反汇编地址" => {
                     let address = params.optional_address(5);
@@ -928,6 +1088,78 @@ impl App {
             _ => return false,
         }
         true
+    }
+
+    pub(crate) fn handle_minifilter_ops_ctx(
+        &mut self,
+        ui: &mut Ui<'_>,
+        host: &str,
+        label: &str,
+        cells: &[String],
+    ) -> bool {
+        let Some(window_id) = host
+            .strip_prefix("win-minifilter-ops-")
+            .and_then(|suffix| suffix.parse::<u64>().ok())
+        else {
+            return false;
+        };
+        match label {
+            "刷新" => {
+                if let Some(crate::ui::windows::WindowState {
+                    kind: crate::ui::windows::WindowKind::MinifilterOps(state),
+                    ..
+                }) = self.windows.get_mut(&window_id)
+                {
+                    state.requested = false;
+                    ui.request_repaint();
+                }
+                true
+            }
+            "反汇编地址" => {
+                let params = ActionParams::new(cells);
+                let address = params
+                    .optional_address(2)
+                    .or_else(|| params.optional_address(3));
+                if !self.ui_guard(
+                    label,
+                    require_address_value(address, "虚拟地址").map(|_| ()),
+                ) {
+                    return true;
+                }
+                self.open_kernel_memory(ui, address, 1);
+                true
+            }
+            "复制全部数据" | "导出json" | "导出txt" | "导出html" => {
+                let Some(rows) = self.windows.get(&window_id).and_then(|window| match &window.kind {
+                    crate::ui::windows::WindowKind::MinifilterOps(state) => {
+                        Some(state.rows.clone())
+                    }
+                    _ => None,
+                }) else {
+                    return false;
+                };
+                let headers: Vec<String> = self
+                    .data
+                    .tables
+                    .get("minifilterOps")
+                    .map(|def| def.cols.iter().map(|col| tr(&col.t).into_owned()).collect())
+                    .unwrap_or_default();
+                match label {
+                    "复制全部数据" => self.copy_table_rows(ui, &rows),
+                    _ => {
+                        let format = match label {
+                            "导出json" => "json",
+                            "导出txt" => "txt",
+                            _ => "html",
+                        };
+                        let title = t!("minifilter_operations").to_string();
+                        self.export_table_rows(ui, format, headers, rows, "minifilterOps", &title);
+                    }
+                }
+                true
+            }
+            _ => false,
+        }
     }
 
     pub(crate) fn handle_driver_info_ctx(

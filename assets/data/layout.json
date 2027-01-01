@@ -363,8 +363,16 @@
             "label": "对象类型表"
           },
           {
+            "tab": "callbacks",
+            "label": "对象回调"
+          },
+          {
             "tab": "sections",
             "label": "内存区对象"
+          },
+          {
+            "tab": "handles",
+            "label": "系统句柄"
           }
         ],
         "north": [
@@ -378,11 +386,29 @@
             ]
           },
           {
+            "tab": "callbacks",
+            "tables": [
+              {
+                "id": "table-objectCallbacks",
+                "menu": "k_objcallback"
+              }
+            ]
+          },
+          {
             "tab": "sections",
             "tables": [
               {
                 "id": "table-objSections",
                 "menu": "k_objsections"
+              }
+            ]
+          },
+          {
+            "tab": "handles",
+            "tables": [
+              {
+                "id": "table-kernelHandles",
+                "menu": ""
               }
             ]
           }
@@ -395,6 +421,14 @@
           {
             "id": "table-objSections",
             "menu": "k_objsections"
+          },
+          {
+            "id": "table-kernelHandles",
+            "menu": ""
+          },
+          {
+            "id": "table-objectCallbacks",
+            "menu": "k_objcallback"
           }
         ]
       },

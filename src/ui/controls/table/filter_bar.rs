@@ -181,14 +181,14 @@ impl App {
                 } else {
                     log::info!("Firewall disabled");
                 }
-                self.toast = Some(ToastMessage::info(
+                self.notify_toast(Some(ToastMessage::info(
                     t!(if enabled {
                         "windows_firewall_enabled"
                     } else {
                         "windows_firewall_disabled"
                     })
                     .to_string(),
-                ));
+                )));
             }
         }
     }

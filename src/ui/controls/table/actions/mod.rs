@@ -9,6 +9,23 @@ mod process;
 mod scanner;
 mod storage;
 
+fn driver_memory_range(menu_key: &str, cells: &[String]) -> Option<(u64, u64)> {
+    let (address_col, size_col) = if menu_key == "k_unloaded" {
+        (1, 2)
+    } else {
+        (2, 3)
+    };
+    let base = cells
+        .get(address_col)
+        .and_then(|value| parse_hex_address(value))
+        .filter(|address| *address != 0)?;
+    let size = cells
+        .get(size_col)
+        .and_then(|value| parse_hex_address(value))
+        .unwrap_or(0);
+    Some((base, size))
+}
+
 impl App {
     pub(crate) fn copy_table_rows(&mut self, ui: &mut Ui<'_>, rows: &[Vec<String>]) {
         let text = rows
@@ -17,7 +34,7 @@ impl App {
             .collect::<Vec<_>>()
             .join("\n");
         ui.copy_text(text);
-        self.toast = Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
+        self.notify_toast(Some(ToastMessage::info(t!("copied_to_clipboard").to_string())));
     }
 
     pub(crate) fn export_table_rows(
@@ -144,6 +161,7 @@ impl App {
         if matches!(
             menu_key,
             "k_callback"
+                | "k_objcallback"
                 | "k_filter"
                 | "k_minifilter"
                 | "k_wfpfilters"
@@ -176,6 +194,11 @@ impl App {
         {
             return;
         }
+        if menu_key == "k_minifilterOps"
+            && self.handle_minifilter_ops_ctx(ui, host, label, cells)
+        {
+            return;
+        }
         if menu_key == "k_netdispatch" && self.handle_net_dispatch_ctx(ui, host, label, cells) {
             return;
         }
@@ -203,12 +226,6 @@ impl App {
             return;
         }
         if matches!(menu_key, "k_driver" | "k_unloaded") {
-            let driver_target = cells
-                .get(4)
-                .filter(|value| !value.trim().is_empty())
-                .or_else(|| cells.get(1))
-                .map(String::as_str)
-                .unwrap_or_default();
             match label {
                 "刷新" => {
                     self.last_refreshed_kernel = None;
@@ -227,16 +244,22 @@ impl App {
                 }
                 "查看内存" | "Dump内存" | "扫描模块内存" | "编辑内存" | "转存到文件"
                 | "定位内存" | "转储驱动PE" => {
-                    let action = match label {
-                        "查看内存" => KernelAction::ReadDriverMemory,
-                        "Dump内存" => KernelAction::DumpDriverMemory,
-                        "扫描模块内存" => KernelAction::ScanDriverModuleMemory,
-                        "编辑内存" => KernelAction::EditDriverMemory,
-                        "转存到文件" => KernelAction::SaveDriverMemoryToFile,
-                        "定位内存" => KernelAction::LocateDriverMemory,
-                        _ => KernelAction::DumpDriverPe,
-                    };
-                    self.kernel_mode_action(action, driver_target);
+                    let range = driver_memory_range(menu_key, cells);
+                    let address = range.map(|(base, _)| base);
+                    if !self.ui_guard(
+                        label,
+                        require_address_value(address, "驱动基址").map(|_| ()),
+                    ) {
+                        return;
+                    }
+                    let (base, size) = range.unwrap_or((0, 0));
+                    match label {
+                        "扫描模块内存" => self.open_module_scan(0, base, size),
+                        "Dump内存" | "转存到文件" => {
+                            self.open_kernel_memory_range(ui, Some(base), Some(size), 0);
+                        }
+                        _ => self.open_kernel_memory(ui, Some(base), 0),
+                    }
                     return;
                 }
                 "卸载驱动" | "删除驱动" if menu_key == "k_driver" => {
@@ -256,8 +279,7 @@ impl App {
                     {
                         log::info!("Driver uninstall/delete completed");
                         self.last_refreshed_kernel = None;
-                        self.toast =
-                            Some(ToastMessage::info(format!("{}: {}", tr(label), service)));
+                        self.notify_toast(Some(ToastMessage::info(format!("{}: {}", tr(label), service))));
                     }
                     return;
                 }
@@ -305,11 +327,11 @@ impl App {
                             },
                         );
                         if self.execute_user(Ok(request)).completed().is_some() {
-                            self.toast = Some(ToastMessage::info(format!(
+                            self.notify_toast(Some(ToastMessage::info(format!(
                                 "{}: {}",
                                 t!("located_in_explorer"),
                                 path.trim()
-                            )));
+                            ))));
                         }
                     }
                     return;
@@ -342,7 +364,7 @@ impl App {
                                 });
                         if self.execute_user(Ok(request)).completed().is_some() {
                             log::info!("Terminated process");
-                            self.toast = Some(ToastMessage::info(format!("{}: {pid}", label)));
+                            self.notify_toast(Some(ToastMessage::info(format!("{}: {pid}", label))));
                             self.last_refreshed_kernel = None;
                         }
                     }
@@ -354,9 +376,9 @@ impl App {
                     let remote = cells.get(2).map(|value| value.trim()).unwrap_or("");
                     if !protocol.eq_ignore_ascii_case("TCP") {
                         log::warn!("Close connection supports IPv4 TCP only");
-                        self.toast = Some(ToastMessage::warn(
+                        self.notify_toast(Some(ToastMessage::warn(
                             "关闭连接目前仅支持 IPv4 TCP 连接".to_string(),
-                        ));
+                        )));
                         return;
                     }
                     let request =
@@ -367,10 +389,10 @@ impl App {
                             });
                     if self.execute_user(Ok(request)).completed().is_some() {
                         log::info!("Closed TCP connection");
-                        self.toast = Some(ToastMessage::info(format!(
+                        self.notify_toast(Some(ToastMessage::info(format!(
                             "{}: {local} -> {remote}",
                             tr(label)
-                        )));
+                        ))));
                         self.last_refreshed_kernel = None;
                     }
                     return;
@@ -471,7 +493,7 @@ impl App {
                     if self.execute_user(Ok(request)).completed().is_some() {
                         self.route_disabled.push(cells.to_vec());
                         log::info!("Route disabled");
-                        self.toast = Some(ToastMessage::info(t!("route_disabled_msg").to_string()));
+                        self.notify_toast(Some(ToastMessage::info(t!("route_disabled_msg").to_string())));
                         self.route_refresh_disabled_style();
                         self.last_refreshed_kernel = None;
                     }
@@ -516,7 +538,7 @@ impl App {
                             self.route_disabled.remove(position);
                         }
                         log::info!("Route restored");
-                        self.toast = Some(ToastMessage::info(t!("route_restored_msg").to_string()));
+                        self.notify_toast(Some(ToastMessage::info(t!("route_restored_msg").to_string())));
                         self.route_refresh_disabled_style();
                         self.last_refreshed_kernel = None;
                     }
@@ -598,9 +620,10 @@ impl App {
             let params = ActionParams::new(cells);
             match label {
                 "移除回调" => {
+                    use crate::domain::kernel_columns::debug_callbacks;
                     let check = params
-                        .require_text(0, "回调入口")
-                        .and_then(|_| params.require_text(1, "回调类型"))
+                        .require_text(debug_callbacks::ENTRY, "回调入口")
+                        .and_then(|_| params.require_text(debug_callbacks::KIND, "回调类型"))
                         .map(|_| ());
                     if !self.ui_guard(label, check) {
                         return;
@@ -648,9 +671,9 @@ impl App {
             let path = cells.get(5).map(String::as_str).unwrap_or("");
             if !crate::windows::security::security::is_microsoft_defender_product(name, path) {
                 log::warn!("Only Microsoft Defender real-time protection can be controlled here");
-                self.toast = Some(ToastMessage::warn(
+                self.notify_toast(Some(ToastMessage::warn(
                     t!("av_only_defender_controllable").to_string(),
-                ));
+                )));
                 return;
             }
             if label == "启用" {
@@ -785,7 +808,7 @@ impl App {
                     );
                     if self.execute_user(Ok(request)).completed().is_some() {
                         log::info!("Service action completed");
-                        self.toast = Some(ToastMessage::info(format!("{}: {name}", tr(label))));
+                        self.notify_toast(Some(ToastMessage::info(format!("{}: {name}", tr(label)))));
                         self.last_refreshed_kernel = None;
                     }
                     return;
@@ -864,7 +887,7 @@ impl App {
                     );
                     if self.execute_user(Ok(request)).completed().is_some() {
                         log::info!("Scheduled task action completed");
-                        self.toast = Some(ToastMessage::info(format!("{}: {path}", tr(label))));
+                        self.notify_toast(Some(ToastMessage::info(format!("{}: {path}", tr(label)))));
                         self.last_refreshed_kernel = None;
                     }
                     return;
@@ -1091,7 +1114,7 @@ impl App {
                 .cloned()
                 .unwrap_or_default();
             ui.copy_text(value);
-            self.toast = Some(ToastMessage::info(t!("cell_copied").to_string()));
+            self.notify_toast(Some(ToastMessage::info(t!("cell_copied").to_string())));
             return;
         }
         if matches!(
@@ -1152,7 +1175,7 @@ impl App {
                     if self.execute_user(Ok(request)).completed().is_some() {
                         log::info!("Closed searched handle");
                         self.remove_mod_search_row(cells);
-                        self.toast = Some(ToastMessage::info(t!("handle_closed").to_string()));
+                        self.notify_toast(Some(ToastMessage::info(t!("handle_closed").to_string())));
                     }
                     return;
                 }
@@ -1174,7 +1197,7 @@ impl App {
                     if self.execute_user(Ok(request)).completed().is_some() {
                         log::info!("Unloaded searched module");
                         self.remove_mod_search_row(cells);
-                        self.toast = Some(ToastMessage::info(format!(
+                        self.notify_toast(Some(ToastMessage::info(format!(
                             "{}: {}",
                             t!("module_unloaded"),
                             if name.is_empty() {
@@ -1182,7 +1205,7 @@ impl App {
                             } else {
                                 name
                             }
-                        )));
+                        ))));
                     }
                     return;
                 }
@@ -1307,14 +1330,14 @@ impl App {
             *entry = !*entry;
             let hidden = *entry;
             self.save_config();
-            self.toast = Some(ToastMessage::info(
+            self.notify_toast(Some(ToastMessage::info(
                 t!(if hidden {
                     "system_modules_hidden"
                 } else {
                     "system_modules_shown"
                 })
                 .to_string(),
-            ));
+            )));
         } else if label == "刷新" {
             if let Some(pid) = prop_pid(host) {
                 if let Some(tab) = prop_host_tab(host) {
@@ -1340,7 +1363,7 @@ impl App {
             };
             if first.is_empty() {
                 log::warn!("Select a privilege first");
-                self.toast = Some(ToastMessage::warn(t!("select_privilege_first").to_string()));
+                self.notify_toast(Some(ToastMessage::warn(t!("select_privilege_first").to_string())));
             } else {
                 let (action, key) = match label {
                     "启用权限" => (
@@ -1369,15 +1392,15 @@ impl App {
                     if prop_host {
                         self.refresh_process_tab(pid, 7);
                     }
-                    self.toast = Some(ToastMessage::info(format!(
+                    self.notify_toast(Some(ToastMessage::info(format!(
                         "{}: {first}",
                         t!(key).to_string()
-                    )));
+                    ))));
                 }
             }
         } else if label == "复制单格" {
             ui.copy_text(first.clone());
-            self.toast = Some(ToastMessage::info(t!("cell_copied").to_string()));
+            self.notify_toast(Some(ToastMessage::info(t!("cell_copied").to_string())));
         } else if label == "复制选中行" {
             let visible = visible_column_sources(self, &table_layout_key(host), cells.len());
             let text = visible
@@ -1387,7 +1410,7 @@ impl App {
                 .collect::<Vec<_>>()
                 .join("\t");
             ui.copy_text(text);
-            self.toast = Some(ToastMessage::info(t!("selected_row_copied").to_string()));
+            self.notify_toast(Some(ToastMessage::info(t!("selected_row_copied").to_string())));
         } else if label == "复制全部数据" {
             let visible = visible_column_sources(self, &table_layout_key(host), cells.len());
             let text = visible
@@ -1397,7 +1420,7 @@ impl App {
                 .collect::<Vec<_>>()
                 .join("\t");
             ui.copy_text(text);
-            self.toast = Some(ToastMessage::info(t!("current_row_copied").to_string()));
+            self.notify_toast(Some(ToastMessage::info(t!("current_row_copied").to_string())));
         } else if label.starts_with("导出") {
             let format = match label {
                 "导出json" => "json",
@@ -1405,21 +1428,21 @@ impl App {
                 "导出html" => "html",
                 _ => {
                     log::warn!("Unsupported export action: {label}");
-                    self.toast = Some(ToastMessage::warn(format!(
+                    self.notify_toast(Some(ToastMessage::warn(format!(
                         "{}: {}",
                         tr(label),
-                        t!("this_feature_is_not_implemented_yet")
-                    )));
+                        t!("unknown_menu_action")
+                    ))));
                     return;
                 }
             };
             let Some((headers, rows)) = self.static_table_export_data(host) else {
                 log::warn!("Export data unavailable for table host {host}");
-                self.toast = Some(ToastMessage::warn(format!(
+                self.notify_toast(Some(ToastMessage::warn(format!(
                     "{}: {}",
                     t!("export_failed"),
                     tr(label)
-                )));
+                ))));
                 return;
             };
             let stem = if host == "win-modsearch" {
@@ -1439,9 +1462,9 @@ impl App {
                 self.open_properties(ui, pid, &name, 0);
             } else {
                 self.navigate_to_page(0);
-                self.toast = Some(ToastMessage::info(
+                self.notify_toast(Some(ToastMessage::info(
                     t!("switched_to_process_page").to_string(),
-                ));
+                )));
             }
         } else if label == "属性" {
             let path = cells.iter().map(|value| value.trim()).find(|value| {
@@ -1466,11 +1489,11 @@ impl App {
                     });
                 if self.execute_user(Ok(request)).completed().is_some() {
                     log::info!("Closed handle");
-                    self.toast = Some(ToastMessage::info(t!("handle_closed").to_string()));
+                    self.notify_toast(Some(ToastMessage::info(t!("handle_closed").to_string())));
                 }
             } else {
                 log::warn!("Close handle: current row has no PID or handle value");
-                self.toast = Some(ToastMessage::warn(t!("handle_value").to_string()));
+                self.notify_toast(Some(ToastMessage::warn(t!("handle_value").to_string())));
             }
         } else if label == "卸载模块" {
             let pid = self
@@ -1500,7 +1523,7 @@ impl App {
                 });
             if self.execute_user(Ok(request)).completed().is_some() {
                 log::info!("Unloaded module");
-                self.toast = Some(ToastMessage::info(format!(
+                self.notify_toast(Some(ToastMessage::info(format!(
                     "{}: {}",
                     t!("module_unloaded"),
                     if name.is_empty() {
@@ -1508,7 +1531,7 @@ impl App {
                     } else {
                         name
                     }
-                )));
+                ))));
             }
         } else if label == "定位到资源管理器" {
             let path = cells
@@ -1613,7 +1636,7 @@ impl App {
                 },
             );
             if self.execute_user(Ok(request)).completed().is_some() {
-                self.toast = Some(ToastMessage::info(t!("dns_cache_flushed").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("dns_cache_flushed").to_string())));
             }
         } else if label == "搜索模块/句柄" {
             self.open_mod_search(ui);
@@ -1622,7 +1645,7 @@ impl App {
         } else if menu_key == "headers" && label == "全部展开" {
             self.table_collapsed.remove(host);
             ui.request_repaint();
-            self.toast = Some(ToastMessage::info(t!("expanded_all").to_string()));
+            self.notify_toast(Some(ToastMessage::info(t!("expanded_all").to_string())));
         } else if menu_key == "headers" && label == "转储PE" {
             self.start_scan_dump_pe(ui);
         } else if label == "编辑文件" {
@@ -1642,11 +1665,45 @@ impl App {
             self.open_scan_editor(ui, position);
         } else {
             log::warn!("Unhandled table context action: menu={menu_key} label={label}");
-            self.toast = Some(ToastMessage::warn(format!(
+            self.notify_toast(Some(ToastMessage::warn(format!(
                 "{}: {}",
                 tr(label),
-                t!("this_feature_is_not_implemented_yet")
-            )));
+                t!("unknown_menu_action")
+            ))));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn driver_memory_range_reads_loaded_and_unloaded_driver_columns() {
+        let loaded = vec![
+            "0".into(),
+            "sample.sys".into(),
+            "0xFFFFF80012340000".into(),
+            "0x10000".into(),
+            r"C:\Windows\System32\drivers\sample.sys".into(),
+        ];
+        assert_eq!(
+            driver_memory_range("k_driver", &loaded),
+            Some((0xFFFF_F800_1234_0000, 0x10000))
+        );
+
+        let unloaded = vec![
+            "sample.sys".into(),
+            "0xFFFFF80020000000".into(),
+            "0x20000".into(),
+            "2026-01-01".into(),
+            "Unloaded".into(),
+            "2026-01-01".into(),
+        ];
+        assert_eq!(
+            driver_memory_range("k_unloaded", &unloaded),
+            Some((0xFFFF_F800_2000_0000, 0x20000))
+        );
+        assert_eq!(driver_memory_range("k_unloaded", &loaded), None);
     }
 }

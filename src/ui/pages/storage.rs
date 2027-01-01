@@ -275,7 +275,7 @@ impl App {
         } else if go_top {
             if let Some(root) = fs_drive_root(&self.k_fs_dir) {
                 self.navigate_fs_dir(&root, None);
-                self.toast = Some(ToastMessage::info(t!("returned_to_top").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("returned_to_top").to_string())));
             }
         } else if go_up {
             let parent = parent_storage_path(&self.k_fs_dir);
@@ -284,7 +284,7 @@ impl App {
                     .eq_ignore_ascii_case(&fs_tree_node_key(&self.k_fs_dir))
             {
                 self.navigate_fs_dir(&parent, None);
-                self.toast = Some(ToastMessage::info(t!("returned_to_parent").to_string()));
+                self.notify_toast(Some(ToastMessage::info(t!("returned_to_parent").to_string())));
             }
         }
         if let Some(paths) = ui.file_dialog_result("fs-copy-dest") {
@@ -305,10 +305,10 @@ impl App {
                         self.k_fs_children_cache.clear();
                         self.k_fs_has_children_cache.clear();
                         self.last_refreshed_kernel = None;
-                        self.toast = Some(ToastMessage::info(format!(
+                        self.notify_toast(Some(ToastMessage::info(format!(
                             "{}: {detail}",
                             t!("storage_copied_to")
-                        )));
+                        ))));
                     }
                 }
             }
@@ -507,7 +507,7 @@ impl App {
             let path = self.k_unlock_path.clone();
             if path.trim().is_empty() {
                 log::warn!("Path is empty");
-                self.toast = Some(ToastMessage::warn(t!("path_is_empty").to_string()));
+                self.notify_toast(Some(ToastMessage::warn(t!("path_is_empty").to_string())));
             } else {
                 self.queue_file_unlock(path);
             }
@@ -943,7 +943,7 @@ pub(crate) fn storage_error_toast(
 ) -> ToastMessage {
     let error = error.into();
     log::error!("存储操作失败：{error}");
-    crate::application::presenter::toast_message(&error)
+    ToastMessage::from_error(&error)
 }
 
 impl App {
@@ -986,9 +986,9 @@ impl App {
         }
         if path.is_empty() {
             log::warn!("Cannot obtain process path");
-            self.toast = Some(ToastMessage::warn(
+            self.notify_toast(Some(ToastMessage::warn(
                 t!("cannot_obtain_process_path").to_string(),
-            ));
+            )));
             self.open_storage_tab(0);
             return;
         }
@@ -1006,17 +1006,17 @@ impl App {
         };
         if dir.is_empty() {
             log::warn!("Cannot obtain process path");
-            self.toast = Some(ToastMessage::warn(
+            self.notify_toast(Some(ToastMessage::warn(
                 t!("cannot_obtain_process_path").to_string(),
-            ));
+            )));
             self.open_storage_tab(0);
             return;
         }
         self.navigate_fs_dir(&dir, file_name.as_deref());
         self.open_storage_tab(0);
-        self.toast = Some(ToastMessage::info(
+        self.notify_toast(Some(ToastMessage::info(
             t!("switched_to_file_manager").to_string(),
-        ));
+        )));
     }
 
     pub(crate) fn navigate_fs_dir(&mut self, raw_path: &str, select_file: Option<&str>) {
@@ -1161,7 +1161,7 @@ impl App {
                 self.navigate_reg_path(&path);
             }
         }
-        self.toast = Some(ToastMessage::info(format!("{heading}: {message}")));
+        self.notify_toast(Some(ToastMessage::info(format!("{heading}: {message}"))));
         self.last_refreshed_kernel = None;
     }
 }
@@ -1313,8 +1313,7 @@ impl App {
                             "storage",
                             "context_menu",
                         ) {
-                            self.toast =
-                                Some(ToastMessage::info(t!("command_prompt_h").to_string()));
+                            self.notify_toast(Some(ToastMessage::info(t!("command_prompt_h").to_string())));
                         }
                         true
                     }
@@ -1324,10 +1323,10 @@ impl App {
                             "storage",
                             "context_menu",
                         ) {
-                            self.toast = Some(ToastMessage::info(format!(
+                            self.notify_toast(Some(ToastMessage::info(format!(
                                 "{}: {path}",
                                 t!("located_in_explorer")
-                            )));
+                            ))));
                         }
                         true
                     }
@@ -1337,7 +1336,7 @@ impl App {
                             "storage",
                             "context_menu",
                         ) {
-                            self.toast = Some(ToastMessage::info(t!("properties").to_string()));
+                            self.notify_toast(Some(ToastMessage::info(t!("properties").to_string())));
                         }
                         true
                     }
@@ -1372,8 +1371,7 @@ impl App {
                                 "storage",
                                 "context_menu",
                             ) {
-                                self.toast =
-                                    Some(ToastMessage::info(format!("{}: {path}", t!("open"))));
+                                self.notify_toast(Some(ToastMessage::info(format!("{}: {path}", t!("open")))));
                             }
                         } else {
                             self.open_filerw_at(ui, path, 0);
@@ -1388,17 +1386,16 @@ impl App {
                             "storage",
                             "context_menu",
                         ) {
-                            self.toast =
-                                Some(ToastMessage::info(format!("{}: {path}", t!("open"))));
+                            self.notify_toast(Some(ToastMessage::info(format!("{}: {path}", t!("open")))));
                         }
                         true
                     }
                     "扫描文件" => {
                         if is_dir {
                             log::warn!("Only a single file is supported");
-                            self.toast = Some(ToastMessage::warn(
+                            self.notify_toast(Some(ToastMessage::warn(
                                 t!("only_a_single_dropped_file_is_supported").to_string(),
-                            ));
+                            )));
                         } else {
                             self.open_scan_path(Path::new(&path).to_path_buf());
                         }
@@ -1434,10 +1431,10 @@ impl App {
                             },
                         );
                         if let Some(detail) = self.execute_user(Ok(request)).completed() {
-                            self.toast = Some(ToastMessage::info(format!(
+                            self.notify_toast(Some(ToastMessage::info(format!(
                                 "{}: {detail}",
                                 crate::messages::tr(label)
-                            )));
+                            ))));
                         }
                         true
                     }
@@ -1456,10 +1453,10 @@ impl App {
                             },
                         );
                         if let Some(detail) = self.execute_user(Ok(request)).completed() {
-                            self.toast = Some(ToastMessage::info(format!(
+                            self.notify_toast(Some(ToastMessage::info(format!(
                                 "{}: {detail}",
                                 crate::messages::tr(label)
-                            )));
+                            ))));
                         }
                         true
                     }
@@ -1474,8 +1471,7 @@ impl App {
                             "storage",
                             "files_menu",
                         ) {
-                            self.toast =
-                                Some(ToastMessage::info(t!("command_prompt_h").to_string()));
+                            self.notify_toast(Some(ToastMessage::info(t!("command_prompt_h").to_string())));
                         }
                         true
                     }
@@ -1504,14 +1500,12 @@ impl App {
                     }
                     "复制文件名" => {
                         ui.copy_text(name);
-                        self.toast =
-                            Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
+                        self.notify_toast(Some(ToastMessage::info(t!("copied_to_clipboard").to_string())));
                         true
                     }
                     "复制完整路径" => {
                         ui.copy_text(path);
-                        self.toast =
-                            Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
+                        self.notify_toast(Some(ToastMessage::info(t!("copied_to_clipboard").to_string())));
                         true
                     }
                     "定位到资源管理器" => {
@@ -1521,10 +1515,10 @@ impl App {
                             crate::application::shell::ShellOpenTarget::Explorer(path.clone())
                         };
                         if self.execute_shell(target, "storage", "files_menu") {
-                            self.toast = Some(ToastMessage::info(format!(
+                            self.notify_toast(Some(ToastMessage::info(format!(
                                 "{}: {path}",
                                 t!("located_in_explorer")
-                            )));
+                            ))));
                         }
                         true
                     }
@@ -1534,7 +1528,7 @@ impl App {
                             "storage",
                             "files_menu",
                         ) {
-                            self.toast = Some(ToastMessage::info(t!("properties").to_string()));
+                            self.notify_toast(Some(ToastMessage::info(t!("properties").to_string())));
                         }
                         true
                     }
@@ -1559,8 +1553,7 @@ impl App {
                             "storage",
                             "registry_menu",
                         ) {
-                            self.toast =
-                                Some(ToastMessage::info(t!("open_registry_editor").to_string()));
+                            self.notify_toast(Some(ToastMessage::info(t!("open_registry_editor").to_string())));
                         }
                         true
                     }
@@ -1585,8 +1578,7 @@ impl App {
                     }
                     "复制完整路径" => {
                         ui.copy_text(full);
-                        self.toast =
-                            Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
+                        self.notify_toast(Some(ToastMessage::info(t!("copied_to_clipboard").to_string())));
                         true
                     }
                     "新建" => {
@@ -1625,8 +1617,7 @@ impl App {
                             "storage",
                             "registry_menu",
                         ) {
-                            self.toast =
-                                Some(ToastMessage::info(t!("open_registry_editor").to_string()));
+                            self.notify_toast(Some(ToastMessage::info(t!("open_registry_editor").to_string())));
                         }
                         true
                     }
@@ -1656,8 +1647,7 @@ impl App {
                     }
                     "复制完整路径" => {
                         ui.copy_text(full);
-                        self.toast =
-                            Some(ToastMessage::info(t!("copied_to_clipboard").to_string()));
+                        self.notify_toast(Some(ToastMessage::info(t!("copied_to_clipboard").to_string())));
                         true
                     }
                     "新建" => {
@@ -1693,10 +1683,10 @@ impl App {
                             "storage",
                             "unlock_menu",
                         ) {
-                            self.toast = Some(ToastMessage::info(format!(
+                            self.notify_toast(Some(ToastMessage::info(format!(
                                 "{}: {path}",
                                 t!("located_in_explorer")
-                            )));
+                            ))));
                         }
                         true
                     }
@@ -1706,7 +1696,7 @@ impl App {
                             "storage",
                             "unlock_menu",
                         ) {
-                            self.toast = Some(ToastMessage::info(t!("properties").to_string()));
+                            self.notify_toast(Some(ToastMessage::info(t!("properties").to_string())));
                         }
                         true
                     }
@@ -1735,17 +1725,17 @@ impl App {
                             )
                         };
                         if self.execute_shell(target, "storage", "pending_menu") {
-                            self.toast = Some(ToastMessage::info(format!(
+                            self.notify_toast(Some(ToastMessage::info(format!(
                                 "{}: {source}",
                                 t!("located_in_explorer")
-                            )));
+                            ))));
                         }
                         true
                     }
                     "打开目标位置" => {
                         if target.is_empty() {
                             log::warn!("Path is empty");
-                            self.toast = Some(ToastMessage::warn(t!("path_is_empty").to_string()));
+                            self.notify_toast(Some(ToastMessage::warn(t!("path_is_empty").to_string())));
                         } else {
                             let target_path = if Path::new(&target).exists() {
                                 crate::application::shell::ShellOpenTarget::Explorer(target.clone())
@@ -1760,10 +1750,10 @@ impl App {
                                 )
                             };
                             if self.execute_shell(target_path, "storage", "pending_menu") {
-                                self.toast = Some(ToastMessage::info(format!(
+                                self.notify_toast(Some(ToastMessage::info(format!(
                                     "{}: {target}",
                                     t!("located_in_explorer")
-                                )));
+                                ))));
                             }
                         }
                         true

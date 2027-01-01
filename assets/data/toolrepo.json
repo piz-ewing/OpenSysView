@@ -481,6 +481,23 @@
     },
     {
       "type": 0,
+      "name": "x64dbg64",
+      "alias": "x64dbg *64",
+      "alias_zhcn": "",
+      "ver": "2020.04.12",
+      "exec": "x64dbg/x64/x64dbg.exe",
+      "uri": "x64dbg.zip",
+      "category": "Debugger",
+      "category_zhcn": "调试器",
+      "pkgarch": "",
+      "pkgtype": "Portable",
+      "pkgtype_zhcn": "绿色版",
+      "descript": "An open-source x64/x32 debugger for windows.",
+      "descript_zhcn": "一个开源的 x64/x32 Windows 调试器",
+      "icon": "revtools/x64dbg.ico"
+    },
+    {
+      "type": 0,
       "name": "ida32",
       "alias": "IDA *32",
       "alias_zhcn": "",
@@ -495,6 +512,23 @@
       "descript": "A powerful disassembler and a versatile debugger",
       "descript_zhcn": "一个强大的反汇编器和多功能调试器",
       "icon": "revtools/ida32.ico"
+    },
+    {
+      "type": 0,
+      "name": "ida64",
+      "alias": "IDA *64",
+      "alias_zhcn": "",
+      "ver": "7.0.17",
+      "exec": "IDA/ida64.exe",
+      "uri": "IDA.zip",
+      "category": "Debugger",
+      "category_zhcn": "调试器",
+      "pkgarch": "",
+      "pkgtype": "Portable",
+      "pkgtype_zhcn": "绿色版",
+      "descript": "A powerful disassembler and a versatile debugger",
+      "descript_zhcn": "一个强大的反汇编器和多功能调试器",
+      "icon": "revtools/ida64.ico"
     },
     {
       "type": 0,
